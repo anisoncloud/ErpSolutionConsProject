@@ -1,8 +1,11 @@
 ﻿using Erp.Core.Interfaces;
+using Erp.Infrastructure.Repositories.Accounting;
 using Erp.Infrastructure.Repositories.CRM;
 using Erp.Infrastructure.Repositories.Generic;
 using Erp.Infrastructure.Repositories.HRM;
 using Erp.Infrastructure.Repositories.TPM;
+using Erp.Modules.Accounting.Entities;
+using Erp.Modules.Accounting.Repositories;
 using Erp.Modules.CRM.Repositories;
 using Erp.Modules.HRM.Entities;
 using Erp.Modules.HRM.Repositories;
@@ -15,7 +18,7 @@ using System.Text;
 
 namespace Erp.Infrastructure.Data
 {
-    public class UnitOfWork : IHrmUnitOfWork, ITpmUnitOfWork, ICrmUnitOfWork, IDisposable
+    public class UnitOfWork : IHrmUnitOfWork, ITpmUnitOfWork, ICrmUnitOfWork, IAccountingUnitOfWork, IDisposable
     {
         private readonly AppDbContext _context;
         private IDbContextTransaction? _transaction;
@@ -36,6 +39,14 @@ namespace Erp.Infrastructure.Data
         private ILeaveApplicationRepository? _leaveApplications;
         private IHolidayRepository? _holidays;
         private IGenericRepository<CompensationGrant>? _compensationGrants;
+        private IAccountRepository? _accounts;
+        private IFiscalYearRepository? _fiscalYears;
+        private IFiscalPeriodRepository? _fiscalPeriods;
+        private IGenericRepository<AuditLog>? _auditLogs;
+        public IAccountRepository Accounts => _accounts ??= new AccountRepository(_context);
+        public IFiscalYearRepository FiscalYears => _fiscalYears ??= new FiscalYearRepository(_context);
+        public IFiscalPeriodRepository FiscalPeriods => _fiscalPeriods ??= new FiscalPeriodRepository(_context);
+        public IGenericRepository<AuditLog> AuditLogs => _auditLogs ??= new GenericRepository<AuditLog>(_context);
         public UnitOfWork(AppDbContext context)
         {
             _context = context;

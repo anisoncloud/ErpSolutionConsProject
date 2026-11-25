@@ -11,6 +11,7 @@ using Microsoft.CodeAnalysis;
 using Erp.Modules.TPM.Data;
 using Erp.Modules.TPM.Entities;
 using Erp.Modules.CRM.Data;
+using Erp.Modules.Accounting.Data;
 
 namespace Erp.Infrastructure.Data
 {
@@ -48,6 +49,7 @@ namespace Erp.Infrastructure.Data
             builder.ApplyHrmModule();
             builder.ApplyTpmModule();
             builder.ApplyCrmModule();
+            builder.ApplyAccountingModule();
         }
     }    
 

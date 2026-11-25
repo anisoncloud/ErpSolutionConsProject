@@ -1,0 +1,71 @@
+@model List<Erp.Modules.Accounting.DTOs.AccountNodeDto>
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Chart of Accounts";
+    var canManage = (await Auth.AuthorizeAsync(User, Erp.Modules.Accounting.Security.AccountingPermissions.AccountManage)).Succeeded;
+}
+
+<div class="d-flex align-items-center mb-2">
+    <h5 class="mb-0">Chart of Accounts</h5>
+    <div class="ms-auto d-flex gap-2">
+        <a class="btn btn-outline-secondary btn-sm" asp-action="Export">Export CSV</a>
+        @if (canManage)
+        {
+            <a class="btn btn-outline-secondary btn-sm" asp-action="Import">Import CSV</a>
+            <a class="btn btn-primary btn-sm" asp-action="Create">New account</a>
+        }
+    </div>
+</div>
+<hr />
+<partial name="_Alerts" />
+
+<table class="table table-sm table-hover align-middle">
+    <thead>
+        <tr><th>Code</th><th>Name</th><th>Type</th><th>Balance</th><th>Kind</th><th>Opening</th><th>Status</th><th></th></tr>
+    </thead>
+    <tbody>
+    @foreach (var a in Model)
+    {
+        <tr class="@(a.IsActive ? "" : "text-muted")">
+            <td class="text-nowrap">@a.Code</td>
+            <td style="padding-left:@((a.Level - 1) * 1.5 + 0.5)rem" class="@(a.IsGroup ? "fw-semibold" : "")">
+                @a.Name @if (!string.IsNullOrEmpty(a.NameBn)) { <span class="text-muted small">(@a.NameBn)</span> }
+            </td>
+            <td>@a.AccountType</td>
+            <td>@a.NormalBalance</td>
+            <td>
+                @(a.IsGroup ? "Group" : "Posting")
+                @if (a.IsBankAccount) { <span class="badge text-bg-info">Bank</span> }
+                @if (a.IsCashAccount) { <span class="badge text-bg-info">Cash</span> }
+                @if (a.IsControlAccount) { <span class="badge text-bg-secondary">Control</span> }
+            </td>
+            <td class="text-end">@(a.OpeningBalance == 0 ? "" : a.OpeningBalance.ToString("N2"))</td>
+            <td>@(a.IsActive ? "Active" : "Inactive")</td>
+            <td class="text-end text-nowrap">
+            @if (canManage)
+            {
+                @if (a.IsGroup && a.IsActive)
+                {
+                    <a class="btn btn-outline-primary btn-sm p-1" asp-action="Create" asp-route-parentId="@a.Id">+ Child</a>
+                }
+                <a class="btn btn-warning btn-sm p-1" asp-action="Edit" asp-route-id="@a.Id">Edit</a>
+                @if (!a.IsSystem)
+                {
+                    <form asp-action="@(a.IsActive ? "Deactivate" : "Activate")" asp-route-id="@a.Id" method="post" class="d-inline">
+                        <button class="btn btn-outline-secondary btn-sm p-1">@(a.IsActive ? "Deactivate" : "Activate")</button>
+                    </form>
+                    @if (!a.HasPostings)
+                    {
+                        <form asp-action="Delete" asp-route-id="@a.Id" method="post" class="d-inline"
+                              onsubmit="return confirm('Delete @a.Code?');">
+                            <button class="btn btn-outline-danger btn-sm p-1">Delete</button>
+                        </form>
+                    }
+                }
+            }
+            </td>
+        </tr>
+    }
+    </tbody>
+</table>

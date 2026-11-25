@@ -1,0 +1,89 @@
+@model Erp.Modules.Accounting.DTOs.AccountSaveDto
+@{
+    Layout = "_Layout";
+    var isEdit = Model.Id != 0;
+    ViewData["Title"] = isEdit ? "Edit account" : "New account";
+    var parents = (List<Erp.Modules.Accounting.DTOs.AccountNodeDto>)ViewBag.Parents;
+    var node = ViewBag.Node as Erp.Modules.Accounting.DTOs.AccountNodeDto;
+    var locked = node?.IsSystem == true;
+}
+
+<h5>@ViewData["Title"]</h5>
+<hr />
+<partial name="_Alerts" />
+
+<form method="post" asp-action="@(isEdit ? "Edit" : "Create")" class="row g-3" style="max-width:48rem">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <input type="hidden" asp-for="Id" />
+    @if (isEdit)
+    {
+        <input type="hidden" asp-for="ParentId" />
+    }
+
+    @if (!isEdit)
+    {
+        <div class="col-12">
+            <label asp-for="ParentId" class="form-label">Parent account</label>
+            <select asp-for="ParentId" class="form-select"
+                    asp-items="@(new SelectList(parents.Select(p => new { p.Id, Text = $"{p.Code} {p.Name}" }), "Id", "Text", Model.ParentId))">
+                <option value="">-- choose --</option>
+            </select>
+        </div>
+    }
+
+    <div class="col-md-4">
+        <label asp-for="Code" class="form-label"></label>
+        <input asp-for="Code" class="form-control" readonly="@(locked || node?.HasPostings == true)" />
+    </div>
+    <div class="col-md-8">
+        <label asp-for="Name" class="form-label"></label>
+        <input asp-for="Name" class="form-control" />
+    </div>
+    <div class="col-md-8">
+        <label asp-for="NameBn" class="form-label">Name (Bangla)</label>
+        <input asp-for="NameBn" class="form-control" />
+    </div>
+    <div class="col-md-4">
+        <label asp-for="CurrencyCode" class="form-label">Currency</label>
+        <input asp-for="CurrencyCode" class="form-control" maxlength="3" readonly="@(node?.HasPostings == true)" />
+    </div>
+
+    <div class="col-12 d-flex gap-4 flex-wrap">
+        <div class="form-check"><input asp-for="IsGroup" class="form-check-input" disabled="@locked" /><label asp-for="IsGroup" class="form-check-label">Group (rolls up, no postings)</label></div>
+        <div class="form-check"><input asp-for="IsBankAccount" class="form-check-input" /><label asp-for="IsBankAccount" class="form-check-label">Bank</label></div>
+        <div class="form-check"><input asp-for="IsCashAccount" class="form-check-input" /><label asp-for="IsCashAccount" class="form-check-label">Cash</label></div>
+        <div class="form-check"><input asp-for="IsControlAccount" class="form-check-input" /><label asp-for="IsControlAccount" class="form-check-label">Control</label></div>
+    </div>
+    @if (locked)
+    {
+        <input type="hidden" asp-for="IsGroup" />
+    }
+
+    <div class="col-md-6">
+        <label asp-for="OpeningBalance" class="form-label"></label>
+        <input asp-for="OpeningBalance" class="form-control" type="number" step="0.01" min="0" readonly="@(node?.HasPostings == true)" />
+        <div class="form-text">Positive amount on the account's normal balance side.</div>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="OpeningBalanceDate" class="form-label">As of</label>
+        <input asp-for="OpeningBalanceDate" class="form-control" type="date" readonly="@(node?.HasPostings == true)" />
+    </div>
+
+    <div class="col-12">
+        <button class="btn btn-primary" type="submit">@(isEdit ? "Save changes" : "Create account")</button>
+        <a class="btn btn-link" asp-action="Index">Cancel</a>
+    </div>
+</form>
+
+@if (isEdit && !locked)
+{
+    <hr />
+    <h6>Move under another parent</h6>
+    <form method="post" asp-action="Move" asp-route-id="@Model.Id" class="d-flex gap-2" style="max-width:36rem">
+        <select name="newParentId" class="form-select"
+                asp-items="@(new SelectList(parents.Where(p => p.AccountType == node!.AccountType).Select(p => new { p.Id, Text = $"{p.Code} {p.Name}" }), "Id", "Text", Model.ParentId))"></select>
+        <button class="btn btn-outline-secondary" type="submit">Move</button>
+    </form>
+}
+
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

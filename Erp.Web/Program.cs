@@ -5,6 +5,8 @@ using Erp.Core.Services;
 using Erp.Infrastructure.Data;
 using Erp.Infrastructure.Repositories.Generic;
 using Erp.Infrastructure.Repositories.HRM;
+using Erp.Modules.Accounting.Data;
+using Erp.Modules.Accounting.Repositories;
 using Erp.Modules.CRM.Repositories;
 using Erp.Modules.CRM.Services;
 using Erp.Modules.HRM.Data;
@@ -43,6 +45,12 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.AccessDeniedPath = "/Account/AccessDenied";
     options.ExpireTimeSpan = TimeSpan.FromHours(8);
 });
+builder.Services.AddAccountingModule();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<Erp.Modules.Accounting.Services.IAccountingUserContext, Erp.Web.Services.WebAccountingUserContext>();
+builder.Services.AddScoped<Erp.Modules.Accounting.Services.IAuditService, Erp.Modules.Accounting.Services.AuditService>();
+builder.Services.AddScoped<Erp.Modules.Accounting.Services.IAccountService, Erp.Modules.Accounting.Services.AccountService>();
+builder.Services.AddScoped<Erp.Modules.Accounting.Services.IFiscalYearService, Erp.Modules.Accounting.Services.FiscalYearService>();
 builder.Services.AddHrmModule(builder.Configuration);   // services, calculator, clock, yearly background job
 // ---- Generic repository ----
 builder.Services.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>));
@@ -50,9 +58,11 @@ builder.Services.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepositor
 builder.Services.AddScoped<IHrmUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<ITpmUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<ICrmUnitOfWork, UnitOfWork>();
+builder.Services.AddScoped<IAccountingUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<Erp.Core.Interfaces.IUnitOfWork>(sp => sp.GetRequiredService<IHrmUnitOfWork>());
 builder.Services.AddScoped<Erp.Core.Interfaces.IUnitOfWork>(sp => sp.GetRequiredService<ITpmUnitOfWork>());
 builder.Services.AddScoped<Erp.Core.Interfaces.IUnitOfWork>(sp => sp.GetRequiredService<ICrmUnitOfWork>());
+builder.Services.AddScoped<Erp.Core.Interfaces.IUnitOfWork>(sp => sp.GetRequiredService<IAccountingUnitOfWork>());
 
 builder.Services.AddScoped<IEmployeeService, EmployeeService>();
 builder.Services.AddScoped<ICompanyService, CompanyService>();
@@ -101,5 +111,6 @@ app.MapControllerRoute(
 using (var scope = app.Services.CreateScope())
 {
     await Erp.Infrastructure.Seed.IdentitySeeder.SeedAsync(scope.ServiceProvider);
+    await Erp.Infrastructure.Seed.AccountingSeeder.SeedAsync(scope.ServiceProvider);
 }
 app.Run();

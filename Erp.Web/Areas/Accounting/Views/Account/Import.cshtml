@@ -1,0 +1,28 @@
+@model Erp.Modules.Accounting.DTOs.ImportResultDto?
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Import accounts";
+}
+
+<h5>Import accounts (CSV)</h5>
+<hr />
+<p class="text-muted">
+    Columns: <code>Code, Name, NameBn, ParentCode, IsGroup, Currency, IsBank, IsCash, IsControl, OpeningBalance, OpeningBalanceDate</code>.
+    Parents must appear before their children. Nothing is saved unless every row is valid.
+    Use <a asp-action="Export">Export</a> to get a template.
+</p>
+
+<div asp-validation-summary="All" class="text-danger"></div>
+@if (Model is { Succeeded: false })
+{
+    <div class="alert alert-danger">
+        <strong>Import failed. Nothing was saved.</strong>
+        <ul class="mb-0">@foreach (var e in Model.Errors) { <li>@e</li> }</ul>
+    </div>
+}
+
+<form method="post" asp-action="Import" enctype="multipart/form-data" class="d-flex gap-2" style="max-width:36rem">
+    <input type="file" name="file" accept=".csv" class="form-control" required />
+    <button class="btn btn-primary" type="submit">Import</button>
+</form>
+<a class="btn btn-link" asp-action="Index">Back</a>

@@ -2,6 +2,7 @@
   <Project Path="Erp.Core/Erp.Core.csproj" />
   <Project Path="Erp.Infrastructure/Erp.Infrastructure.csproj" />
   <Project Path="Erp.Modules.Accounting/Erp.Modules.Accounting.csproj" />
+  <Project Path="Erp.Modules.Accounting.Tests/Erp.Modules.Accounting.Tests.csproj" />
   <Project Path="Erp.Modules.CRM/Erp.Modules.CRM.csproj" Id="234840f1-9f85-4a5b-8abe-7196b4463b86" />
   <Project Path="Erp.Modules.HRM/Erp.Modules.HRM.csproj" />
   <Project Path="Erp.Modules.Inventory/Erp.Modules.Inventory.csproj" />

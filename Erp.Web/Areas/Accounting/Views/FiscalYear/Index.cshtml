@@ -1,0 +1,39 @@
+@model List<Erp.Modules.Accounting.DTOs.FiscalYearDto>
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Fiscal years";
+    var canManage = (await Auth.AuthorizeAsync(User, Erp.Modules.Accounting.Security.AccountingPermissions.PeriodManage)).Succeeded;
+}
+
+<h5>Fiscal years</h5>
+<hr />
+<partial name="_Alerts" />
+
+<table class="table table-striped table-hover">
+    <thead><tr><th>Name</th><th>Start</th><th>End</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var y in Model)
+    {
+        <tr>
+            <td>@y.Name</td>
+            <td>@y.StartDate.ToString("yyyy-MM-dd")</td>
+            <td>@y.EndDate.ToString("yyyy-MM-dd")</td>
+            <td>@(y.IsClosed ? "Closed" : "Open")</td>
+            <td><a class="btn btn-warning btn-sm p-1" asp-action="Details" asp-route-id="@y.Id">Periods</a></td>
+        </tr>
+    }
+    @if (Model.Count == 0) { <tr><td colspan="5" class="text-muted">No fiscal years yet.</td></tr> }
+    </tbody>
+</table>
+
+@if (canManage)
+{
+    <h6 class="mt-4">New fiscal year</h6>
+    <form method="post" asp-action="Create" class="row g-2" style="max-width:40rem">
+        <div class="col-md-5"><input name="name" class="form-control" placeholder="e.g. FY 2026-27" maxlength="50" required /></div>
+        <div class="col-md-4"><input name="startMonth" type="month" class="form-control" required /></div>
+        <div class="col-md-3"><button class="btn btn-primary w-100" type="submit">Create</button></div>
+        <div class="form-text">Creates 12 monthly periods starting at the chosen month.</div>
+    </form>
+}
