@@ -12,6 +12,8 @@ namespace Erp.Modules.Accounting.Services
     {
         Task<VoucherListDto> SearchAsync(VoucherSearchDto criteria);
         Task<VoucherDetailDto?> GetAsync(int id);
+        /// <summary>The voucher shaped for its entry form (cash vouchers come back as cash account + counter lines).</summary>
+        Task<VoucherSaveDto?> GetForEditAsync(int id);
         /// <summary>Accounts that may be chosen on a voucher line (active, postable, not control accounts).</summary>
         Task<List<AccountNodeDto>> GetPostingAccountsAsync();
         Task<int> SaveDraftAsync(VoucherSaveDto dto);
@@ -57,6 +59,24 @@ namespace Erp.Modules.Accounting.Services
             return dto;
         }
 
+        public async Task<VoucherSaveDto?> GetForEditAsync(int id)
+        {
+            var detail = await GetAsync(id);
+            if (detail is null) return null;
+            if (CashVoucherRules.IsCashVoucher(detail.VoucherType))
+            {
+                var split = CashVoucherRules.Split(detail.VoucherType,
+                    detail.Lines.Select(l => new VoucherLineInput(l.AccountId, l.Debit, l.Credit, l.Narration, l.CostCenter)));
+                if (split is { } s)
+                {
+                    detail.CashAccountId = s.CashAccountId;
+                    detail.Lines = s.Counters.Select(c => new VoucherLineDto
+                        { AccountId = c.AccountId, Amount = c.Amount, Narration = c.Narration, CostCenter = c.CostCenter }).ToList();
+                }
+            }
+            return detail;
+        }
+
         public async Task<List<AccountNodeDto>> GetPostingAccountsAsync() =>
             (await _uow.Accounts.ListAsync(_user.CompanyId))
                 .Where(a => a.CanReceivePostings && !a.IsControlAccount)
@@ -65,11 +85,28 @@ namespace Erp.Modules.Accounting.Services
 
         public async Task<int> SaveDraftAsync(VoucherSaveDto dto)
         {
-            if (dto.VoucherType != VoucherType.Journal)
-                throw new AccountingDomainException($"{dto.VoucherType} vouchers are not available yet. Only Journal vouchers are supported.");
+            if (dto.VoucherType is VoucherType.Sales or VoucherType.Purchase)
+                throw new AccountingDomainException($"{dto.VoucherType} vouchers are not available yet (they need customers and suppliers).");
 
-            var lines = (dto.Lines ?? new()).Select(l =>
-                new VoucherLineInput(l.AccountId, l.Debit, l.Credit, l.Narration, l.CostCenter)).ToList();
+            List<VoucherLineInput> lines;
+            if (CashVoucherRules.IsCashVoucher(dto.VoucherType))
+            {
+                var counters = (dto.Lines ?? new()).Select(l => new CounterLine(l.AccountId, l.Amount, l.Narration, l.CostCenter)).ToList();
+                lines = CashVoucherRules.Build(dto.VoucherType, dto.CashAccountId, counters).ToList();
+                var accounts = (await _uow.Accounts.ListAsync(_user.CompanyId)).ToDictionary(a => a.Id);
+                if (!accounts.TryGetValue(dto.CashAccountId, out var cash))
+                    throw new AccountingDomainException("The cash/bank account was not found.");
+                var counterAccounts = new List<Account>();
+                foreach (var c in counters)
+                    counterAccounts.Add(accounts.TryGetValue(c.AccountId, out var a) ? a
+                        : throw new AccountingDomainException("An account on the voucher was not found."));
+                CashVoucherRules.ValidateAccounts(dto.VoucherType, cash, counterAccounts);
+            }
+            else
+            {
+                lines = (dto.Lines ?? new()).Select(l =>
+                    new VoucherLineInput(l.AccountId, l.Debit, l.Credit, l.Narration, l.CostCenter)).ToList();
+            }
             await EnsureAccountsPostableAsync(lines);
 
             if (dto.Id == 0)
@@ -85,6 +122,8 @@ namespace Erp.Modules.Accounting.Services
 
             var existing = await _uow.Vouchers.GetWithLinesAsync(dto.Id, _user.CompanyId)
                            ?? throw new AccountingDomainException("Voucher not found.");
+            if (existing.VoucherType != dto.VoucherType)
+                throw new AccountingDomainException("The voucher type cannot be changed after the voucher is created.");
             var before = Snapshot(existing);
             existing.UpdateDraft(dto.VoucherDate, dto.Reference, dto.Narration, dto.CurrencyCode, dto.ExchangeRate, lines, _user.UserName);
             await _audit.LogAsync("Update", Entity, existing.Id, before, Snapshot(existing));

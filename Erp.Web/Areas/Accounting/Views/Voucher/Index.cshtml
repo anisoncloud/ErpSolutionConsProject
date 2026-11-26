@@ -9,10 +9,18 @@
 }
 
 <div class="d-flex align-items-center mb-2">
-    <h5 class="mb-0">Journal vouchers</h5>
+    <h5 class="mb-0">Vouchers</h5>
     @if (canCreate)
     {
-        <a class="btn btn-primary btn-sm ms-auto" asp-action="Create">New journal</a>
+        <div class="dropdown ms-auto">
+            <button class="btn btn-primary btn-sm dropdown-toggle" data-bs-toggle="dropdown">New voucher</button>
+            <ul class="dropdown-menu dropdown-menu-end">
+                <li><a class="dropdown-item" asp-action="Create" asp-route-type="Receipt">Receipt (money in)</a></li>
+                <li><a class="dropdown-item" asp-action="Create" asp-route-type="Payment">Payment (money out)</a></li>
+                <li><a class="dropdown-item" asp-action="Create" asp-route-type="Contra">Contra (cash/bank transfer)</a></li>
+                <li><a class="dropdown-item" asp-action="Create" asp-route-type="Journal">Journal</a></li>
+            </ul>
+        </div>
     }
 </div>
 <hr />
@@ -23,6 +31,11 @@
     <div class="col-md-2">
         <select name="Status" class="form-select form-select-sm" asp-items="Html.GetEnumSelectList<VoucherStatus>()">
             <option value="">All statuses</option>
+        </select>
+    </div>
+    <div class="col-md-2">
+        <select name="VoucherType" class="form-select form-select-sm" asp-items="Html.GetEnumSelectList<VoucherType>()">
+            <option value="">All types</option>
         </select>
     </div>
     <div class="col-md-2"><input type="date" name="From" value="@c.From?.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>

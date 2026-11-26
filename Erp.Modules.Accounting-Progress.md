@@ -14,7 +14,7 @@ The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The so
 | 7 | Fiscal years and periods (open / soft-close / hard-lock / reopen) | Done, except year-end closing |
 | 7 | Audit trail | Partly done: append-only table + service, no viewer, no DB protection, no hash chain |
 | - | Security / permissions | Partly done: policies and role claims seeded; segregation of duties not yet used |
-| 2 | Voucher / journal engine, posting engine, preview, approval | Slices 1 and 2 done for **Journal** vouchers: draft, submit, approve/reject (maker-checker), preview, post, reverse, gap-free numbering, ledger entries. Other voucher types and `AccountBalance` snapshots: not started |
+| 2 | Voucher / journal engine, posting engine, preview, approval | Slices 1 to 3 done for **Journal, Receipt, Payment, Contra**: draft, submit, approve/reject (maker-checker), preview, post, reverse, gap-free numbering per type and fiscal year, ledger entries. Sales/Purchase (need parties) and `AccountBalance` snapshots: not started |
 | 3 | AR / AP, open items, allocations, aging | **Not started** |
 | 4 | Tax and compliance (BD) | **Not started** (only a `TaxCodeId` column on Account) |
 | 5 | Bank reconciliation | **Not started** |
@@ -40,6 +40,15 @@ The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The so
 8. **Year-end closing**, audit viewer, integration events/contracts, seed templates, README, remaining tests.
 
 ## Change log (newest first)
+
+### 2026-11-26 (slice 3: Receipt, Payment, Contra)
+- `CashVoucherRules` (pure, tested): a cash/bank account plus counter lines is turned into balanced journal lines (Receipt Dr cash/bank; Payment Cr cash/bank; Contra Cr "from", Dr "to"). Guards: cash side must be a cash/bank account; receipt/payment counters must not be cash/bank (use contra); contra accepts only cash/bank on both sides, exactly one destination, source differs from destination.
+- `VoucherService.SaveDraftAsync` handles the four types (Sales/Purchase still refused); `GetForEditAsync` turns stored lines back into the entry-form shape; the voucher type cannot change on edit. Workflow, posting and reversal needed no change (type-agnostic).
+- Web: new `CashForm.cshtml` (account pickers filtered by rule, running total), "New voucher" menu and type filter on the list, `Create?type=`.
+- **Bug fixed in the shared kernel:** `GenericRepository.FirstOrDefaultAsync(predicate)` ignored its predicate. The sequence lookup exposed it (all types shared one counter). Now fixed; no other caller used it.
+- 18 tests added (86 pass). Smoke-tested in the running app: receipt, payment and contra posted with RV/PY/CV numbers; all four guard messages shown; edit form round trip.
+- No migration needed (no schema change).
+- Local dev data: the first three smoke-test vouchers of this slice (ids 4, 5, 6) were posted before the fix and carry numbers `RV/PY/CV-...-00003/4/5`; the journal counter sits at 5. Harmless demo data, but the numbers are out of order.
 
 ### 2026-11-26 (slice 2: workflow and posting engine)
 - Domain: `Voucher.Submit/Approve/Reject/MarkPosted/MarkReversed/CreateReversal` (maker-checker enforced in `Approve`); new entities `VoucherSequence` (gap-free counter, format `JV-<FiscalYear>-00001`), `LedgerEntry` (append-only), `ApprovalRecord` (history).

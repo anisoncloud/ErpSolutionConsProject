@@ -40,7 +40,7 @@ namespace Erp.Infrastructure.Repositories.Generic
 
         public async Task<T?> FirstOrDefaultAsync(Expression<Func<T, bool>> predicate)
         {
-            return await _dbSet.FirstOrDefaultAsync();
+            return await _dbSet.FirstOrDefaultAsync(predicate);
         }
 
         public IQueryable<T> GetAllWithOutFilter()

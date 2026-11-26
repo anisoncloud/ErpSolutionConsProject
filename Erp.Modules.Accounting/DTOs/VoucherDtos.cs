@@ -9,6 +9,8 @@ namespace Erp.Modules.Accounting.DTOs
         public decimal Credit { get; set; }
         public string? Narration { get; set; }
         public string? CostCenter { get; set; }
+        /// <summary>Receipt, payment and contra forms: the single amount of a counter line.</summary>
+        public decimal Amount { get; set; }
         // read side only
         public int LineNo { get; set; }
         public string? AccountCode { get; set; }
@@ -25,6 +27,8 @@ namespace Erp.Modules.Accounting.DTOs
         public string? Narration { get; set; }
         public string CurrencyCode { get; set; } = "BDT";
         public decimal ExchangeRate { get; set; } = 1m;
+        /// <summary>Receipt, payment and contra only: the cash/bank account (for a contra, the account money leaves).</summary>
+        public int CashAccountId { get; set; }
         public List<VoucherLineDto> Lines { get; set; } = new();
     }
 

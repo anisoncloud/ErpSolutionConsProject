@@ -1,0 +1,184 @@
+@model Erp.Modules.Accounting.DTOs.VoucherSaveDto
+@using Erp.Modules.Accounting.Enums
+@{
+    Layout = "_Layout";
+    var isEdit = Model.Id != 0;
+    var type = Model.VoucherType;
+    var isContra = type == VoucherType.Contra;
+    ViewData["Title"] = (isEdit ? "Edit " : "New ") + type.ToString().ToLowerInvariant() + " voucher";
+    var all = (List<Erp.Modules.Accounting.DTOs.AccountNodeDto>)ViewBag.Accounts;
+    var cashAccounts = all.Where(a => a.IsCashAccount || a.IsBankAccount).ToList();
+    // receipts and payments must not use cash/bank on the other side; contra must
+    var counterAccounts = isContra ? cashAccounts : all.Where(a => !a.IsCashAccount && !a.IsBankAccount).ToList();
+    var (cashLabel, counterLabel) = type switch
+    {
+        VoucherType.Receipt => ("Received into (cash/bank)", "Received from"),
+        VoucherType.Payment => ("Paid from (cash/bank)", "Paid to"),
+        _ => ("Transfer from (cash/bank)", "Transfer to (cash/bank)")
+    };
+}
+
+<h5>@ViewData["Title"]</h5>
+<hr />
+<partial name="_Alerts" />
+
+<form method="post" asp-action="@(isEdit ? "Edit" : "Create")" id="voucherForm">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <input type="hidden" asp-for="Id" />
+    <input type="hidden" asp-for="VoucherType" />
+    <input type="hidden" asp-for="CurrencyCode" />
+    <input type="hidden" asp-for="ExchangeRate" />
+
+    <div class="row g-3 mb-3">
+        <div class="col-md-3">
+            <label asp-for="VoucherDate" class="form-label">Date</label>
+            <input asp-for="VoucherDate" type="date" value="@Model.VoucherDate.ToString("yyyy-MM-dd")" class="form-control" required />
+        </div>
+        <div class="col-md-3">
+            <label asp-for="Reference" class="form-label">Reference / cheque no.</label>
+            <input asp-for="Reference" class="form-control" maxlength="100" />
+        </div>
+        <div class="col-md-6">
+            <label asp-for="CashAccountId" class="form-label">@cashLabel</label>
+            <select asp-for="CashAccountId" class="form-select" id="cashAccount">
+                <option value="0">-- choose --</option>
+                @foreach (var a in cashAccounts)
+                {
+                    <option value="@a.Id" selected="@(a.Id == Model.CashAccountId)">@a.Code @a.Name</option>
+                }
+            </select>
+            @if (cashAccounts.Count == 0)
+            {
+                <div class="form-text text-danger">No cash or bank accounts exist. Mark an account as cash or bank in the chart of accounts first.</div>
+            }
+        </div>
+        <div class="col-12">
+            <label asp-for="Narration" class="form-label"></label>
+            <input asp-for="Narration" class="form-control" maxlength="500" />
+        </div>
+    </div>
+
+    <table class="table table-sm align-middle" id="lines">
+        <thead>
+            <tr><th style="width:35%">@counterLabel</th><th>Narration</th><th style="width:9rem">Cost center</th>
+                <th style="width:10rem" class="text-end">Amount</th>@if (!isContra) { <th></th> }</tr>
+        </thead>
+        <tbody>
+        @for (var i = 0; i < Model.Lines.Count; i++)
+        {
+            var l = Model.Lines[i];
+            <tr>
+                <td>
+                    <select name="Lines[@i].AccountId" class="form-select form-select-sm">
+                        <option value="0">-- account --</option>
+                        @foreach (var a in counterAccounts)
+                        {
+                            <option value="@a.Id" selected="@(a.Id == l.AccountId)">@a.Code @a.Name</option>
+                        }
+                    </select>
+                </td>
+                <td><input name="Lines[@i].Narration" value="@l.Narration" class="form-control form-control-sm" maxlength="300" /></td>
+                <td><input name="Lines[@i].CostCenter" value="@l.CostCenter" class="form-control form-control-sm" maxlength="50" /></td>
+                <td><input name="Lines[@i].Amount" value="@(l.Amount == 0 ? "" : l.Amount.ToString("0.####"))" class="form-control form-control-sm text-end amt" type="number" step="0.0001" min="0.0001" /></td>
+                @if (!isContra) { <td><button type="button" class="btn btn-outline-danger btn-sm p-1 remove-row">&times;</button></td> }
+            </tr>
+        }
+        </tbody>
+        <tfoot>
+            <tr>
+                <td colspan="3" class="text-end fw-semibold">Total</td>
+                <td class="text-end fw-semibold" id="total">0.00</td>
+                @if (!isContra) { <td></td> }
+            </tr>
+        </tfoot>
+    </table>
+
+    @if (!isContra)
+    {
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="addRow">+ Add line</button>
+    }
+
+    <p class="text-muted small mt-3 mb-0">
+        @switch (type)
+        {
+            case VoucherType.Receipt: <text>Posts: debit the cash/bank account, credit each account above.</text> break;
+            case VoucherType.Payment: <text>Posts: credit the cash/bank account, debit each account above.</text> break;
+            default: <text>Posts: credit the "from" account, debit the "to" account. Both must be cash or bank accounts.</text> break;
+        }
+    </p>
+
+    <div class="mt-3">
+        <button class="btn btn-primary" type="submit" id="saveBtn">Save draft</button>
+        <a class="btn btn-link" asp-action="Index">Cancel</a>
+        <span class="text-muted small ms-2" id="saveHint"></span>
+    </div>
+</form>
+
+<template id="rowTemplate">
+    <tr>
+        <td>
+            <select name="Lines[__i__].AccountId" class="form-select form-select-sm">
+                <option value="0">-- account --</option>
+                @foreach (var a in counterAccounts)
+                {
+                    <option value="@a.Id">@a.Code @a.Name</option>
+                }
+            </select>
+        </td>
+        <td><input name="Lines[__i__].Narration" class="form-control form-control-sm" maxlength="300" /></td>
+        <td><input name="Lines[__i__].CostCenter" class="form-control form-control-sm" maxlength="50" /></td>
+        <td><input name="Lines[__i__].Amount" class="form-control form-control-sm text-end amt" type="number" step="0.0001" min="0.0001" /></td>
+        <td><button type="button" class="btn btn-outline-danger btn-sm p-1 remove-row">&times;</button></td>
+    </tr>
+</template>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            const body = document.querySelector('#lines tbody');
+            const cash = document.getElementById('cashAccount');
+            const fmt = n => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+
+            function reindex() {
+                [...body.rows].forEach((row, i) => row.querySelectorAll('[name]').forEach(el => {
+                    el.name = el.name.replace(/Lines\[[^\]]*\]/, 'Lines[' + i + ']');
+                }));
+            }
+
+            function recalc() {
+                let total = 0, usable = 0, sameAsCash = false;
+                [...body.rows].forEach(row => {
+                    const amt = parseFloat(row.querySelector('.amt').value) || 0;
+                    const acc = row.querySelector('select').value;
+                    total += amt;
+                    if (acc !== '0' && amt > 0) usable++;
+                    if (acc !== '0' && acc === cash.value) sameAsCash = true;
+                });
+                document.getElementById('total').textContent = fmt(total);
+                let hint = '';
+                if (cash.value === '0') hint = 'Choose the cash/bank account.';
+                else if (usable < body.rows.length || usable === 0) hint = 'Each line needs an account and an amount.';
+                else if (sameAsCash) hint = 'A line cannot use the same account as the cash/bank account.';
+                document.getElementById('saveBtn').disabled = hint !== '';
+                document.getElementById('saveHint').textContent = hint;
+            }
+
+            body.addEventListener('input', recalc);
+            body.addEventListener('change', recalc);
+            cash.addEventListener('change', recalc);
+            body.addEventListener('click', e => {
+                if (!e.target.classList.contains('remove-row') || body.rows.length <= 1) return;
+                e.target.closest('tr').remove();
+                reindex(); recalc();
+            });
+            const add = document.getElementById('addRow');
+            if (add) add.addEventListener('click', () => {
+                body.insertAdjacentHTML('beforeend', document.getElementById('rowTemplate').innerHTML.replaceAll('__i__', body.rows.length));
+                recalc();
+            });
+            document.getElementById('voucherForm').addEventListener('submit', reindex);
+            recalc();
+        })();
+    </script>
+}

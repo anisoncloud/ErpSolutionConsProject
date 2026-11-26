@@ -28,13 +28,19 @@ namespace Erp.Web.Areas.Accounting.Controllers
         }
 
         [HttpGet, Authorize(Policy = AccountingPermissions.VoucherCreate)]
-        public async Task<IActionResult> Create()
+        public async Task<IActionResult> Create(VoucherType type = VoucherType.Journal)
         {
-            await LoadAccountsAsync();
-            return View("Form", new VoucherSaveDto
+            if (type is VoucherType.Sales or VoucherType.Purchase)
             {
-                // two empty rows to start with
-                Lines = new() { new VoucherLineDto(), new VoucherLineDto() }
+                TempData["Error"] = $"{type} vouchers are not available yet.";
+                return RedirectToAction(nameof(Index));
+            }
+            await LoadAccountsAsync();
+            var rows = CashVoucherRules.IsCashVoucher(type) ? (type == VoucherType.Contra ? 1 : 2) : 2; // contra has exactly one line
+            return View(FormFor(type), new VoucherSaveDto
+            {
+                VoucherType = type,
+                Lines = Enumerable.Range(0, rows).Select(_ => new VoucherLineDto()).ToList()
             });
         }
 
@@ -48,15 +54,16 @@ namespace Erp.Web.Areas.Accounting.Controllers
         [HttpGet, Authorize(Policy = AccountingPermissions.VoucherEdit)]
         public async Task<IActionResult> Edit(int id)
         {
-            var voucher = await _vouchers.GetAsync(id);
+            var voucher = await _vouchers.GetForEditAsync(id);
             if (voucher is null) return NotFound();
-            if (!voucher.IsEditable)
+            var detail = await _vouchers.GetAsync(id);
+            if (detail is { IsEditable: false })
             {
-                TempData["Error"] = $"A {voucher.Status} voucher cannot be edited.";
+                TempData["Error"] = $"A {detail.Status} voucher cannot be edited.";
                 return RedirectToAction(nameof(Details), new { id });
             }
             await LoadAccountsAsync();
-            return View("Form", voucher);
+            return View(FormFor(voucher.VoucherType), voucher);
         }
 
         [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = AccountingPermissions.VoucherEdit)]
@@ -139,7 +146,7 @@ namespace Erp.Web.Areas.Accounting.Controllers
         private async Task<IActionResult> SaveAsync(VoucherSaveDto dto)
         {
             // drop rows the user left completely blank
-            dto.Lines = (dto.Lines ?? new()).Where(l => l.AccountId != 0 || l.Debit != 0 || l.Credit != 0
+            dto.Lines = (dto.Lines ?? new()).Where(l => l.AccountId != 0 || l.Debit != 0 || l.Credit != 0 || l.Amount != 0
                 || !string.IsNullOrWhiteSpace(l.Narration)).ToList();
             try
             {
@@ -153,8 +160,10 @@ namespace Erp.Web.Areas.Accounting.Controllers
             }
             if (dto.Lines.Count == 0) dto.Lines = new() { new VoucherLineDto(), new VoucherLineDto() };
             await LoadAccountsAsync();
-            return View("Form", dto);
+            return View(FormFor(dto.VoucherType), dto);
         }
+
+        private static string FormFor(VoucherType type) => CashVoucherRules.IsCashVoucher(type) ? "CashForm" : "Form";
 
         private async Task LoadAccountsAsync() => ViewBag.Accounts = await _vouchers.GetPostingAccountsAsync();
     }
