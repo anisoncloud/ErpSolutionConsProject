@@ -18,7 +18,7 @@ The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The so
 | 3 | AR / AP, open items, allocations, aging | **Not started** |
 | 4 | Tax and compliance (BD) | **Not started** (only a `TaxCodeId` column on Account) |
 | 5 | Bank reconciliation | **Not started** |
-| 6 | Financial reports | **Not started** |
+| 6 | Financial reports | Core set done: trial balance, general ledger, cash/bank book, day book, income statement, balance sheet (see log). Not done: export (Excel/PDF), comparative periods, cash flow, voucher register as a report, tax and aging reports |
 | 7 | Year-end closing, audit viewer | **Not started** |
 | - | Integration contracts / events, seed templates, README | **Not started** |
 
@@ -40,6 +40,13 @@ The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The so
 8. **Year-end closing**, audit viewer, integration events/contracts, seed templates, README, remaining tests.
 
 ## Change log (newest first)
+
+### 2026-11-26 (slice 4: reports)
+- `ReportBuilder` (pure, tested): trial balance (opening, movement, closing; balanced check on all three), income statement (period movement), balance sheet (to a date, current earnings shown separately until year-end closing exists, balanced check), general ledger with running balance. An account's stored opening balance is treated as a ledger line on the day before its opening date, so a report starting on that date shows it as opening.
+- `ILedgerRepository` / `LedgerRepository`: per-account sums computed in SQL (`GROUP BY` with conditional sums), entry lists capped at 2,000 rows with a "truncated" notice. `ReportService` on top.
+- New permission `Accounting.Report.View` (granted to Admin and Accountant by the seeder at startup); `ReportController` with Trial balance, General ledger, Cash and bank book (with current balance cards), Day book, Income statement, Balance sheet. Report lines link to the ledger and vouchers. Dashboard has a Reports link.
+- 17 tests added (103 pass). Checked in the running app against the dev ledger: income 6,000.00, expenses 2,100.00, net profit 3,900.00, cash 2,900.00, bank 1,000.00, trial balance and balance sheet both balanced; the reversed journal nets to zero.
+- Gaps: no Excel/PDF export or print layout; no comparative columns; the balance sheet lists accounts under a section heading only (no subtotals per section); reports read the ledger directly (no `AccountBalance` snapshots), which is fine at this size but will need snapshots or indexes for large ledgers; no test against a real database.
 
 ### 2026-11-26 (slice 3: Receipt, Payment, Contra)
 - `CashVoucherRules` (pure, tested): a cash/bank account plus counter lines is turned into balanced journal lines (Receipt Dr cash/bank; Payment Cr cash/bank; Contra Cr "from", Dr "to"). Guards: cash side must be a cash/bank account; receipt/payment counters must not be cash/bank (use contra); contra accepts only cash/bank on both sides, exactly one destination, source differs from destination.

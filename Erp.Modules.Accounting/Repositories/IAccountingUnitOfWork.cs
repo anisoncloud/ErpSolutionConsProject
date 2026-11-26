@@ -14,7 +14,7 @@ namespace Erp.Modules.Accounting.Repositories
         IVoucherRepository Vouchers { get; }
         IGenericRepository<AuditLog> AuditLogs { get; }
         IGenericRepository<VoucherSequence> VoucherSequences { get; }
-        IGenericRepository<LedgerEntry> LedgerEntries { get; }
+        ILedgerRepository LedgerEntries { get; }
         IGenericRepository<ApprovalRecord> ApprovalRecords { get; }
     }
 }

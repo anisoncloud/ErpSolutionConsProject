@@ -1,0 +1,43 @@
+@model Erp.Modules.Accounting.DTOs.DayBookDto
+@using Erp.Web.Areas.Accounting
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Day book";
+}
+<div class="d-flex align-items-center">
+    <h5 class="mb-0">Day book</h5>
+    <a class="btn btn-link btn-sm ms-auto" asp-action="Index">All reports</a>
+</div>
+<hr />
+@if (ViewBag.Error is string err) { <div class="alert alert-danger py-2">@err</div> }
+
+<form method="get" class="row g-2 mb-3 align-items-end">
+    <div class="col-auto"><label class="form-label small mb-0">From</label><input type="date" name="from" value="@Model.From.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
+    <div class="col-auto"><label class="form-label small mb-0">To</label><input type="date" name="to" value="@Model.To.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
+    <div class="col-auto"><button class="btn btn-primary btn-sm">Show</button></div>
+</form>
+
+@if (Model.Truncated) { <div class="alert alert-warning py-2">Only the first 2,000 entries are shown. Narrow the date range.</div> }
+
+<table class="table table-sm table-hover align-middle">
+    <thead><tr><th>Date</th><th>Voucher</th><th>Account</th><th>Narration</th><th class="text-end">Debit</th><th class="text-end">Credit</th></tr></thead>
+    <tbody>
+    @foreach (var day in Model.Entries.GroupBy(e => e.Date))
+    {
+        <tr class="table-light"><td colspan="6" class="fw-semibold">@day.Key.ToString("yyyy-MM-dd")</td></tr>
+        @foreach (var e in day)
+        {
+            <tr>
+                <td></td>
+                <td><a asp-controller="Voucher" asp-action="Details" asp-route-id="@e.VoucherId">@e.VoucherNo</a></td>
+                <td>@e.AccountCode @e.AccountName</td>
+                <td>@e.Narration</td>
+                <td class="text-end">@ReportFormat.Money(e.Debit)</td>
+                <td class="text-end">@ReportFormat.Money(e.Credit)</td>
+            </tr>
+        }
+    }
+    @if (Model.Entries.Count == 0) { <tr><td colspan="6" class="text-muted">No postings in this period.</td></tr> }
+    </tbody>
+    <tfoot><tr class="fw-semibold text-end"><td colspan="4">Total</td><td>@Model.TotalDebit.ToString("N2")</td><td>@Model.TotalCredit.ToString("N2")</td></tr></tfoot>
+</table>

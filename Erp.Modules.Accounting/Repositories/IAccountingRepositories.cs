@@ -27,6 +27,14 @@ namespace Erp.Modules.Accounting.Repositories
 
 namespace Erp.Modules.Accounting.Repositories
 {
+    public interface ILedgerRepository : IGenericRepository<LedgerEntry>
+    {
+        /// <summary>Debit/credit sums per account: before <paramref name="from"/> (opening) and from..to (period). Optionally one account only.</summary>
+        Task<List<DTOs.AccountTotals>> GetTotalsAsync(int? companyId, DateTime from, DateTime to, int? accountId = null);
+        /// <summary>Posted entries in the range, oldest first, at most <paramref name="take"/> + 1 rows so callers can detect truncation.</summary>
+        Task<List<DTOs.LedgerEntryDto>> GetEntriesAsync(int? companyId, DateTime from, DateTime to, int? accountId, int take);
+    }
+
     public interface IVoucherRepository : IGenericRepository<Voucher>
     {
         /// <summary>Tracked voucher with its lines (and each line's account), not soft-deleted.</summary>

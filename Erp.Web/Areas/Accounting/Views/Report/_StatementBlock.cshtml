@@ -1,0 +1,10 @@
+@model (string Title, List<Erp.Modules.Accounting.DTOs.StatementLine> Lines, string AsOf)
+<tr class="table-light"><td colspan="3" class="fw-semibold">@Model.Title</td></tr>
+@foreach (var l in Model.Lines)
+{
+    <tr>
+        <td style="width:6rem">@l.Code</td>
+        <td><a asp-action="GeneralLedger" asp-route-accountId="@l.AccountId" asp-route-to="@Model.AsOf">@l.Name</a></td>
+        <td class="text-end">@l.Amount.ToString("N2")</td>
+    </tr>
+}

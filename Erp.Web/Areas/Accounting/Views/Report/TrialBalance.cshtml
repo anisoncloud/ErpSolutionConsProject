@@ -1,0 +1,70 @@
+@model Erp.Modules.Accounting.DTOs.TrialBalanceDto
+@using Erp.Web.Areas.Accounting
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Trial balance";
+}
+<div class="d-flex align-items-center">
+    <h5 class="mb-0">Trial balance</h5>
+    <a class="btn btn-link btn-sm ms-auto" asp-action="Index">All reports</a>
+</div>
+<hr />
+@if (ViewBag.Error is string err) { <div class="alert alert-danger py-2">@err</div> }
+
+<form method="get" class="row g-2 mb-3 align-items-end">
+    <div class="col-auto"><label class="form-label small mb-0">From</label><input type="date" name="from" value="@Model.From.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
+    <div class="col-auto"><label class="form-label small mb-0">To</label><input type="date" name="to" value="@Model.To.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
+    <div class="col-auto form-check ms-2 mb-1"><input type="checkbox" class="form-check-input" id="hz" name="hideZero" value="true" checked="@Model.HideZero" /><label class="form-check-label small" for="hz">Hide accounts with no activity</label></div>
+    <div class="col-auto"><button class="btn btn-primary btn-sm">Show</button></div>
+</form>
+
+@if (Model.Rows.Count > 0)
+{
+    @if (Model.IsBalanced)
+    {
+        <div class="alert alert-success py-2">Balanced: total debits equal total credits.</div>
+    }
+    else
+    {
+        <div class="alert alert-danger py-2">Not balanced. Opening, movement or closing debits differ from credits. Check the opening balances on the chart of accounts.</div>
+    }
+    <table class="table table-sm table-hover align-middle">
+        <thead>
+            <tr>
+                <th rowspan="2">Code</th><th rowspan="2">Account</th>
+                <th colspan="2" class="text-center">Opening</th><th colspan="2" class="text-center">Movement</th><th colspan="2" class="text-center">Closing</th>
+            </tr>
+            <tr class="text-end small">
+                <th>Debit</th><th>Credit</th><th>Debit</th><th>Credit</th><th>Debit</th><th>Credit</th>
+            </tr>
+        </thead>
+        <tbody>
+        @foreach (var grp in Model.Rows.GroupBy(r => r.Section))
+        {
+            <tr class="table-light"><td colspan="8" class="fw-semibold">@grp.Key</td></tr>
+            @foreach (var r in grp)
+            {
+                <tr class="text-end">
+                    <td class="text-start">@r.Code</td>
+                    <td class="text-start"><a asp-action="GeneralLedger" asp-route-accountId="@r.AccountId" asp-route-from="@Model.From.ToString("yyyy-MM-dd")" asp-route-to="@Model.To.ToString("yyyy-MM-dd")">@r.Name</a></td>
+                    <td>@ReportFormat.Money(r.OpeningDebit)</td><td>@ReportFormat.Money(r.OpeningCredit)</td>
+                    <td>@ReportFormat.Money(r.PeriodDebit)</td><td>@ReportFormat.Money(r.PeriodCredit)</td>
+                    <td>@ReportFormat.Money(r.ClosingDebit)</td><td>@ReportFormat.Money(r.ClosingCredit)</td>
+                </tr>
+            }
+        }
+        </tbody>
+        <tfoot>
+            <tr class="text-end fw-semibold">
+                <td colspan="2" class="text-end">Total</td>
+                <td>@Model.OpeningDebit.ToString("N2")</td><td>@Model.OpeningCredit.ToString("N2")</td>
+                <td>@Model.PeriodDebit.ToString("N2")</td><td>@Model.PeriodCredit.ToString("N2")</td>
+                <td>@Model.ClosingDebit.ToString("N2")</td><td>@Model.ClosingCredit.ToString("N2")</td>
+            </tr>
+        </tfoot>
+    </table>
+}
+else
+{
+    <p class="text-muted">No postings in this period.</p>
+}

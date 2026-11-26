@@ -1,0 +1,50 @@
+@model Erp.Modules.Accounting.DTOs.BalanceSheetDto
+@using Erp.Modules.Accounting.DTOs
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Balance sheet";
+    var asOf = Model.AsOf.ToString("yyyy-MM-dd");
+}
+<div class="d-flex align-items-center">
+    <h5 class="mb-0">Balance sheet</h5>
+    <a class="btn btn-link btn-sm ms-auto" asp-action="Index">All reports</a>
+</div>
+<hr />
+@if (ViewBag.Error is string err) { <div class="alert alert-danger py-2">@err</div> }
+
+<form method="get" class="row g-2 mb-3 align-items-end">
+    <div class="col-auto"><label class="form-label small mb-0">As of</label><input type="date" name="asOf" value="@asOf" class="form-control form-control-sm" /></div>
+    <div class="col-auto"><button class="btn btn-primary btn-sm">Show</button></div>
+</form>
+
+@if (Model.IsBalanced)
+{
+    <div class="alert alert-success py-2">Balanced: assets equal liabilities plus equity.</div>
+}
+else
+{
+    <div class="alert alert-danger py-2">Not balanced: difference @Model.Difference.ToString("N2"). Check the opening balances on the chart of accounts.</div>
+}
+
+<div class="row">
+    <div class="col-lg-6">
+        <table class="table table-sm align-middle">
+            <tbody>
+                <partial name="_StatementBlock" model="@(("Assets", Model.Assets, asOf))" />
+                <tr class="fw-bold"><td colspan="2" class="text-end">Total assets</td><td class="text-end">@Model.TotalAssets.ToString("N2")</td></tr>
+            </tbody>
+        </table>
+    </div>
+    <div class="col-lg-6">
+        <table class="table table-sm align-middle">
+            <tbody>
+                <partial name="_StatementBlock" model="@(("Liabilities", Model.Liabilities, asOf))" />
+                <tr class="fw-semibold"><td colspan="2" class="text-end">Total liabilities</td><td class="text-end">@Model.TotalLiabilities.ToString("N2")</td></tr>
+                <partial name="_StatementBlock" model="@(("Equity", Model.Equity, asOf))" />
+                <tr><td></td><td>Current earnings (not yet closed to equity)</td><td class="text-end">@Model.CurrentEarnings.ToString("N2")</td></tr>
+                <tr class="fw-semibold"><td colspan="2" class="text-end">Total equity</td><td class="text-end">@Model.TotalEquity.ToString("N2")</td></tr>
+                <tr class="fw-bold"><td colspan="2" class="text-end">Total liabilities and equity</td><td class="text-end">@((Model.TotalLiabilities + Model.TotalEquity).ToString("N2"))</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>

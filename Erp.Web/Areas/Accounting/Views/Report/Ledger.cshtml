@@ -1,0 +1,84 @@
+@model Erp.Modules.Accounting.DTOs.GeneralLedgerDto
+@using Erp.Web.Areas.Accounting
+@{
+    Layout = "_Layout";
+    var cashBook = (bool)ViewBag.CashBook;
+    var title = cashBook ? "Cash and bank book" : "General ledger";
+    ViewData["Title"] = title;
+    var accounts = (List<Erp.Modules.Accounting.DTOs.AccountNodeDto>)ViewBag.Accounts;
+    int? selected = ViewBag.AccountId as int?;
+}
+<div class="d-flex align-items-center">
+    <h5 class="mb-0">@title</h5>
+    <a class="btn btn-link btn-sm ms-auto" asp-action="Index">All reports</a>
+</div>
+<hr />
+@if (ViewBag.Error is string err) { <div class="alert alert-danger py-2">@err</div> }
+
+@if (cashBook && ViewBag.Balances is List<Erp.Modules.Accounting.DTOs.CashBankBalanceDto> balances && balances.Count > 0)
+{
+    <div class="row g-2 mb-3">
+        @foreach (var b in balances)
+        {
+            <div class="col-md-3">
+                <a class="card text-decoration-none" asp-action="CashBook" asp-route-accountId="@b.AccountId" asp-route-from="@Model.From.ToString("yyyy-MM-dd")" asp-route-to="@Model.To.ToString("yyyy-MM-dd")">
+                    <div class="card-body py-2">
+                        <div class="small text-muted">@(b.IsBank ? "Bank" : "Cash") @b.Code</div>
+                        <div>@b.Name</div>
+                        <div class="fw-semibold">@ReportFormat.Balance(b.Balance)</div>
+                    </div>
+                </a>
+            </div>
+        }
+    </div>
+}
+
+<form method="get" class="row g-2 mb-3 align-items-end">
+    <div class="col-md-4">
+        <label class="form-label small mb-0">Account</label>
+        <select name="accountId" class="form-select form-select-sm">
+            <option value="">-- choose --</option>
+            @foreach (var a in accounts)
+            {
+                <option value="@a.Id" selected="@(a.Id == selected)">@a.Code @a.Name</option>
+            }
+        </select>
+    </div>
+    <div class="col-auto"><label class="form-label small mb-0">From</label><input type="date" name="from" value="@Model.From.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
+    <div class="col-auto"><label class="form-label small mb-0">To</label><input type="date" name="to" value="@Model.To.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
+    <div class="col-auto"><button class="btn btn-primary btn-sm">Show</button></div>
+</form>
+
+@if (selected is not null && Model.AccountId != 0)
+{
+    <h6>@Model.AccountCode @Model.AccountName</h6>
+    @if (Model.Truncated) { <div class="alert alert-warning py-2">Only the first 2,000 entries are shown. Narrow the date range.</div> }
+    <table class="table table-sm table-hover align-middle">
+        <thead><tr><th>Date</th><th>Voucher</th><th>Narration</th><th class="text-end">Debit</th><th class="text-end">Credit</th><th class="text-end">Balance</th></tr></thead>
+        <tbody>
+            <tr class="table-light"><td colspan="5" class="fw-semibold">Opening balance</td><td class="text-end fw-semibold">@ReportFormat.Balance(Model.OpeningBalance)</td></tr>
+            @foreach (var r in Model.Rows)
+            {
+                <tr>
+                    <td>@r.Date.ToString("yyyy-MM-dd")</td>
+                    <td>@if (r.VoucherId is int vid) { <a asp-controller="Voucher" asp-action="Details" asp-route-id="@vid">@r.VoucherNo</a> } else { @r.VoucherNo }</td>
+                    <td>@r.Narration</td>
+                    <td class="text-end">@ReportFormat.Money(r.Debit)</td>
+                    <td class="text-end">@ReportFormat.Money(r.Credit)</td>
+                    <td class="text-end">@ReportFormat.Balance(r.Balance)</td>
+                </tr>
+            }
+            @if (Model.Rows.Count == 0) { <tr><td colspan="6" class="text-muted">No entries in this period.</td></tr> }
+        </tbody>
+        <tfoot>
+            <tr class="fw-semibold text-end">
+                <td colspan="3">Totals and closing balance</td>
+                <td>@Model.TotalDebit.ToString("N2")</td><td>@Model.TotalCredit.ToString("N2")</td><td>@ReportFormat.Balance(Model.ClosingBalance)</td>
+            </tr>
+        </tfoot>
+    </table>
+}
+else if (selected is null)
+{
+    <p class="text-muted">Choose an account to see its entries.</p>
+}

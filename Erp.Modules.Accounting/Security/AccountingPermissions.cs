@@ -20,13 +20,14 @@ namespace Erp.Modules.Accounting.Security
         public const string VoucherSelfApprove = "Accounting.Voucher.SelfApprove";
         public const string VoucherPost = "Accounting.Voucher.Post";
         public const string VoucherReverse = "Accounting.Voucher.Reverse";
+        public const string ReportView = "Accounting.Report.View";
         public const string AuditView = "Accounting.Audit.View";
 
         public static readonly IReadOnlyList<string> All = new[]
         {
             AccountView, AccountManage, PeriodView, PeriodManage, PeriodReopen,
             VoucherView, VoucherCreate, VoucherEdit, VoucherApprove, VoucherSelfApprove,
-            VoucherPost, VoucherReverse, AuditView
+            VoucherPost, VoucherReverse, ReportView, AuditView
         };
     }
 }

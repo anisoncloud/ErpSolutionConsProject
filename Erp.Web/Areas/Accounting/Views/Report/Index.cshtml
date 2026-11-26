@@ -1,0 +1,14 @@
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Reports";
+}
+<h5>Reports</h5>
+<hr />
+<div class="list-group" style="max-width:30rem">
+    <a class="list-group-item list-group-item-action" asp-action="TrialBalance"><strong>Trial balance</strong><br /><small class="text-muted">Opening, movement and closing for every account</small></a>
+    <a class="list-group-item list-group-item-action" asp-action="GeneralLedger"><strong>General ledger</strong><br /><small class="text-muted">All entries of one account with a running balance</small></a>
+    <a class="list-group-item list-group-item-action" asp-action="CashBook"><strong>Cash and bank book</strong><br /><small class="text-muted">Ledger of a cash or bank account, plus current balances</small></a>
+    <a class="list-group-item list-group-item-action" asp-action="DayBook"><strong>Day book</strong><br /><small class="text-muted">Every posted entry in date order</small></a>
+    <a class="list-group-item list-group-item-action" asp-action="IncomeStatement"><strong>Income statement</strong><br /><small class="text-muted">Income minus expenses for a period</small></a>
+    <a class="list-group-item list-group-item-action" asp-action="BalanceSheet"><strong>Balance sheet</strong><br /><small class="text-muted">Assets, liabilities and equity as of a date</small></a>
+</div>
