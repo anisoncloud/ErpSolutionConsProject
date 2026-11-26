@@ -43,6 +43,14 @@ namespace Erp.Infrastructure.Data
         private IFiscalYearRepository? _fiscalYears;
         private IFiscalPeriodRepository? _fiscalPeriods;
         private IGenericRepository<AuditLog>? _auditLogs;
+        private IVoucherRepository? _vouchers;
+        private IGenericRepository<VoucherSequence>? _voucherSequences;
+        private IGenericRepository<LedgerEntry>? _ledgerEntries;
+        private IGenericRepository<ApprovalRecord>? _approvalRecords;
+        public IGenericRepository<VoucherSequence> VoucherSequences => _voucherSequences ??= new GenericRepository<VoucherSequence>(_context);
+        public IGenericRepository<LedgerEntry> LedgerEntries => _ledgerEntries ??= new GenericRepository<LedgerEntry>(_context);
+        public IGenericRepository<ApprovalRecord> ApprovalRecords => _approvalRecords ??= new GenericRepository<ApprovalRecord>(_context);
+        public IVoucherRepository Vouchers => _vouchers ??= new VoucherRepository(_context);
         public IAccountRepository Accounts => _accounts ??= new AccountRepository(_context);
         public IFiscalYearRepository FiscalYears => _fiscalYears ??= new FiscalYearRepository(_context);
         public IFiscalPeriodRepository FiscalPeriods => _fiscalPeriods ??= new FiscalPeriodRepository(_context);

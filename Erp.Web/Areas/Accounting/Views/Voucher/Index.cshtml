@@ -1,0 +1,66 @@
+@model Erp.Modules.Accounting.DTOs.VoucherListDto
+@using Erp.Modules.Accounting.Enums
+@inject IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Vouchers";
+    var canCreate = (await Auth.AuthorizeAsync(User, Erp.Modules.Accounting.Security.AccountingPermissions.VoucherCreate)).Succeeded;
+    var c = Model.Criteria;
+}
+
+<div class="d-flex align-items-center mb-2">
+    <h5 class="mb-0">Journal vouchers</h5>
+    @if (canCreate)
+    {
+        <a class="btn btn-primary btn-sm ms-auto" asp-action="Create">New journal</a>
+    }
+</div>
+<hr />
+<partial name="_Alerts" />
+
+<form method="get" class="row g-2 mb-3">
+    <div class="col-md-3"><input name="Text" value="@c.Text" class="form-control form-control-sm" placeholder="Search no., reference, narration" /></div>
+    <div class="col-md-2">
+        <select name="Status" class="form-select form-select-sm" asp-items="Html.GetEnumSelectList<VoucherStatus>()">
+            <option value="">All statuses</option>
+        </select>
+    </div>
+    <div class="col-md-2"><input type="date" name="From" value="@c.From?.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
+    <div class="col-md-2"><input type="date" name="To" value="@c.To?.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
+    <div class="col-md-1"><button class="btn btn-outline-secondary btn-sm w-100">Filter</button></div>
+</form>
+
+<table class="table table-sm table-hover align-middle">
+    <thead><tr><th>No.</th><th>Date</th><th>Type</th><th>Reference</th><th>Narration</th><th class="text-end">Amount</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var v in Model.Items)
+    {
+        <tr>
+            <td>@(v.VoucherNo ?? "(draft #" + v.Id + ")")</td>
+            <td>@v.VoucherDate.ToString("yyyy-MM-dd")</td>
+            <td>@v.VoucherType</td>
+            <td>@v.Reference</td>
+            <td class="text-truncate" style="max-width:20rem">@v.Narration</td>
+            <td class="text-end">@v.TotalDebit.ToString("N2")</td>
+            <td><span class="badge text-bg-@(v.Status switch { VoucherStatus.Posted => "success", VoucherStatus.Draft => "secondary", VoucherStatus.Rejected or VoucherStatus.Reversed => "danger", _ => "warning" })">@v.Status</span></td>
+            <td><a class="btn btn-warning btn-sm p-1" asp-action="Details" asp-route-id="@v.Id">Open</a></td>
+        </tr>
+    }
+    @if (Model.Items.Count == 0) { <tr><td colspan="8" class="text-muted">No vouchers found.</td></tr> }
+    </tbody>
+</table>
+
+@if (Model.TotalPages > 1)
+{
+    <nav>
+        <ul class="pagination pagination-sm">
+        @for (var p = 1; p <= Model.TotalPages; p++)
+        {
+            <li class="page-item @(p == c.Page ? "active" : "")">
+                <a class="page-link" asp-action="Index" asp-route-Page="@p" asp-route-Text="@c.Text" asp-route-Status="@c.Status"
+                   asp-route-From="@c.From?.ToString("yyyy-MM-dd")" asp-route-To="@c.To?.ToString("yyyy-MM-dd")">@p</a>
+            </li>
+        }
+        </ul>
+    </nav>
+}

@@ -21,6 +21,21 @@ namespace Erp.Modules.Accounting.MappingDto
             OpeningBalance = a.OpeningBalance, OpeningBalanceDate = a.OpeningBalanceDate
         };
 
+        public static VoucherDetailDto ToDetailDto(this Voucher v) => new()
+        {
+            Id = v.Id, VoucherType = v.VoucherType, VoucherNo = v.VoucherNo, VoucherDate = v.VoucherDate,
+            Reference = v.Reference, Narration = v.Narration, CurrencyCode = v.CurrencyCode, ExchangeRate = v.ExchangeRate,
+            Status = v.Status, IsEditable = v.IsEditable, CreatedBy = v.CreatedBy, CreatedAt = v.CreatedAt,
+            TotalDebit = v.TotalDebit, TotalCredit = v.TotalCredit,
+            SubmittedBy = v.SubmittedBy, ApprovedBy = v.ApprovedBy, PostedBy = v.PostedBy, PostedAt = v.PostedAt,
+            RejectionReason = v.RejectionReason, ReversesVoucherId = v.ReversesVoucherId, ReversedByVoucherId = v.ReversedByVoucherId,
+            Lines = v.Lines.OrderBy(l => l.LineNo).Select(l => new VoucherLineDto
+            {
+                LineNo = l.LineNo, AccountId = l.AccountId, AccountCode = l.Account?.Code, AccountName = l.Account?.Name,
+                Debit = l.Debit, Credit = l.Credit, Narration = l.Narration, CostCenter = l.CostCenter
+            }).ToList()
+        };
+
         public static FiscalPeriodDto ToDto(this FiscalPeriod p) => new()
         {
             Id = p.Id, PeriodNumber = p.PeriodNumber, Name = p.Name, StartDate = p.StartDate, EndDate = p.EndDate,

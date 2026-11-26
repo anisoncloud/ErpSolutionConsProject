@@ -37,3 +37,6 @@ Entity + `IEntityTypeConfiguration` in the module → repository interface in mo
 - `query/` holds ad-hoc SQL scripts and `ems/` a screenshot; neither is part of the build.
 - Names are normalized via `Erp.Core/StaticClasses/NameNormalizer.cs` (see the `NormalizeName` migration).
 - `Erp.Application` and `Erp.DataStore` are not in the solution and appear to be unused leftovers.
+
+## Accounting module progress log
+The Accounting module is built against `Erp.Modules.Accounting-Development-Prompt.md` (read-only spec). After **every** step of Accounting work (a slice, a feature, a migration, a fix, tests), update `Erp.Modules.Accounting-Progress.md` in the same turn: add a dated entry at the top of the change log (what was done, files/migration names, commit hash once committed) and adjust the status table and known gaps. Do not edit the spec file.

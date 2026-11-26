@@ -1,0 +1,161 @@
+using Erp.Modules.Accounting.DTOs;
+using Erp.Modules.Accounting.Entities;
+using Erp.Modules.Accounting.Enums;
+using Erp.Modules.Accounting.Security;
+using Erp.Modules.Accounting.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Erp.Web.Areas.Accounting.Controllers
+{
+    [Area("Accounting")]
+    [Authorize(Policy = AccountingPermissions.VoucherView)]
+    public class VoucherController : Controller
+    {
+        private readonly IVoucherService _vouchers;
+
+        public VoucherController(IVoucherService vouchers) => _vouchers = vouchers;
+
+        [HttpGet]
+        public async Task<IActionResult> Index(VoucherSearchDto criteria) =>
+            View(await _vouchers.SearchAsync(criteria));
+
+        [HttpGet]
+        public async Task<IActionResult> Details(int id)
+        {
+            var voucher = await _vouchers.GetAsync(id);
+            return voucher is null ? NotFound() : View(voucher);
+        }
+
+        [HttpGet, Authorize(Policy = AccountingPermissions.VoucherCreate)]
+        public async Task<IActionResult> Create()
+        {
+            await LoadAccountsAsync();
+            return View("Form", new VoucherSaveDto
+            {
+                // two empty rows to start with
+                Lines = new() { new VoucherLineDto(), new VoucherLineDto() }
+            });
+        }
+
+        [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = AccountingPermissions.VoucherCreate)]
+        public async Task<IActionResult> Create(VoucherSaveDto dto)
+        {
+            dto.Id = 0;
+            return await SaveAsync(dto);
+        }
+
+        [HttpGet, Authorize(Policy = AccountingPermissions.VoucherEdit)]
+        public async Task<IActionResult> Edit(int id)
+        {
+            var voucher = await _vouchers.GetAsync(id);
+            if (voucher is null) return NotFound();
+            if (!voucher.IsEditable)
+            {
+                TempData["Error"] = $"A {voucher.Status} voucher cannot be edited.";
+                return RedirectToAction(nameof(Details), new { id });
+            }
+            await LoadAccountsAsync();
+            return View("Form", voucher);
+        }
+
+        [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = AccountingPermissions.VoucherEdit)]
+        public Task<IActionResult> Edit(VoucherSaveDto dto) => SaveAsync(dto);
+
+        [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = AccountingPermissions.VoucherEdit)]
+        public async Task<IActionResult> Delete(int id)
+        {
+            try
+            {
+                await _vouchers.DeleteDraftAsync(id);
+                TempData["Success"] = "Draft deleted.";
+                return RedirectToAction(nameof(Index));
+            }
+            catch (AccountingDomainException ex)
+            {
+                TempData["Error"] = ex.Message;
+                return RedirectToAction(nameof(Details), new { id });
+            }
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        public Task<IActionResult> Submit(int id) => WorkflowAsync(id, () => _vouchers.SubmitAsync(id), "Submitted for approval.");
+
+        [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = AccountingPermissions.VoucherApprove)]
+        public Task<IActionResult> Approve(int id, string? comment) => WorkflowAsync(id, () => _vouchers.ApproveAsync(id, comment), "Approved.");
+
+        [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = AccountingPermissions.VoucherApprove)]
+        public Task<IActionResult> Reject(int id, string? reason) => WorkflowAsync(id, () => _vouchers.RejectAsync(id, reason), "Rejected and sent back to the maker.");
+
+        [HttpGet, Authorize(Policy = AccountingPermissions.VoucherPost)]
+        public async Task<IActionResult> Preview(int id)
+        {
+            try
+            {
+                var preview = await _vouchers.PreviewAsync(id);
+                ViewBag.Voucher = await _vouchers.GetAsync(id);
+                return View(preview);
+            }
+            catch (AccountingDomainException ex)
+            {
+                TempData["Error"] = ex.Message;
+                return RedirectToAction(nameof(Details), new { id });
+            }
+        }
+
+        [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = AccountingPermissions.VoucherPost)]
+        public Task<IActionResult> Post(int id) => WorkflowAsync(id, () => _vouchers.PostAsync(id), "Voucher posted to the ledger.");
+
+        [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = AccountingPermissions.VoucherReverse)]
+        public async Task<IActionResult> Reverse(int id, DateTime? date, string? reason)
+        {
+            try
+            {
+                var newId = await _vouchers.ReverseAsync(id, date, reason);
+                TempData["Success"] = "Voucher reversed. The reversal voucher is shown below.";
+                return RedirectToAction(nameof(Details), new { id = newId });
+            }
+            catch (AccountingDomainException ex)
+            {
+                TempData["Error"] = ex.Message;
+                return RedirectToAction(nameof(Details), new { id });
+            }
+        }
+
+        private async Task<IActionResult> WorkflowAsync(int id, Func<Task> action, string success)
+        {
+            try
+            {
+                await action();
+                TempData["Success"] = success;
+            }
+            catch (AccountingDomainException ex)
+            {
+                TempData["Error"] = ex.Message;
+            }
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        private async Task<IActionResult> SaveAsync(VoucherSaveDto dto)
+        {
+            // drop rows the user left completely blank
+            dto.Lines = (dto.Lines ?? new()).Where(l => l.AccountId != 0 || l.Debit != 0 || l.Credit != 0
+                || !string.IsNullOrWhiteSpace(l.Narration)).ToList();
+            try
+            {
+                var id = await _vouchers.SaveDraftAsync(dto);
+                TempData["Success"] = "Draft saved.";
+                return RedirectToAction(nameof(Details), new { id });
+            }
+            catch (AccountingDomainException ex)
+            {
+                ModelState.AddModelError(string.Empty, ex.Message);
+            }
+            if (dto.Lines.Count == 0) dto.Lines = new() { new VoucherLineDto(), new VoucherLineDto() };
+            await LoadAccountsAsync();
+            return View("Form", dto);
+        }
+
+        private async Task LoadAccountsAsync() => ViewBag.Accounts = await _vouchers.GetPostingAccountsAsync();
+    }
+}

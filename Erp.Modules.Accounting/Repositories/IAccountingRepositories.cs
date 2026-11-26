@@ -24,3 +24,13 @@ namespace Erp.Modules.Accounting.Repositories
         Task<FiscalPeriod?> FindForDateAsync(int? companyId, DateTime date);
     }
 }
+
+namespace Erp.Modules.Accounting.Repositories
+{
+    public interface IVoucherRepository : IGenericRepository<Voucher>
+    {
+        /// <summary>Tracked voucher with its lines (and each line's account), not soft-deleted.</summary>
+        Task<Voucher?> GetWithLinesAsync(int id, int? companyId);
+        Task<(List<DTOs.VoucherListItemDto> Items, int Total)> SearchAsync(int? companyId, DTOs.VoucherSearchDto criteria);
+    }
+}

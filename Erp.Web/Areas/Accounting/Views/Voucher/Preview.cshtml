@@ -1,0 +1,53 @@
+@model Erp.Modules.Accounting.DTOs.VoucherPreviewDto
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Post preview";
+    var voucher = (Erp.Modules.Accounting.DTOs.VoucherDetailDto)ViewBag.Voucher;
+}
+
+<div class="d-flex align-items-center">
+    <h5 class="mb-0">Post preview: @voucher.VoucherType voucher #@voucher.Id</h5>
+    <a class="btn btn-link btn-sm ms-auto" asp-action="Details" asp-route-id="@Model.VoucherId">Back</a>
+</div>
+<hr />
+<partial name="_Alerts" />
+
+<dl class="row">
+    <dt class="col-sm-3">Will be numbered</dt><dd class="col-sm-9">@(Model.NextVoucherNo ?? "-")</dd>
+    <dt class="col-sm-3">Fiscal period</dt><dd class="col-sm-9">@(Model.PeriodName ?? "-")</dd>
+    <dt class="col-sm-3">Date</dt><dd class="col-sm-9">@voucher.VoucherDate.ToString("yyyy-MM-dd")</dd>
+</dl>
+
+@if (!Model.CanPost)
+{
+    <div class="alert alert-danger">
+        <strong>This voucher cannot be posted yet:</strong>
+        <ul class="mb-0">@foreach (var e in Model.Errors) { <li>@e</li> }</ul>
+    </div>
+}
+else
+{
+    <div class="alert alert-success py-2">All checks passed: balanced, accounts postable, period open.</div>
+}
+
+<h6>Ledger entries that will be written</h6>
+<table class="table table-sm align-middle">
+    <thead><tr><th>Account</th><th>Narration</th><th class="text-end">Debit</th><th class="text-end">Credit</th></tr></thead>
+    <tbody>
+    @foreach (var l in Model.Entries)
+    {
+        <tr>
+            <td>@l.AccountCode @l.AccountName</td>
+            <td>@l.Narration</td>
+            <td class="text-end">@(l.Debit == 0 ? "" : l.Debit.ToString("N2"))</td>
+            <td class="text-end">@(l.Credit == 0 ? "" : l.Credit.ToString("N2"))</td>
+        </tr>
+    }
+    </tbody>
+    <tfoot><tr class="fw-semibold"><td colspan="2" class="text-end">Total</td>
+        <td class="text-end">@Model.TotalDebit.ToString("N2")</td><td class="text-end">@Model.TotalCredit.ToString("N2")</td></tr></tfoot>
+</table>
+
+<form asp-action="Post" asp-route-id="@Model.VoucherId" method="post" onsubmit="return confirm('Post this voucher? Posted vouchers can only be corrected by reversal.');">
+    <button class="btn btn-success" disabled="@(!Model.CanPost)">Post to ledger</button>
+</form>

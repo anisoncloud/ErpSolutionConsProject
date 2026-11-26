@@ -11,4 +11,14 @@ namespace Erp.Modules.Accounting.Services
         string CorrelationId { get; }
         bool HasPermission(string permission);
     }
+
+    public static class AccountingUserContextExtensions
+    {
+        /// <summary>Throws unless the user holds at least one of the permissions, so the service is safe even if a controller forgets.</summary>
+        public static void Require(this IAccountingUserContext user, params string[] anyOf)
+        {
+            if (!anyOf.Any(user.HasPermission))
+                throw new Erp.Modules.Accounting.Entities.AccountingDomainException("You do not have permission to do this.");
+        }
+    }
 }

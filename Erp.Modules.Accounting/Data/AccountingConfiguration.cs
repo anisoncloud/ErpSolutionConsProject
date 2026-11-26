@@ -62,3 +62,88 @@ namespace Erp.Modules.Accounting.Data
         }
     }
 }
+
+namespace Erp.Modules.Accounting.Data
+{
+    public class VoucherConfiguration : IEntityTypeConfiguration<Voucher>
+    {
+        public void Configure(EntityTypeBuilder<Voucher> b)
+        {
+            b.ToTable("Voucher", "acc", t => t.HasCheckConstraint("CK_Voucher_ExchangeRate", "[ExchangeRate] > 0"));
+            b.Property(x => x.VoucherNo).HasMaxLength(30);
+            b.Property(x => x.Reference).HasMaxLength(100);
+            b.Property(x => x.Narration).HasMaxLength(500);
+            b.Property(x => x.CurrencyCode).IsRequired().HasMaxLength(3);
+            b.Property(x => x.ExchangeRate).HasColumnType("decimal(18,6)");
+            b.Property(x => x.RowVersion).IsRowVersion();
+            b.Property(x => x.SubmittedBy).HasMaxLength(256);
+            b.Property(x => x.ApprovedBy).HasMaxLength(256);
+            b.Property(x => x.PostedBy).HasMaxLength(256);
+            b.Property(x => x.RejectionReason).HasMaxLength(500);
+            b.HasMany(x => x.Lines).WithOne(x => x.Voucher).HasForeignKey(x => x.VoucherId).OnDelete(DeleteBehavior.Cascade);
+            b.HasIndex(x => new { x.CompanyId, x.VoucherType, x.VoucherNo }).IsUnique()
+                .HasFilter("[VoucherNo] IS NOT NULL AND [IsDeleted] = 0");
+            b.HasIndex(x => new { x.CompanyId, x.VoucherDate });
+            b.HasIndex(x => x.Status);
+        }
+    }
+
+    public class VoucherLineConfiguration : IEntityTypeConfiguration<VoucherLine>
+    {
+        public void Configure(EntityTypeBuilder<VoucherLine> b)
+        {
+            // DB-level safeguard for the one-sided, positive-amount rule.
+            b.ToTable("VoucherLine", "acc", t => t.HasCheckConstraint("CK_VoucherLine_OneSided",
+                "([Debit] > 0 AND [Credit] = 0) OR ([Credit] > 0 AND [Debit] = 0)"));
+            b.Property(x => x.Debit).HasColumnType("decimal(18,4)");
+            b.Property(x => x.Credit).HasColumnType("decimal(18,4)");
+            b.Property(x => x.Narration).HasMaxLength(300);
+            b.Property(x => x.CostCenter).HasMaxLength(50);
+            b.HasOne(x => x.Account).WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(x => x.VoucherId);
+            b.HasIndex(x => x.AccountId);
+        }
+    }
+}
+
+namespace Erp.Modules.Accounting.Data
+{
+    public class VoucherSequenceConfiguration : IEntityTypeConfiguration<VoucherSequence>
+    {
+        public void Configure(EntityTypeBuilder<VoucherSequence> b)
+        {
+            b.ToTable("VoucherSequence", "acc");
+            b.Property(x => x.RowVersion).IsRowVersion();
+            b.HasIndex(x => new { x.CompanyId, x.VoucherType, x.FiscalYearId }).IsUnique();
+        }
+    }
+
+    public class LedgerEntryConfiguration : IEntityTypeConfiguration<LedgerEntry>
+    {
+        public void Configure(EntityTypeBuilder<LedgerEntry> b)
+        {
+            b.ToTable("LedgerEntry", "acc", t => t.HasCheckConstraint("CK_LedgerEntry_OneSided",
+                "([Debit] > 0 AND [Credit] = 0) OR ([Credit] > 0 AND [Debit] = 0)"));
+            b.Property(x => x.VoucherNo).IsRequired().HasMaxLength(30);
+            b.Property(x => x.Debit).HasColumnType("decimal(18,4)");
+            b.Property(x => x.Credit).HasColumnType("decimal(18,4)");
+            b.Property(x => x.Narration).HasMaxLength(500);
+            b.HasOne(x => x.Account).WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(x => new { x.AccountId, x.PostingDate });
+            b.HasIndex(x => x.VoucherId);
+            b.HasIndex(x => x.FiscalPeriodId);
+        }
+    }
+
+    public class ApprovalRecordConfiguration : IEntityTypeConfiguration<ApprovalRecord>
+    {
+        public void Configure(EntityTypeBuilder<ApprovalRecord> b)
+        {
+            b.ToTable("ApprovalRecord", "acc");
+            b.Property(x => x.Action).IsRequired().HasMaxLength(30);
+            b.Property(x => x.ActedBy).HasMaxLength(256);
+            b.Property(x => x.Comment).HasMaxLength(500);
+            b.HasIndex(x => x.VoucherId);
+        }
+    }
+}

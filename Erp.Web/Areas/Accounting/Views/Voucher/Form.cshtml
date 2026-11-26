@@ -1,0 +1,170 @@
+@model Erp.Modules.Accounting.DTOs.VoucherSaveDto
+@{
+    Layout = "_Layout";
+    var isEdit = Model.Id != 0;
+    ViewData["Title"] = isEdit ? "Edit journal" : "New journal";
+    var accounts = (List<Erp.Modules.Accounting.DTOs.AccountNodeDto>)ViewBag.Accounts;
+}
+
+<h5>@ViewData["Title"]</h5>
+<hr />
+<partial name="_Alerts" />
+
+<form method="post" asp-action="@(isEdit ? "Edit" : "Create")" id="voucherForm">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <input type="hidden" asp-for="Id" />
+    <input type="hidden" asp-for="VoucherType" />
+
+    <div class="row g-3 mb-3">
+        <div class="col-md-3">
+            <label asp-for="VoucherDate" class="form-label">Date</label>
+            <input asp-for="VoucherDate" type="date" value="@Model.VoucherDate.ToString("yyyy-MM-dd")" class="form-control" required />
+        </div>
+        <div class="col-md-3">
+            <label asp-for="Reference" class="form-label"></label>
+            <input asp-for="Reference" class="form-control" maxlength="100" />
+        </div>
+        <div class="col-md-2">
+            <label asp-for="CurrencyCode" class="form-label">Currency</label>
+            <input asp-for="CurrencyCode" class="form-control" maxlength="3" />
+        </div>
+        <div class="col-md-2">
+            <label asp-for="ExchangeRate" class="form-label">Rate</label>
+            <input asp-for="ExchangeRate" class="form-control" type="number" step="0.000001" min="0.000001" />
+        </div>
+        <div class="col-12">
+            <label asp-for="Narration" class="form-label"></label>
+            <input asp-for="Narration" class="form-control" maxlength="500" />
+        </div>
+    </div>
+
+    <table class="table table-sm align-middle" id="lines">
+        <thead>
+            <tr><th style="width:30%">Account</th><th>Narration</th><th style="width:9rem">Cost center</th>
+                <th style="width:9rem" class="text-end">Debit</th><th style="width:9rem" class="text-end">Credit</th><th></th></tr>
+        </thead>
+        <tbody>
+        @for (var i = 0; i < Model.Lines.Count; i++)
+        {
+            var l = Model.Lines[i];
+            <tr>
+                <td>
+                    <select name="Lines[@i].AccountId" class="form-select form-select-sm">
+                        <option value="0">-- account --</option>
+                        @foreach (var a in accounts)
+                        {
+                            <option value="@a.Id" selected="@(a.Id == l.AccountId)">@a.Code @a.Name</option>
+                        }
+                    </select>
+                </td>
+                <td><input name="Lines[@i].Narration" value="@l.Narration" class="form-control form-control-sm" maxlength="300" /></td>
+                <td><input name="Lines[@i].CostCenter" value="@l.CostCenter" class="form-control form-control-sm" maxlength="50" /></td>
+                <td><input name="Lines[@i].Debit" value="@(l.Debit == 0 ? "" : l.Debit.ToString("0.####"))" class="form-control form-control-sm text-end amt dr" type="number" step="0.0001" min="0" /></td>
+                <td><input name="Lines[@i].Credit" value="@(l.Credit == 0 ? "" : l.Credit.ToString("0.####"))" class="form-control form-control-sm text-end amt cr" type="number" step="0.0001" min="0" /></td>
+                <td><button type="button" class="btn btn-outline-danger btn-sm p-1 remove-row">&times;</button></td>
+            </tr>
+        }
+        </tbody>
+        <tfoot>
+            <tr>
+                <td colspan="3" class="text-end fw-semibold">Total</td>
+                <td class="text-end fw-semibold" id="totalDr">0.00</td>
+                <td class="text-end fw-semibold" id="totalCr">0.00</td>
+                <td></td>
+            </tr>
+            <tr>
+                <td colspan="3" class="text-end">Difference</td>
+                <td colspan="2" class="text-end fw-semibold" id="difference">0.00</td>
+                <td></td>
+            </tr>
+        </tfoot>
+    </table>
+
+    <button type="button" class="btn btn-outline-secondary btn-sm" id="addRow">+ Add line</button>
+
+    <div class="mt-3">
+        <button class="btn btn-primary" type="submit" id="saveBtn">Save draft</button>
+        <a class="btn btn-link" asp-action="Index">Cancel</a>
+        <span class="text-muted small ms-2" id="saveHint"></span>
+    </div>
+</form>
+
+<template id="rowTemplate">
+    <tr>
+        <td>
+            <select name="Lines[__i__].AccountId" class="form-select form-select-sm">
+                <option value="0">-- account --</option>
+                @foreach (var a in accounts)
+                {
+                    <option value="@a.Id">@a.Code @a.Name</option>
+                }
+            </select>
+        </td>
+        <td><input name="Lines[__i__].Narration" class="form-control form-control-sm" maxlength="300" /></td>
+        <td><input name="Lines[__i__].CostCenter" class="form-control form-control-sm" maxlength="50" /></td>
+        <td><input name="Lines[__i__].Debit" class="form-control form-control-sm text-end amt dr" type="number" step="0.0001" min="0" /></td>
+        <td><input name="Lines[__i__].Credit" class="form-control form-control-sm text-end amt cr" type="number" step="0.0001" min="0" /></td>
+        <td><button type="button" class="btn btn-outline-danger btn-sm p-1 remove-row">&times;</button></td>
+    </tr>
+</template>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            const body = document.querySelector('#lines tbody');
+            const fmt = n => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+            const num = el => parseFloat(el.value) || 0;
+
+            function reindex() {
+                [...body.rows].forEach((row, i) => {
+                    row.querySelectorAll('[name]').forEach(el => {
+                        el.name = el.name.replace(/Lines\[[^\]]*\]/, 'Lines[' + i + ']');
+                    });
+                });
+            }
+
+            function recalc() {
+                let dr = 0, cr = 0, usable = 0;
+                [...body.rows].forEach(row => {
+                    const d = row.querySelector('.dr'), c = row.querySelector('.cr');
+                    // enter one side only: typing in one clears the other
+                    dr += num(d); cr += num(c);
+                    if (row.querySelector('select').value !== '0' && (num(d) > 0 || num(c) > 0)) usable++;
+                });
+                // work in integer ten-thousandths to avoid floating point drift
+                const diff = Math.round(dr * 10000) - Math.round(cr * 10000);
+                document.getElementById('totalDr').textContent = fmt(dr);
+                document.getElementById('totalCr').textContent = fmt(cr);
+                const diffEl = document.getElementById('difference');
+                diffEl.textContent = fmt(diff / 10000);
+                diffEl.className = 'text-end fw-semibold ' + (diff === 0 ? 'text-success' : 'text-danger');
+                const ok = diff === 0 && usable >= 2;
+                document.getElementById('saveBtn').disabled = !ok;
+                document.getElementById('saveHint').textContent = ok ? '' :
+                    (usable < 2 ? 'Enter at least two lines.' : 'Debit and credit must be equal.');
+            }
+
+            body.addEventListener('input', e => {
+                if (e.target.classList.contains('dr') && num(e.target) > 0)
+                    e.target.closest('tr').querySelector('.cr').value = '';
+                if (e.target.classList.contains('cr') && num(e.target) > 0)
+                    e.target.closest('tr').querySelector('.dr').value = '';
+                recalc();
+            });
+            body.addEventListener('change', recalc);
+            body.addEventListener('click', e => {
+                if (!e.target.classList.contains('remove-row')) return;
+                e.target.closest('tr').remove();
+                reindex(); recalc();
+            });
+            document.getElementById('addRow').addEventListener('click', () => {
+                const html = document.getElementById('rowTemplate').innerHTML.replaceAll('__i__', body.rows.length);
+                body.insertAdjacentHTML('beforeend', html);
+                recalc();
+            });
+            document.getElementById('voucherForm').addEventListener('submit', reindex);
+            recalc();
+        })();
+    </script>
+}

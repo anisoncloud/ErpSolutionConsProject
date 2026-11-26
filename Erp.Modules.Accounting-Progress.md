@@ -1,0 +1,66 @@
+# Erp.Modules.Accounting - Progress Log
+
+Spec: [Erp.Modules.Accounting-Development-Prompt.md](Erp.Modules.Accounting-Development-Prompt.md) (read-only; do not edit it).
+This file is the running record of what has been built. **Update it after every step** (see CLAUDE.md).
+
+## Convention decisions (prompt vs. existing solution)
+The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The solution actually uses a modular monolith (see CLAUDE.md): per-module Entities/DTOs/Repositories/Services, one `AppDbContext` and `UnitOfWork` in Erp.Infrastructure, MVC Areas in Erp.Web, manual DI in `Program.cs`. **The existing convention is followed.** No MediatR; services are used instead.
+
+## Status by spec section
+
+| # | Spec section | Status |
+|---|---|---|
+| 1 | Chart of Accounts | Mostly done (see gaps) |
+| 7 | Fiscal years and periods (open / soft-close / hard-lock / reopen) | Done, except year-end closing |
+| 7 | Audit trail | Partly done: append-only table + service, no viewer, no DB protection, no hash chain |
+| - | Security / permissions | Partly done: policies and role claims seeded; segregation of duties not yet used |
+| 2 | Voucher / journal engine, posting engine, preview, approval | Slices 1 and 2 done for **Journal** vouchers: draft, submit, approve/reject (maker-checker), preview, post, reverse, gap-free numbering, ledger entries. Other voucher types and `AccountBalance` snapshots: not started |
+| 3 | AR / AP, open items, allocations, aging | **Not started** |
+| 4 | Tax and compliance (BD) | **Not started** (only a `TaxCodeId` column on Account) |
+| 5 | Bank reconciliation | **Not started** |
+| 6 | Financial reports | **Not started** |
+| 7 | Year-end closing, audit viewer | **Not started** |
+| - | Integration contracts / events, seed templates, README | **Not started** |
+
+### Known gaps in what is already built
+- CoA: Excel import/export (CSV only), configurable depth setting (constant 6), search box in the tree, seed is the 5 roots only (no BD template tree).
+- Multi-company: `CompanyId` is carried everywhere but always null (single company).
+- Audit: no viewer/export, no DB-level append-only protection, no hash chain, `CorrelationId` is not yet written by `AuditService`.
+- Opening balances are stored on the account only; no opening-balance voucher yet.
+- Services and repositories have no tests (only domain entity tests).
+
+## Planned slices (vertical, compiling and green after each)
+1. **Voucher core**: `Voucher`, `VoucherLine`, `VoucherSequence`, `LedgerEntry`, `ApprovalRecord`; double-entry/balance invariants in the aggregate; Journal voucher type first; sequential gap-free numbering.
+2. **Workflow + posting engine**: submit / approve / reject / preview / post / reverse; maker-checker; period and account checks; one transaction; `AccountBalance` snapshots; marks `Account.HasPostings`.
+3. **Other voucher types**: Contra, Receipt, Payment, then Sales and Purchase (need parties).
+4. **Reports**: General Ledger, Trial Balance, P&L, Balance Sheet, day/cash/bank book, voucher register.
+5. **AR / AP**: parties, open items, allocations, credit/debit notes, aging, control-account reconciliation.
+6. **Tax**: TaxCode, TaxPolicy (BD), tax lines on vouchers, registers, challan voucher. All rates flagged "verify with accountant".
+7. **Bank reconciliation**: bank accounts, statement import, matching, cheque status, reconciliation statement.
+8. **Year-end closing**, audit viewer, integration events/contracts, seed templates, README, remaining tests.
+
+## Change log (newest first)
+
+### 2026-11-26 (slice 2: workflow and posting engine)
+- Domain: `Voucher.Submit/Approve/Reject/MarkPosted/MarkReversed/CreateReversal` (maker-checker enforced in `Approve`); new entities `VoucherSequence` (gap-free counter, format `JV-<FiscalYear>-00001`), `LedgerEntry` (append-only), `ApprovalRecord` (history).
+- `VoucherService`: submit, approve, reject, preview (errors listed, nothing changed), post, reverse. Posting runs in one transaction: period check (soft-closed needs the reopen permission), account check, number from the sequence, ledger rows, `Account.MarkHasPostings`, audit. A concurrent poster hitting the same sequence is rolled back and told to retry. Permissions are checked in the service too (`IAccountingUserContext.Require`).
+- Web: `VoucherController` Submit/Approve/Reject/Preview/Post/Reverse; new `Preview.cshtml`; `Details.cshtml` has role-aware buttons, reject and reverse forms, and a history table.
+- Migration `AddVoucherPosting` (tables `acc.VoucherSequence`, `acc.LedgerEntry`, `acc.ApprovalRecord`, new workflow columns on `acc.Voucher`); both voucher migrations applied to the local database.
+- 11 workflow tests added; 68 tests pass. Smoke-tested in the running app: create, submit, approve, preview, post (JV number issued), reverse (mirror voucher posted, original marked Reversed).
+- Gaps: no concurrency test against a real database; `AccountBalance` snapshots not built (reports will read `LedgerEntry`); posting does not check that the fiscal year is closed (year-end slice); a second user is needed to see the maker-checker block in the UI (the seeded admin has self-approve); only Journal vouchers can be created.
+
+### 2026-11-26 (slice 1)
+- Slice 1, voucher core: `Voucher` / `VoucherLine` entities with balance and double-entry invariants, EF configuration, `VoucherRepository`, `IAccountingUnitOfWork` / `UnitOfWork` members, `VoucherService` (search, get, save draft, delete draft), DTOs, `VoucherController` and views (Index, Form, Details), Dashboard link, DI in `Program.cs`. 17 voucher tests added; 57 tests pass in total. *(uncommitted)*
+- Added migration `20261126033406_AddVoucherCore` (tables `acc.Voucher`, `acc.VoucherLine`). **Not yet applied** to the database (`dotnet ef database update`). *(uncommitted)*
+- Not yet in slice 1 (moved to slice 2): `VoucherSequence` gap-free numbering, `LedgerEntry`, `ApprovalRecord`, submit/approve/post/reverse.
+
+### 2026-11-25
+- Created this progress log and added the update rule to CLAUDE.md.
+- Added 39 domain unit tests (`AccountTests`, `FiscalYearTests`): account rules, code policy, fiscal year/period rules. 40 tests pass in total. *(uncommitted at time of writing)*
+- Built the Accounting web UI: Dashboard, Chart of Accounts (tree, create, edit, move, activate/deactivate, delete, CSV import/export), Fiscal years and periods (create, soft-close, hard-lock, reopen with reason). Commit `cf15470`.
+- Added `FiscalYearService`, `WebAccountingUserContext`, `AccountingSeeder` (Admin/Accountant permission claims, five root accounts) and DI registrations in `Program.cs`. Commit `cf15470`.
+- Applied migration `20261125034034_AddAccountingModule` (tables `acc.Account`, `acc.AuditLog`, `acc.FiscalYear`, `acc.FiscalPeriod`). Commit `cf15470`.
+- Implemented Accounting repositories and the `IAccountingUnitOfWork` members in `UnitOfWork`; fixed the solution build. Commit `cf15470`.
+
+### Earlier (previous session, reconstructed from the code)
+- Created the module skeleton: entities (`Account`, `FiscalYear`, `FiscalPeriod`, `AuditLog`), enums, DTOs, mapping extensions, EF configuration, `AccountService`, `AuditService`, `AccountCodePolicy`, `SimpleCsv`, `AccountingPermissions`, repository interfaces, Accounting menu link in `_Layout.cshtml`.

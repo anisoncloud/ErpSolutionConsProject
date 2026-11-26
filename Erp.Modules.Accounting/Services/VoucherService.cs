@@ -1,0 +1,284 @@
+using Erp.Modules.Accounting.DTOs;
+using Erp.Modules.Accounting.Entities;
+using Erp.Modules.Accounting.Enums;
+using Erp.Modules.Accounting.MappingDto;
+using Erp.Modules.Accounting.Repositories;
+using Erp.Modules.Accounting.Security;
+using Microsoft.EntityFrameworkCore;
+
+namespace Erp.Modules.Accounting.Services
+{
+    public interface IVoucherService
+    {
+        Task<VoucherListDto> SearchAsync(VoucherSearchDto criteria);
+        Task<VoucherDetailDto?> GetAsync(int id);
+        /// <summary>Accounts that may be chosen on a voucher line (active, postable, not control accounts).</summary>
+        Task<List<AccountNodeDto>> GetPostingAccountsAsync();
+        Task<int> SaveDraftAsync(VoucherSaveDto dto);
+        Task DeleteDraftAsync(int id);
+        Task SubmitAsync(int id);
+        Task ApproveAsync(int id, string? comment);
+        Task RejectAsync(int id, string? reason);
+        /// <summary>Shows the ledger effect and any blocking problems without changing anything.</summary>
+        Task<VoucherPreviewDto> PreviewAsync(int id);
+        Task PostAsync(int id);
+        /// <summary>Posts a mirror voucher and marks the original reversed. Returns the reversal voucher id.</summary>
+        Task<int> ReverseAsync(int id, DateTime? date, string? reason);
+    }
+
+    public class VoucherService : IVoucherService
+    {
+        private const string Entity = "Voucher";
+        private readonly IAccountingUnitOfWork _uow;
+        private readonly IAccountingUserContext _user;
+        private readonly IAuditService _audit;
+
+        public VoucherService(IAccountingUnitOfWork uow, IAccountingUserContext user, IAuditService audit)
+        {
+            _uow = uow;
+            _user = user;
+            _audit = audit;
+        }
+
+        public async Task<VoucherListDto> SearchAsync(VoucherSearchDto criteria)
+        {
+            var (items, total) = await _uow.Vouchers.SearchAsync(_user.CompanyId, criteria);
+            return new VoucherListDto { Items = items, Total = total, Criteria = criteria };
+        }
+
+        public async Task<VoucherDetailDto?> GetAsync(int id)
+        {
+            var dto = (await _uow.Vouchers.GetWithLinesAsync(id, _user.CompanyId))?.ToDetailDto();
+            if (dto is null) return null;
+            dto.History = (await _uow.ApprovalRecords.FindAsync(r => r.VoucherId == id))
+                .OrderBy(r => r.ActedAt).ThenBy(r => r.Id)
+                .Select(r => new ApprovalRecordDto { Action = r.Action, ActedBy = r.ActedBy, ActedAt = r.ActedAt, Comment = r.Comment })
+                .ToList();
+            return dto;
+        }
+
+        public async Task<List<AccountNodeDto>> GetPostingAccountsAsync() =>
+            (await _uow.Accounts.ListAsync(_user.CompanyId))
+                .Where(a => a.CanReceivePostings && !a.IsControlAccount)
+                .OrderBy(a => a.Code, StringComparer.Ordinal)
+                .Select(a => a.ToNodeDto()).ToList();
+
+        public async Task<int> SaveDraftAsync(VoucherSaveDto dto)
+        {
+            if (dto.VoucherType != VoucherType.Journal)
+                throw new AccountingDomainException($"{dto.VoucherType} vouchers are not available yet. Only Journal vouchers are supported.");
+
+            var lines = (dto.Lines ?? new()).Select(l =>
+                new VoucherLineInput(l.AccountId, l.Debit, l.Credit, l.Narration, l.CostCenter)).ToList();
+            await EnsureAccountsPostableAsync(lines);
+
+            if (dto.Id == 0)
+            {
+                var voucher = Voucher.Create(_user.CompanyId, dto.VoucherType, dto.VoucherDate, dto.Reference, dto.Narration,
+                    dto.CurrencyCode, dto.ExchangeRate, lines, _user.UserName);
+                await _uow.Vouchers.AddAsync(voucher);
+                await _uow.SaveChangesAsync(); // need the generated Id for the audit row
+                await _audit.LogAsync("Create", Entity, voucher.Id, after: Snapshot(voucher));
+                await _uow.SaveChangesAsync();
+                return voucher.Id;
+            }
+
+            var existing = await _uow.Vouchers.GetWithLinesAsync(dto.Id, _user.CompanyId)
+                           ?? throw new AccountingDomainException("Voucher not found.");
+            var before = Snapshot(existing);
+            existing.UpdateDraft(dto.VoucherDate, dto.Reference, dto.Narration, dto.CurrencyCode, dto.ExchangeRate, lines, _user.UserName);
+            await _audit.LogAsync("Update", Entity, existing.Id, before, Snapshot(existing));
+            await _uow.SaveChangesAsync();
+            return existing.Id;
+        }
+
+        public async Task DeleteDraftAsync(int id)
+        {
+            var voucher = await _uow.Vouchers.GetWithLinesAsync(id, _user.CompanyId)
+                          ?? throw new AccountingDomainException("Voucher not found.");
+            voucher.EnsureCanDelete();
+            var before = Snapshot(voucher);
+            voucher.IsDeleted = true;
+            voucher.UpdatedBy = _user.UserName;
+            voucher.UpdatedAt = DateTime.UtcNow;
+            await _audit.LogAsync("Delete", Entity, id, before);
+            await _uow.SaveChangesAsync();
+        }
+
+        public async Task SubmitAsync(int id)
+        {
+            _user.Require(AccountingPermissions.VoucherCreate, AccountingPermissions.VoucherEdit);
+            var voucher = await LoadAsync(id);
+            await EnsureAccountsPostableAsync(voucher.Lines.Select(l => new VoucherLineInput(l.AccountId, l.Debit, l.Credit)));
+            voucher.Submit(_user.UserName);
+            await Record(voucher, "Submitted", null);
+            await _uow.SaveChangesAsync();
+        }
+
+        public async Task ApproveAsync(int id, string? comment)
+        {
+            _user.Require(AccountingPermissions.VoucherApprove);
+            var voucher = await LoadAsync(id);
+            voucher.Approve(_user.UserName, _user.HasPermission(AccountingPermissions.VoucherSelfApprove));
+            await Record(voucher, "Approved", comment);
+            await _uow.SaveChangesAsync();
+        }
+
+        public async Task RejectAsync(int id, string? reason)
+        {
+            _user.Require(AccountingPermissions.VoucherApprove);
+            var voucher = await LoadAsync(id);
+            voucher.Reject(_user.UserName, reason);
+            await Record(voucher, "Rejected", reason);
+            await _uow.SaveChangesAsync();
+        }
+
+        public async Task<VoucherPreviewDto> PreviewAsync(int id)
+        {
+            var voucher = await LoadAsync(id);
+            var preview = new VoucherPreviewDto
+            {
+                VoucherId = id, TotalDebit = voucher.TotalDebit, TotalCredit = voucher.TotalCredit,
+                Entries = voucher.ToDetailDto().Lines
+            };
+            if (voucher.Status != VoucherStatus.Approved)
+                preview.Errors.Add($"The voucher is {voucher.Status}; only an approved voucher can be posted.");
+            var (period, errors) = await CheckPostingAsync(voucher);
+            preview.Errors.AddRange(errors);
+            if (period != null)
+            {
+                preview.PeriodName = period.Name;
+                var seq = await FindSequenceAsync(voucher.CompanyId, voucher.VoucherType, period.FiscalYearId);
+                var year = await _uow.FiscalYears.GetByIdAsync(period.FiscalYearId);
+                if (year != null)
+                    preview.NextVoucherNo = VoucherSequence.Format(voucher.VoucherType, year.Name, (seq?.LastNumber ?? 0) + 1);
+            }
+            return preview;
+        }
+
+        public async Task PostAsync(int id)
+        {
+            _user.Require(AccountingPermissions.VoucherPost);
+            await RunPostingAsync(async () =>
+            {
+                var voucher = await LoadAsync(id);
+                await PostVoucherAsync(voucher, "Posted", null);
+                return voucher.Id;
+            });
+        }
+
+        public async Task<int> ReverseAsync(int id, DateTime? date, string? reason)
+        {
+            _user.Require(AccountingPermissions.VoucherReverse);
+            if (string.IsNullOrWhiteSpace(reason)) throw new AccountingDomainException("A reason is required to reverse a voucher.");
+            return await RunPostingAsync(async () =>
+            {
+                var original = await LoadAsync(id);
+                var mirror = original.CreateReversal(date ?? DateTime.Today, reason, _user.UserName);
+                await _uow.Vouchers.AddAsync(mirror);
+                await _uow.SaveChangesAsync(); // ids for the mirror and its lines
+                await PostVoucherAsync(mirror, "Posted (reversal)", $"Reverses {original.VoucherNo}");
+                original.MarkReversed(mirror.Id, _user.UserName);
+                await Record(original, "Reversed", $"{reason.Trim()} (by {mirror.VoucherNo})");
+                return mirror.Id;
+            });
+        }
+
+        // ---- posting engine ----
+
+        /// <summary>Numbers the voucher, writes ledger entries and marks accounts used. Runs inside the transaction of <see cref="RunPostingAsync{T}"/>.</summary>
+        private async Task PostVoucherAsync(Voucher voucher, string action, string? comment)
+        {
+            if (voucher.Status != VoucherStatus.Approved)
+                throw new AccountingDomainException($"Only an approved voucher can be posted (current: {voucher.Status}).");
+            var (period, errors) = await CheckPostingAsync(voucher);
+            if (errors.Count > 0) throw new AccountingDomainException(string.Join(" ", errors));
+
+            var year = await _uow.FiscalYears.GetByIdAsync(period!.FiscalYearId)
+                       ?? throw new AccountingDomainException("The fiscal year of the period was not found.");
+            var seq = await FindSequenceAsync(voucher.CompanyId, voucher.VoucherType, year.Id);
+            if (seq is null)
+            {
+                seq = VoucherSequence.Create(voucher.CompanyId, voucher.VoucherType, year.Id);
+                await _uow.VoucherSequences.AddAsync(seq);
+            }
+            var number = VoucherSequence.Format(voucher.VoucherType, year.Name, seq.Next());
+
+            var before = Snapshot(voucher);
+            voucher.MarkPosted(number, period.Id, _user.UserName);
+
+            var accounts = (await _uow.Accounts.ListAsync(voucher.CompanyId)).ToDictionary(a => a.Id);
+            foreach (var line in voucher.Lines)
+            {
+                await _uow.LedgerEntries.AddAsync(LedgerEntry.From(voucher, line, period.Id, _user.UserName));
+                accounts[line.AccountId].MarkHasPostings();
+            }
+            await Record(voucher, action, comment);
+            await _audit.LogAsync("Post", Entity, voucher.Id, before, Snapshot(voucher));
+        }
+
+        /// <summary>Everything that must be true before posting, returned as messages instead of thrown.</summary>
+        private async Task<(FiscalPeriod? Period, List<string> Errors)> CheckPostingAsync(Voucher voucher)
+        {
+            var errors = new List<string>();
+            try { voucher.EnsureBalanced(); } catch (AccountingDomainException ex) { errors.Add(ex.Message); }
+            try { await EnsureAccountsPostableAsync(voucher.Lines.Select(l => new VoucherLineInput(l.AccountId, l.Debit, l.Credit))); }
+            catch (AccountingDomainException ex) { errors.Add(ex.Message); }
+
+            var period = await _uow.FiscalPeriods.FindForDateAsync(voucher.CompanyId, voucher.VoucherDate);
+            if (period is null)
+                errors.Add($"No fiscal period covers {voucher.VoucherDate:yyyy-MM-dd}. Create the fiscal year first.");
+            else if (!period.AllowsPosting(_user.HasPermission(AccountingPermissions.PeriodReopen)))
+                errors.Add($"Period {period.Name} is {period.Status}; posting is not allowed.");
+            return (period, errors);
+        }
+
+        private Task<VoucherSequence?> FindSequenceAsync(int? companyId, VoucherType type, int fiscalYearId) =>
+            _uow.VoucherSequences.FirstOrDefaultAsync(s => s.CompanyId == companyId && s.VoucherType == type && s.FiscalYearId == fiscalYearId);
+
+        /// <summary>One transaction per posting. A concurrent poster hitting the same sequence loses and is asked to retry, so numbers stay gap-free.</summary>
+        private async Task<T> RunPostingAsync<T>(Func<Task<T>> work)
+        {
+            try { return await _uow.ExecuteInTransactionAsync(work); }
+            catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException || ex.InnerException?.Message.Contains("IX_VoucherSequence") == true)
+            {
+                throw new AccountingDomainException("Another posting was in progress. Nothing was posted; please try again.");
+            }
+        }
+
+        private async Task<Voucher> LoadAsync(int id) =>
+            await _uow.Vouchers.GetWithLinesAsync(id, _user.CompanyId) ?? throw new AccountingDomainException("Voucher not found.");
+
+        private async Task Record(Voucher voucher, string action, string? comment)
+        {
+            await _uow.ApprovalRecords.AddAsync(ApprovalRecord.Create(voucher.Id, action, _user.UserName,
+                string.IsNullOrWhiteSpace(comment) ? null : comment.Trim()));
+            await _audit.LogAsync(action, Entity, voucher.Id, after: new { voucher.Status, voucher.VoucherNo });
+        }
+
+        /// <summary>Every line must hit an existing, active, postable account of this company; control accounts are system-only.</summary>
+        private async Task EnsureAccountsPostableAsync(IEnumerable<VoucherLineInput> lines)
+        {
+            var accounts = (await _uow.Accounts.ListAsync(_user.CompanyId)).ToDictionary(a => a.Id);
+            var lineNo = 0;
+            foreach (var line in lines)
+            {
+                lineNo++;
+                if (!accounts.TryGetValue(line.AccountId, out var account))
+                    throw new AccountingDomainException($"Line {lineNo}: the account was not found.");
+                if (account.IsGroup)
+                    throw new AccountingDomainException($"Line {lineNo}: '{account.Code} {account.Name}' is a group account and cannot be posted to.");
+                if (!account.CanReceivePostings)
+                    throw new AccountingDomainException($"Line {lineNo}: '{account.Code} {account.Name}' is inactive or does not allow postings.");
+                if (account.IsControlAccount)
+                    throw new AccountingDomainException($"Line {lineNo}: '{account.Code} {account.Name}' is a control account and can only be posted by the system.");
+            }
+        }
+
+        private static object Snapshot(Voucher v) => new
+        {
+            v.VoucherType, v.VoucherDate, v.Reference, v.Narration, v.CurrencyCode, v.ExchangeRate, v.Status,
+            Lines = v.Lines.OrderBy(l => l.LineNo).Select(l => new { l.AccountId, l.Debit, l.Credit, l.Narration, l.CostCenter })
+        };
+    }
+}

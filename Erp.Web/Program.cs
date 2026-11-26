@@ -51,6 +51,7 @@ builder.Services.AddScoped<Erp.Modules.Accounting.Services.IAccountingUserContex
 builder.Services.AddScoped<Erp.Modules.Accounting.Services.IAuditService, Erp.Modules.Accounting.Services.AuditService>();
 builder.Services.AddScoped<Erp.Modules.Accounting.Services.IAccountService, Erp.Modules.Accounting.Services.AccountService>();
 builder.Services.AddScoped<Erp.Modules.Accounting.Services.IFiscalYearService, Erp.Modules.Accounting.Services.FiscalYearService>();
+builder.Services.AddScoped<Erp.Modules.Accounting.Services.IVoucherService, Erp.Modules.Accounting.Services.VoucherService>();
 builder.Services.AddHrmModule(builder.Configuration);   // services, calculator, clock, yearly background job
 // ---- Generic repository ----
 builder.Services.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>));
