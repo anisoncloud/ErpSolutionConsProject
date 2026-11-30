@@ -1,0 +1,56 @@
+@model Erp.Modules.Accounting.DTOs.VoucherSaveDto
+@* Allocation picker: lists the chosen party's outstanding invoices/bills and lets the user spend part of the amount on each.
+   Needs a <select id="partyId"> on the page. Whatever is not allocated stays on account as the party's advance. *@
+<div id="allocBox" class="mt-3" style="display:none">
+    <h6>Allocate to invoices / bills <small class="text-muted">(optional; the rest stays as an advance)</small></h6>
+    <table class="table table-sm align-middle" style="max-width:48rem">
+        <thead><tr><th>Document</th><th>Date</th><th>Due</th><th class="text-end">Outstanding</th><th style="width:10rem" class="text-end">Allocate</th></tr></thead>
+        <tbody id="allocBody"></tbody>
+        <tfoot><tr><td colspan="4" class="text-end fw-semibold">Allocated</td><td class="text-end fw-semibold" id="allocTotal">0.00</td></tr></tfoot>
+    </table>
+</div>
+
+<script>
+    (function () {
+        const preset = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Allocations.Select(a => new { id = a.OpenItemId, amount = a.Amount })));
+        const sel = document.getElementById('partyId');
+        const box = document.getElementById('allocBox');
+        const body = document.getElementById('allocBody');
+        const fmt = n => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+        let first = true;
+
+        function total() {
+            let t = 0;
+            body.querySelectorAll('input.alloc').forEach(i => t += parseFloat(i.value) || 0);
+            document.getElementById('allocTotal').textContent = fmt(t);
+            window.dispatchEvent(new CustomEvent('allocations-changed', { detail: t }));
+        }
+
+        async function load() {
+            body.innerHTML = '';
+            const partyId = parseInt(sel.value) || 0;
+            box.style.display = 'none';
+            if (!partyId) return;
+            const res = await fetch('@Url.Action("Outstanding", "Party", new { area = "Accounting" })?partyId=' + partyId);
+            if (!res.ok) return;
+            const items = await res.json();
+            if (items.length === 0) return;
+            items.forEach((it, i) => {
+                const p = first ? preset.find(x => x.id === it.id) : null;
+                const tr = document.createElement('tr');
+                tr.innerHTML = '<td><input type="hidden" name="Allocations[' + i + '].OpenItemId" value="' + it.id + '" />' + it.voucherNo + '</td>'
+                    + '<td>' + it.documentDate.substring(0, 10) + '</td><td>' + it.dueDate.substring(0, 10) + '</td>'
+                    + '<td class="text-end">' + fmt(it.outstandingAmount) + '</td>'
+                    + '<td><input class="form-control form-control-sm text-end alloc" name="Allocations[' + i + '].Amount" type="number" step="0.0001" min="0" max="' + it.outstandingAmount + '" value="' + (p ? p.amount : '') + '" /></td>';
+                body.appendChild(tr);
+            });
+            first = false;
+            box.style.display = '';
+            total();
+        }
+
+        body.addEventListener('input', total);
+        sel.addEventListener('change', load);
+        load();
+    })();
+</script>

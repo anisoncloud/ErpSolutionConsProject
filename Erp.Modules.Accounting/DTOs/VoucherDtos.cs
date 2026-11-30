@@ -12,6 +12,7 @@ namespace Erp.Modules.Accounting.DTOs
         /// <summary>Receipt, payment and contra forms: the single amount of a counter line.</summary>
         public decimal Amount { get; set; }
         // read side only
+        public int? PartyId { get; set; }
         public int LineNo { get; set; }
         public string? AccountCode { get; set; }
         public string? AccountName { get; set; }
@@ -29,6 +30,12 @@ namespace Erp.Modules.Accounting.DTOs
         public decimal ExchangeRate { get; set; } = 1m;
         /// <summary>Receipt, payment and contra only: the cash/bank account (for a contra, the account money leaves).</summary>
         public int CashAccountId { get; set; }
+        /// <summary>Customer or supplier of a sales, purchase, note, receipt or payment voucher (0 = none).</summary>
+        public int PartyId { get; set; }
+        public DateTime? DueDate { get; set; }
+        /// <summary>Receipt/payment with a party: the whole amount; what is not allocated stays as the party's advance.</summary>
+        public decimal PartyAmount { get; set; }
+        public List<AllocationDto> Allocations { get; set; } = new();
         public List<VoucherLineDto> Lines { get; set; } = new();
     }
 
@@ -50,6 +57,34 @@ namespace Erp.Modules.Accounting.DTOs
         public int? ReversesVoucherId { get; set; }
         public int? ReversedByVoucherId { get; set; }
         public List<ApprovalRecordDto> History { get; set; } = new();
+        public string? PartyName { get; set; }
+        /// <summary>Present once a party document is posted.</summary>
+        public ItemSummaryDto? Item { get; set; }
+        public decimal AllocatedTotal => Allocations.Sum(a => a.Amount);
+    }
+
+    public class AllocationDto
+    {
+        public int OpenItemId { get; set; }
+        public decimal Amount { get; set; }
+        // read side only
+        public string? DocumentNo { get; set; }
+        public DateTime? DocumentDate { get; set; }
+        public decimal Outstanding { get; set; }
+        public int? VoucherId { get; set; }
+    }
+
+    /// <summary>How a posted customer/supplier document stands.</summary>
+    public class ItemSummaryDto
+    {
+        public int OpenItemId { get; set; }
+        public bool IsCharge { get; set; }
+        public decimal OriginalAmount { get; set; }
+        public decimal OutstandingAmount { get; set; }
+        public DateTime DueDate { get; set; }
+        public ItemStatus Status { get; set; }
+        /// <summary>Documents matched against this one (credits for a charge, charges for a credit).</summary>
+        public List<AllocationDto> Matches { get; set; } = new();
     }
 
     public class ApprovalRecordDto

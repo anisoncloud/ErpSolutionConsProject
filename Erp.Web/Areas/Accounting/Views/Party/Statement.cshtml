@@ -1,0 +1,63 @@
+@model Erp.Modules.Accounting.DTOs.PartyStatementDto
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = Model.Party.Name;
+    var canAllocate = (await Auth.AuthorizeAsync(User, Erp.Modules.Accounting.Security.AccountingPermissions.VoucherPost)).Succeeded;
+    var charges = Model.Items.Where(i => i.IsCharge).ToList();
+    var credits = Model.Items.Where(i => !i.IsCharge).ToList();
+}
+<div class="d-flex align-items-center mb-2">
+    <h5 class="mb-0">@Model.Party.Code - @Model.Party.Name <small class="text-muted">(@Model.Party.Kind)</small></h5>
+    <a class="btn btn-outline-secondary btn-sm ms-auto" asp-action="Index" asp-route-kind="@Model.Party.Kind">Back</a>
+</div>
+<hr />
+<partial name="_Alerts" />
+<p>Owed: <strong>@Model.Charges.ToString("N2")</strong> &middot; Advances/credits: <strong>@Model.Advances.ToString("N2")</strong> &middot; Net: <strong>@Model.Net.ToString("N2")</strong>
+    @if (Model.Party.CreditLimit > 0) { <span class="text-muted">(credit limit @Model.Party.CreditLimit.ToString("N2"))</span> }</p>
+
+<h6>Invoices / bills outstanding</h6>
+<table class="table table-sm align-middle">
+    <thead><tr><th>Document</th><th>Date</th><th>Due</th><th>Status</th><th class="text-end">Original</th><th class="text-end">Outstanding</th></tr></thead>
+    <tbody>
+    @foreach (var i in charges)
+    {
+        <tr>
+            <td><a asp-controller="Voucher" asp-action="Details" asp-route-id="@i.VoucherId">@i.VoucherNo</a></td>
+            <td>@i.DocumentDate.ToString("dd-MMM-yyyy")</td><td>@i.DueDate.ToString("dd-MMM-yyyy")</td>
+            <td>@(i.Status == Erp.Modules.Accounting.Enums.ItemStatus.Overdue ? $"Overdue {i.DaysOverdue}d" : i.Status.ToString())</td>
+            <td class="text-end">@i.OriginalAmount.ToString("N2")</td><td class="text-end">@i.OutstandingAmount.ToString("N2")</td>
+        </tr>
+    }
+    @if (charges.Count == 0) { <tr><td colspan="6" class="text-muted">Nothing outstanding.</td></tr> }
+    </tbody>
+</table>
+
+<h6>Unallocated credits (advances, notes)</h6>
+<table class="table table-sm align-middle">
+    <thead><tr><th>Document</th><th>Date</th><th class="text-end">Original</th><th class="text-end">Unallocated</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var c in credits)
+    {
+        <tr>
+            <td><a asp-controller="Voucher" asp-action="Details" asp-route-id="@c.VoucherId">@c.VoucherNo</a></td>
+            <td>@c.DocumentDate.ToString("dd-MMM-yyyy")</td>
+            <td class="text-end">@c.OriginalAmount.ToString("N2")</td><td class="text-end">@c.OutstandingAmount.ToString("N2")</td>
+            <td>
+            @if (canAllocate && charges.Count > 0)
+            {
+                <form asp-action="Allocate" method="post" class="d-flex gap-1">
+                    <input type="hidden" name="partyId" value="@Model.Party.Id" /><input type="hidden" name="CreditItemId" value="@c.Id" />
+                    <select name="ChargeItemId" class="form-select form-select-sm" style="width:auto">
+                        @foreach (var ch in charges) { <option value="@ch.Id">@ch.VoucherNo (@ch.OutstandingAmount.ToString("N2"))</option> }
+                    </select>
+                    <input name="Amount" class="form-control form-control-sm" style="width:7rem" value="@c.OutstandingAmount.ToString("0.##")" />
+                    <button class="btn btn-sm btn-outline-primary">Allocate</button>
+                </form>
+            }
+            </td>
+        </tr>
+    }
+    @if (credits.Count == 0) { <tr><td colspan="5" class="text-muted">None.</td></tr> }
+    </tbody>
+</table>

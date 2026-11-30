@@ -45,6 +45,12 @@ namespace Erp.Infrastructure.Data
         private IGenericRepository<AuditLog>? _auditLogs;
         private IVoucherRepository? _vouchers;
         private IGenericRepository<VoucherSequence>? _voucherSequences;
+        private IPartyRepository? _parties;
+        private IOpenItemRepository? _openItems;
+        private IGenericRepository<Allocation>? _allocations;
+        public IPartyRepository Parties => _parties ??= new PartyRepository(_context);
+        public IOpenItemRepository OpenItems => _openItems ??= new OpenItemRepository(_context);
+        public IGenericRepository<Allocation> Allocations => _allocations ??= new GenericRepository<Allocation>(_context);
         private ILedgerRepository? _ledgerEntries;
         private IGenericRepository<ApprovalRecord>? _approvalRecords;
         public IGenericRepository<VoucherSequence> VoucherSequences => _voucherSequences ??= new GenericRepository<VoucherSequence>(_context);

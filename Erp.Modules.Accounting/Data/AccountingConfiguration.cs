@@ -102,6 +102,7 @@ namespace Erp.Modules.Accounting.Data
             b.HasOne(x => x.Account).WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
             b.HasIndex(x => x.VoucherId);
             b.HasIndex(x => x.AccountId);
+            b.HasIndex(x => x.PartyId);
         }
     }
 }
@@ -144,6 +145,60 @@ namespace Erp.Modules.Accounting.Data
             b.Property(x => x.ActedBy).HasMaxLength(256);
             b.Property(x => x.Comment).HasMaxLength(500);
             b.HasIndex(x => x.VoucherId);
+        }
+    }
+}
+
+namespace Erp.Modules.Accounting.Data
+{
+    public class PartyConfiguration : IEntityTypeConfiguration<Party>
+    {
+        public void Configure(EntityTypeBuilder<Party> b)
+        {
+            b.ToTable("Party", "acc", t => t.HasCheckConstraint("CK_Party_Terms", "[PaymentTermsDays] >= 0 AND [CreditLimit] >= 0"));
+            b.Property(x => x.Code).IsRequired().HasMaxLength(20);
+            b.Property(x => x.Name).IsRequired().HasMaxLength(150);
+            b.Property(x => x.ContactPerson).HasMaxLength(100);
+            b.Property(x => x.Phone).HasMaxLength(30);
+            b.Property(x => x.Email).HasMaxLength(100);
+            b.Property(x => x.Address).HasMaxLength(300);
+            b.Property(x => x.Tin).HasMaxLength(30);
+            b.Property(x => x.Bin).HasMaxLength(30);
+            b.Property(x => x.CreditLimit).HasColumnType("decimal(18,4)");
+            b.Property(x => x.RowVersion).IsRowVersion();
+            b.HasOne(x => x.ControlAccount).WithMany().HasForeignKey(x => x.ControlAccountId).OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(x => new { x.CompanyId, x.Kind, x.Code }).IsUnique().HasFilter("[IsDeleted] = 0");
+        }
+    }
+
+    public class OpenItemConfiguration : IEntityTypeConfiguration<OpenItem>
+    {
+        public void Configure(EntityTypeBuilder<OpenItem> b)
+        {
+            b.ToTable("OpenItem", "acc", t => t.HasCheckConstraint("CK_OpenItem_Amounts",
+                "[OriginalAmount] > 0 AND [AllocatedAmount] >= 0 AND [AllocatedAmount] <= [OriginalAmount]"));
+            b.Property(x => x.VoucherNo).IsRequired().HasMaxLength(30);
+            b.Property(x => x.Narration).HasMaxLength(500);
+            b.Property(x => x.OriginalAmount).HasColumnType("decimal(18,4)");
+            b.Property(x => x.AllocatedAmount).HasColumnType("decimal(18,4)");
+            b.Property(x => x.RowVersion).IsRowVersion();
+            b.HasOne(x => x.Party).WithMany().HasForeignKey(x => x.PartyId).OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(x => new { x.PartyId, x.IsCharge });
+            b.HasIndex(x => x.VoucherId);
+        }
+    }
+
+    public class AllocationConfiguration : IEntityTypeConfiguration<Allocation>
+    {
+        public void Configure(EntityTypeBuilder<Allocation> b)
+        {
+            b.ToTable("Allocation", "acc", t => t.HasCheckConstraint("CK_Allocation_Amount", "[Amount] > 0"));
+            b.Property(x => x.Amount).HasColumnType("decimal(18,4)");
+            b.HasOne(x => x.ChargeItem).WithMany().HasForeignKey(x => x.ChargeItemId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne(x => x.CreditItem).WithMany().HasForeignKey(x => x.CreditItemId).OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(x => x.VoucherId);
+            b.HasIndex(x => x.ChargeItemId);
+            b.HasIndex(x => x.CreditItemId);
         }
     }
 }

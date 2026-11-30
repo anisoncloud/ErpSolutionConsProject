@@ -1,0 +1,35 @@
+@model Erp.Modules.Accounting.DTOs.PartyDto
+@{
+    Layout = "_Layout";
+    var isEdit = Model.Id != 0;
+    ViewData["Title"] = (isEdit ? "Edit " : "New ") + Model.Kind.ToString().ToLower();
+    var controls = (List<Erp.Modules.Accounting.DTOs.AccountNodeDto>)ViewBag.ControlAccounts;
+}
+<h5>@ViewData["Title"]</h5>
+<hr />
+<partial name="_Alerts" />
+<form method="post" asp-action="@(isEdit ? "Edit" : "Create")" class="row g-3" style="max-width:48rem">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <input type="hidden" asp-for="Id" /><input type="hidden" asp-for="Kind" />
+    <div class="col-md-4"><label asp-for="Code" class="form-label"></label><input asp-for="Code" class="form-control" /></div>
+    <div class="col-md-8"><label asp-for="Name" class="form-label"></label><input asp-for="Name" class="form-control" /></div>
+    <div class="col-12">
+        <label asp-for="ControlAccountId" class="form-label">Control account (@(Model.Kind == Erp.Modules.Accounting.Enums.PartyKind.Customer ? "receivable" : "payable"))</label>
+        <select asp-for="ControlAccountId" class="form-select" asp-items="@(new SelectList(controls.Select(a => new { a.Id, Text = $"{a.Code} {a.Name}" }), "Id", "Text", Model.ControlAccountId))">
+            <option value="">-- choose --</option>
+        </select>
+        @if (controls.Count == 0) { <div class="form-text text-danger">No control account exists. Mark a posting account as a control account in the chart of accounts first.</div> }
+    </div>
+    <div class="col-md-6"><label asp-for="ContactPerson" class="form-label"></label><input asp-for="ContactPerson" class="form-control" /></div>
+    <div class="col-md-3"><label asp-for="Phone" class="form-label"></label><input asp-for="Phone" class="form-control" /></div>
+    <div class="col-md-3"><label asp-for="Email" class="form-label"></label><input asp-for="Email" class="form-control" /></div>
+    <div class="col-12"><label asp-for="Address" class="form-label"></label><input asp-for="Address" class="form-control" /></div>
+    <div class="col-md-3"><label asp-for="Tin" class="form-label">TIN</label><input asp-for="Tin" class="form-control" /></div>
+    <div class="col-md-3"><label asp-for="Bin" class="form-label">BIN</label><input asp-for="Bin" class="form-control" /></div>
+    <div class="col-md-3"><label asp-for="PaymentTermsDays" class="form-label">Payment terms (days)</label><input asp-for="PaymentTermsDays" class="form-control" /></div>
+    <div class="col-md-3"><label asp-for="CreditLimit" class="form-label">Credit limit (0 = none)</label><input asp-for="CreditLimit" class="form-control" /></div>
+    <div class="col-12 d-flex gap-2">
+        <button class="btn btn-primary">Save</button>
+        <a class="btn btn-outline-secondary" asp-action="Index" asp-route-kind="@Model.Kind">Cancel</a>
+    </div>
+</form>

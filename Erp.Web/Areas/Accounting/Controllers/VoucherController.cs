@@ -13,8 +13,13 @@ namespace Erp.Web.Areas.Accounting.Controllers
     public class VoucherController : Controller
     {
         private readonly IVoucherService _vouchers;
+        private readonly IPartyService _parties;
 
-        public VoucherController(IVoucherService vouchers) => _vouchers = vouchers;
+        public VoucherController(IVoucherService vouchers, IPartyService parties)
+        {
+            _vouchers = vouchers;
+            _parties = parties;
+        }
 
         [HttpGet]
         public async Task<IActionResult> Index(VoucherSearchDto criteria) =>
@@ -30,13 +35,9 @@ namespace Erp.Web.Areas.Accounting.Controllers
         [HttpGet, Authorize(Policy = AccountingPermissions.VoucherCreate)]
         public async Task<IActionResult> Create(VoucherType type = VoucherType.Journal)
         {
-            if (type is VoucherType.Sales or VoucherType.Purchase)
-            {
-                TempData["Error"] = $"{type} vouchers are not available yet.";
-                return RedirectToAction(nameof(Index));
-            }
-            await LoadAccountsAsync();
+            await LoadAccountsAsync(type);
             var rows = CashVoucherRules.IsCashVoucher(type) ? (type == VoucherType.Contra ? 1 : 2) : 2; // contra has exactly one line
+            if (PartyVoucherRules.IsPartyDocument(type)) rows = 1;
             return View(FormFor(type), new VoucherSaveDto
             {
                 VoucherType = type,
@@ -62,7 +63,8 @@ namespace Erp.Web.Areas.Accounting.Controllers
                 TempData["Error"] = $"A {detail.Status} voucher cannot be edited.";
                 return RedirectToAction(nameof(Details), new { id });
             }
-            await LoadAccountsAsync();
+            await LoadAccountsAsync(voucher.VoucherType);
+            if (voucher.Lines.Count == 0) voucher.Lines = new() { new VoucherLineDto() };
             return View(FormFor(voucher.VoucherType), voucher);
         }
 
@@ -148,6 +150,7 @@ namespace Erp.Web.Areas.Accounting.Controllers
             // drop rows the user left completely blank
             dto.Lines = (dto.Lines ?? new()).Where(l => l.AccountId != 0 || l.Debit != 0 || l.Credit != 0 || l.Amount != 0
                 || !string.IsNullOrWhiteSpace(l.Narration)).ToList();
+            dto.Allocations = (dto.Allocations ?? new()).Where(a => a.Amount > 0).ToList();
             try
             {
                 var id = await _vouchers.SaveDraftAsync(dto);
@@ -159,12 +162,18 @@ namespace Erp.Web.Areas.Accounting.Controllers
                 ModelState.AddModelError(string.Empty, ex.Message);
             }
             if (dto.Lines.Count == 0) dto.Lines = new() { new VoucherLineDto(), new VoucherLineDto() };
-            await LoadAccountsAsync();
+            await LoadAccountsAsync(dto.VoucherType);
             return View(FormFor(dto.VoucherType), dto);
         }
 
-        private static string FormFor(VoucherType type) => CashVoucherRules.IsCashVoucher(type) ? "CashForm" : "Form";
+        private static string FormFor(VoucherType type) =>
+            PartyVoucherRules.IsPartyDocument(type) ? "PartyForm" : CashVoucherRules.IsCashVoucher(type) ? "CashForm" : "Form";
 
-        private async Task LoadAccountsAsync() => ViewBag.Accounts = await _vouchers.GetPostingAccountsAsync();
+        private async Task LoadAccountsAsync(VoucherType type)
+        {
+            ViewBag.Accounts = await _vouchers.GetPostingAccountsAsync();
+            if (PartyVoucherRules.IsPartyDocument(type) || PartyVoucherRules.CanSettle(type))
+                ViewBag.Parties = await _parties.ListAsync(PartyVoucherRules.KindFor(type), activeOnly: true);
+        }
     }
 }

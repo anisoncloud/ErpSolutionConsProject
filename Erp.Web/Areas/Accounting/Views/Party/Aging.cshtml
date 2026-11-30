@@ -1,0 +1,36 @@
+@model Erp.Modules.Accounting.DTOs.AgingReportDto
+@{
+    Layout = "_Layout";
+    var label = Model.Kind == Erp.Modules.Accounting.Enums.PartyKind.Customer ? "Receivables" : "Payables";
+    ViewData["Title"] = label + " aging";
+}
+<h5>@label aging <small class="text-muted">as of @Model.AsOf.ToString("dd-MMM-yyyy")</small></h5>
+<form method="get" class="d-flex gap-2 mb-2">
+    <input type="hidden" name="kind" value="@Model.Kind" />
+    <input type="date" name="asOf" class="form-control form-control-sm" style="width:auto" value="@Model.AsOf.ToString("yyyy-MM-dd")" />
+    <button class="btn btn-sm btn-primary">Show</button>
+</form>
+<partial name="_Alerts" />
+<table class="table table-sm align-middle">
+    <thead><tr><th>Party</th><th class="text-end">Not due</th><th class="text-end">1-30</th><th class="text-end">31-60</th><th class="text-end">61-90</th><th class="text-end">90+</th><th class="text-end">Total</th><th class="text-end">Advances</th><th class="text-end">Net</th></tr></thead>
+    <tbody>
+    @foreach (var r in Model.Rows)
+    {
+        <tr><td><a asp-action="Statement" asp-route-id="@r.PartyId">@r.PartyName</a></td>
+            <td class="text-end">@r.NotDue.ToString("N2")</td><td class="text-end">@r.Days1To30.ToString("N2")</td><td class="text-end">@r.Days31To60.ToString("N2")</td>
+            <td class="text-end">@r.Days61To90.ToString("N2")</td><td class="text-end">@r.Over90.ToString("N2")</td>
+            <td class="text-end">@r.Total.ToString("N2")</td><td class="text-end">@r.Advances.ToString("N2")</td><td class="text-end fw-semibold">@r.Net.ToString("N2")</td></tr>
+    }
+    @if (Model.Rows.Count == 0) { <tr><td colspan="9" class="text-muted">Nothing outstanding.</td></tr> }
+    </tbody>
+    <tfoot class="fw-semibold"><tr>
+        <td>Total</td>
+        <td class="text-end">@Model.Rows.Sum(r => r.NotDue).ToString("N2")</td><td class="text-end">@Model.Rows.Sum(r => r.Days1To30).ToString("N2")</td>
+        <td class="text-end">@Model.Rows.Sum(r => r.Days31To60).ToString("N2")</td><td class="text-end">@Model.Rows.Sum(r => r.Days61To90).ToString("N2")</td>
+        <td class="text-end">@Model.Rows.Sum(r => r.Over90).ToString("N2")</td><td class="text-end">@Model.Rows.Sum(r => r.Total).ToString("N2")</td>
+        <td class="text-end">@Model.Rows.Sum(r => r.Advances).ToString("N2")</td><td class="text-end">@Model.SubledgerNet.ToString("N2")</td></tr></tfoot>
+</table>
+<p class="@(Model.Difference == 0 ? "text-success" : "text-danger")">
+    Control-account balance in the ledger: <strong>@Model.ControlAccountBalance.ToString("N2")</strong>.
+    @(Model.Difference == 0 ? "The sub-ledger agrees." : $"Difference from the sub-ledger: {Model.Difference:N2}. Journal entries posted straight to a control account, or backdated allocations, cause this.")
+</p>

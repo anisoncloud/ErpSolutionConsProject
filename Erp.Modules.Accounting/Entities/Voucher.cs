@@ -4,7 +4,8 @@ using Erp.Modules.Accounting.Enums;
 namespace Erp.Modules.Accounting.Entities
 {
     /// <summary>One line as supplied by a caller, before it becomes a <see cref="VoucherLine"/>.</summary>
-    public record VoucherLineInput(int AccountId, decimal Debit, decimal Credit, string? Narration = null, string? CostCenter = null);
+    public record VoucherLineInput(int AccountId, decimal Debit, decimal Credit, string? Narration = null, string? CostCenter = null,
+        int? PartyId = null, DateTime? DueDate = null);
 
     /// <summary>
     /// Voucher aggregate (header + lines). Double-entry and immutability rules live here so no caller can bypass them:
@@ -132,7 +133,7 @@ namespace Erp.Modules.Accounting.Entities
             var mirror = Create(CompanyId, VoucherType, date, VoucherNo,
                 string.IsNullOrWhiteSpace(reason) ? $"Reversal of {VoucherNo}" : $"Reversal of {VoucherNo}: {reason.Trim()}",
                 CurrencyCode, ExchangeRate,
-                Lines.OrderBy(l => l.LineNo).Select(l => new VoucherLineInput(l.AccountId, l.Credit, l.Debit, l.Narration, l.CostCenter)),
+                Lines.OrderBy(l => l.LineNo).Select(l => new VoucherLineInput(l.AccountId, l.Credit, l.Debit, l.Narration, l.CostCenter, l.PartyId, l.DueDate)),
                 by);
             mirror.ReversesVoucherId = Id;
             mirror.Status = VoucherStatus.Approved;
@@ -188,6 +189,8 @@ namespace Erp.Modules.Accounting.Entities
             var debit = fresh.Sum(l => l.Debit);
             var credit = fresh.Sum(l => l.Credit);
             if (fresh.Count < 2) throw new AccountingDomainException("A voucher needs at least two lines.");
+            if (fresh.Count(l => l.PartyId != null) > 1)
+                throw new AccountingDomainException("A voucher can involve only one customer or supplier.");
             if (debit != credit)
                 throw new AccountingDomainException(
                     $"The voucher is not balanced: debit {debit:N2}, credit {credit:N2}, difference {debit - credit:N2}.");
@@ -215,6 +218,9 @@ namespace Erp.Modules.Accounting.Entities
         public decimal Credit { get; private set; }
         public string? Narration { get; private set; }
         public string? CostCenter { get; private set; }
+        /// <summary>Set on the receivable/payable line of a customer or supplier document.</summary>
+        public int? PartyId { get; private set; }
+        public DateTime? DueDate { get; private set; }
 
         private VoucherLine() { }
 
@@ -225,7 +231,8 @@ namespace Erp.Modules.Accounting.Entities
             {
                 LineNo = lineNo, AccountId = input.AccountId, Debit = input.Debit, Credit = input.Credit,
                 Narration = string.IsNullOrWhiteSpace(input.Narration) ? null : input.Narration.Trim(),
-                CostCenter = string.IsNullOrWhiteSpace(input.CostCenter) ? null : input.CostCenter.Trim()
+                CostCenter = string.IsNullOrWhiteSpace(input.CostCenter) ? null : input.CostCenter.Trim(),
+                PartyId = input.PartyId, DueDate = input.DueDate?.Date
             };
             line.EnsureValid();
             return line;

@@ -10,6 +10,9 @@
     var cashAccounts = all.Where(a => a.IsCashAccount || a.IsBankAccount).ToList();
     // receipts and payments must not use cash/bank on the other side; contra must
     var counterAccounts = isContra ? cashAccounts : all.Where(a => !a.IsCashAccount && !a.IsBankAccount).ToList();
+    var canParty = type is VoucherType.Receipt or VoucherType.Payment;
+    var parties = canParty ? (List<Erp.Modules.Accounting.DTOs.PartyDto>)ViewBag.Parties : new List<Erp.Modules.Accounting.DTOs.PartyDto>();
+    var partyLabel = type == VoucherType.Receipt ? "Customer (optional)" : "Supplier (optional)";
     var (cashLabel, counterLabel) = type switch
     {
         VoucherType.Receipt => ("Received into (cash/bank)", "Received from"),
@@ -58,6 +61,28 @@
         </div>
     </div>
 
+    @if (canParty)
+    {
+        <div class="row g-3 mb-3">
+            <div class="col-md-6">
+                <label asp-for="PartyId" class="form-label">@partyLabel</label>
+                <select asp-for="PartyId" class="form-select" id="partyId">
+                    <option value="0">-- none: post to the accounts below --</option>
+                    @foreach (var p in parties)
+                    {
+                        <option value="@p.Id" selected="@(p.Id == Model.PartyId)">@p.Code @p.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3" id="partyBox" style="display:none">
+                <label asp-for="PartyAmount" class="form-label">Amount</label>
+                <input asp-for="PartyAmount" class="form-control text-end" type="number" step="0.0001" min="0.0001" id="partyAmount" value="@(Model.PartyAmount == 0 ? "" : Model.PartyAmount.ToString("0.####"))" />
+            </div>
+        </div>
+        <div id="allocHolder"><partial name="_Allocations" model="Model" /></div>
+    }
+
+    <div id="counterBox">
     <table class="table table-sm align-middle" id="lines">
         <thead>
             <tr><th style="width:35%">@counterLabel</th><th>Narration</th><th style="width:9rem">Cost center</th>
@@ -97,6 +122,7 @@
     {
         <button type="button" class="btn btn-outline-secondary btn-sm" id="addRow">+ Add line</button>
     }
+    </div>
 
     <p class="text-muted small mt-3 mb-0">
         @switch (type)
@@ -146,7 +172,27 @@
                 }));
             }
 
+            const partySel = document.getElementById('partyId');
+            const partyMode = () => partySel && partySel.value !== '0';
+
             function recalc() {
+                const pm = partyMode();
+                document.getElementById('counterBox').style.display = pm ? 'none' : '';
+                const pb = document.getElementById('partyBox');
+                if (pb) pb.style.display = pm ? '' : 'none';
+                const ah = document.getElementById('allocHolder');
+                if (ah) ah.style.display = pm ? '' : 'none';
+                if (pm) {
+                    const amount = parseFloat(document.getElementById('partyAmount').value) || 0;
+                    const allocated = parseFloat(document.getElementById('allocTotal').textContent.replace(/,/g, '')) || 0;
+                    let h = '';
+                    if (cash.value === '0') h = 'Choose the cash/bank account.';
+                    else if (amount <= 0) h = 'Enter the amount.';
+                    else if (allocated > amount) h = 'The allocations exceed the amount.';
+                    document.getElementById('saveBtn').disabled = h !== '';
+                    document.getElementById('saveHint').textContent = h;
+                    return;
+                }
                 let total = 0, usable = 0, sameAsCash = false;
                 [...body.rows].forEach(row => {
                     const amt = parseFloat(row.querySelector('.amt').value) || 0;
@@ -167,6 +213,11 @@
             body.addEventListener('input', recalc);
             body.addEventListener('change', recalc);
             cash.addEventListener('change', recalc);
+            if (partySel) {
+                partySel.addEventListener('change', recalc);
+                document.getElementById('partyAmount').addEventListener('input', recalc);
+                window.addEventListener('allocations-changed', recalc);
+            }
             body.addEventListener('click', e => {
                 if (!e.target.classList.contains('remove-row') || body.rows.length <= 1) return;
                 e.target.closest('tr').remove();

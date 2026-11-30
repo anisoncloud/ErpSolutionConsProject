@@ -32,7 +32,7 @@ namespace Erp.Modules.Accounting.MappingDto
             Lines = v.Lines.OrderBy(l => l.LineNo).Select(l => new VoucherLineDto
             {
                 LineNo = l.LineNo, AccountId = l.AccountId, AccountCode = l.Account?.Code, AccountName = l.Account?.Name,
-                Debit = l.Debit, Credit = l.Credit, Narration = l.Narration, CostCenter = l.CostCenter
+                Debit = l.Debit, Credit = l.Credit, Narration = l.Narration, CostCenter = l.CostCenter, PartyId = l.PartyId
             }).ToList()
         };
 

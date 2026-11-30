@@ -14,8 +14,8 @@ The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The so
 | 7 | Fiscal years and periods (open / soft-close / hard-lock / reopen) | Done, except year-end closing |
 | 7 | Audit trail | Partly done: append-only table + service, no viewer, no DB protection, no hash chain |
 | - | Security / permissions | Partly done: policies and role claims seeded; segregation of duties not yet used |
-| 2 | Voucher / journal engine, posting engine, preview, approval | Slices 1 to 3 done for **Journal, Receipt, Payment, Contra**: draft, submit, approve/reject (maker-checker), preview, post, reverse, gap-free numbering per type and fiscal year, ledger entries. Sales/Purchase (need parties) and `AccountBalance` snapshots: not started |
-| 3 | AR / AP, open items, allocations, aging | **Not started** |
+| 2 | Voucher / journal engine, posting engine, preview, approval | Slices 1 to 3 done for **Journal, Receipt, Payment, Contra**: draft, submit, approve/reject (maker-checker), preview, post, reverse, gap-free numbering per type and fiscal year, ledger entries. Sales/Purchase/notes added in slice 5. `AccountBalance` snapshots: not started |
+| 3 | AR / AP, open items, allocations, aging | Done (customers, suppliers, sales/purchase, credit/debit notes, receipt/payment allocation, statement, aging). Missing: credit-limit enforcement on posting, aging export, bad-debt/write-off, party tests |
 | 4 | Tax and compliance (BD) | **Not started** (only a `TaxCodeId` column on Account) |
 | 5 | Bank reconciliation | **Not started** |
 | 6 | Financial reports | Core set done: trial balance, general ledger, cash/bank book, day book, income statement, balance sheet (see log). Not done: export (Excel/PDF), comparative periods, cash flow, voucher register as a report, tax and aging reports |
@@ -40,6 +40,14 @@ The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The so
 8. **Year-end closing**, audit viewer, integration events/contracts, seed templates, README, remaining tests.
 
 ## Change log (newest first)
+
+### 2026-11-30 (slice 5: AR / AP)
+- Added `Party` (customer/supplier with control account, terms, credit limit, TIN/BIN), `OpenItem` and `Allocation` entities with EF configuration; `PartyVoucherRules` and `PartyPosting` (open item created on posting, allocations applied on posting, reversal settles open items).
+- New voucher types **Sales, Purchase, SalesCreditNote, PurchaseDebitNote**; Receipt/Payment can now settle a customer/supplier with optional allocation to invoices/bills (the rest stays as an advance). Party line carries `PartyId`/`DueDate`; posting validates it hits the party's control account.
+- `PartyService` (CRUD, statement, aging buckets with control-account reconciliation, manual allocation of advances/credit notes) and `PartyController` + views (customers/suppliers list and form, statement, aging); voucher `PartyForm`, allocation picker, party block on voucher details; dashboard links.
+- Migration `20261130092124_AddPartiesAndOpenItems`. **Not yet applied** to the database. Build verified in Release (the Debug build is blocked while `Erp.Web` is running).
+- Not verified end-to-end in a browser and no new tests yet.
+- Next: tests for party rules/allocation, then slice 6 (tax).
 
 ### 2026-11-26 (slice 4: reports)
 - `ReportBuilder` (pure, tested): trial balance (opening, movement, closing; balanced check on all three), income statement (period movement), balance sheet (to a date, current earnings shown separately until year-end closing exists, balanced check), general ledger with running balance. An account's stored opening balance is treated as a ledger line on the day before its opening date, so a report starting on that date shows it as opening.

@@ -27,6 +27,22 @@ namespace Erp.Modules.Accounting.Repositories
 
 namespace Erp.Modules.Accounting.Repositories
 {
+    public interface IPartyRepository : IGenericRepository<Party>
+    {
+        /// <summary>Tracked, non-deleted parties with their control account, ordered by code.</summary>
+        Task<List<Party>> ListAsync(int? companyId, Enums.PartyKind? kind = null);
+        Task<Party?> GetAsync(int id, int? companyId);
+        Task<bool> CodeExistsAsync(int? companyId, Enums.PartyKind kind, string code, int? excludeId = null);
+    }
+
+    public interface IOpenItemRepository : IGenericRepository<OpenItem>
+    {
+        Task<OpenItem?> GetAsync(int id, int? companyId);
+        /// <summary>Tracked items with their party, oldest first.</summary>
+        Task<List<OpenItem>> ListAsync(int? companyId, Enums.PartyKind? kind = null, int? partyId = null, bool onlyOutstanding = false);
+        Task<OpenItem?> GetByVoucherAsync(int voucherId);
+    }
+
     public interface ILedgerRepository : IGenericRepository<LedgerEntry>
     {
         /// <summary>Debit/credit sums per account: before <paramref name="from"/> (opening) and from..to (period). Optionally one account only.</summary>

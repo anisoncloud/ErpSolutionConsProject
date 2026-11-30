@@ -52,6 +52,7 @@ builder.Services.AddScoped<Erp.Modules.Accounting.Services.IAuditService, Erp.Mo
 builder.Services.AddScoped<Erp.Modules.Accounting.Services.IAccountService, Erp.Modules.Accounting.Services.AccountService>();
 builder.Services.AddScoped<Erp.Modules.Accounting.Services.IFiscalYearService, Erp.Modules.Accounting.Services.FiscalYearService>();
 builder.Services.AddScoped<Erp.Modules.Accounting.Services.IVoucherService, Erp.Modules.Accounting.Services.VoucherService>();
+builder.Services.AddScoped<Erp.Modules.Accounting.Services.IPartyService, Erp.Modules.Accounting.Services.PartyService>();
 builder.Services.AddScoped<Erp.Modules.Accounting.Services.IReportService, Erp.Modules.Accounting.Services.ReportService>();
 builder.Services.AddHrmModule(builder.Configuration);   // services, calculator, clock, yearly background job
 // ---- Generic repository ----

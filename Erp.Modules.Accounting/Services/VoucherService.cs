@@ -34,12 +34,14 @@ namespace Erp.Modules.Accounting.Services
         private readonly IAccountingUnitOfWork _uow;
         private readonly IAccountingUserContext _user;
         private readonly IAuditService _audit;
+        private readonly PartyPosting _party;
 
         public VoucherService(IAccountingUnitOfWork uow, IAccountingUserContext user, IAuditService audit)
         {
             _uow = uow;
             _user = user;
             _audit = audit;
+            _party = new PartyPosting(uow, user);
         }
 
         public async Task<VoucherListDto> SearchAsync(VoucherSearchDto criteria)
@@ -50,8 +52,10 @@ namespace Erp.Modules.Accounting.Services
 
         public async Task<VoucherDetailDto?> GetAsync(int id)
         {
-            var dto = (await _uow.Vouchers.GetWithLinesAsync(id, _user.CompanyId))?.ToDetailDto();
-            if (dto is null) return null;
+            var voucher = await _uow.Vouchers.GetWithLinesAsync(id, _user.CompanyId);
+            var dto = voucher?.ToDetailDto();
+            if (voucher is null || dto is null) return null;
+            await _party.FillDetailAsync(voucher, dto);
             dto.History = (await _uow.ApprovalRecords.FindAsync(r => r.VoucherId == id))
                 .OrderBy(r => r.ActedAt).ThenBy(r => r.Id)
                 .Select(r => new ApprovalRecordDto { Action = r.Action, ActedBy = r.ActedBy, ActedAt = r.ActedAt, Comment = r.Comment })
@@ -63,6 +67,23 @@ namespace Erp.Modules.Accounting.Services
         {
             var detail = await GetAsync(id);
             if (detail is null) return null;
+            var stored = detail.Lines.Select(l => new VoucherLineInput(l.AccountId, l.Debit, l.Credit, l.Narration, l.CostCenter, l.PartyId)).ToList();
+            if (PartyVoucherRules.Split(stored) is { } p)
+            {
+                // customer/supplier voucher: the receivable/payable line becomes the party, the other lines the counters
+                detail.PartyId = p.PartyId;
+                if (PartyVoucherRules.CanSettle(detail.VoucherType))
+                {
+                    detail.CashAccountId = p.OtherAccountId ?? 0;
+                    detail.Lines = new();
+                }
+                else
+                {
+                    detail.Lines = p.Counters.Select(c => new VoucherLineDto
+                        { AccountId = c.AccountId, Amount = c.Amount, Narration = c.Narration, CostCenter = c.CostCenter }).ToList();
+                }
+                return detail;
+            }
             if (CashVoucherRules.IsCashVoucher(detail.VoucherType))
             {
                 var split = CashVoucherRules.Split(detail.VoucherType,
@@ -85,11 +106,32 @@ namespace Erp.Modules.Accounting.Services
 
         public async Task<int> SaveDraftAsync(VoucherSaveDto dto)
         {
-            if (dto.VoucherType is VoucherType.Sales or VoucherType.Purchase)
-                throw new AccountingDomainException($"{dto.VoucherType} vouchers are not available yet (they need customers and suppliers).");
-
             List<VoucherLineInput> lines;
-            if (CashVoucherRules.IsCashVoucher(dto.VoucherType))
+            Party? party = null;
+            var partyAmount = 0m;
+            if (PartyVoucherRules.IsPartyDocument(dto.VoucherType))
+            {
+                party = await _party.RequirePartyAsync(dto.PartyId, dto.VoucherType);
+                var counters = (dto.Lines ?? new()).Select(l => new CounterLine(l.AccountId, l.Amount, l.Narration, l.CostCenter)).ToList();
+                var due = dto.DueDate ?? party.DueDateFor(dto.VoucherDate);
+                if (due.Date < dto.VoucherDate.Date) throw new AccountingDomainException("The due date cannot be before the document date.");
+                lines = PartyVoucherRules.Build(dto.VoucherType, party.Id, party.ControlAccountId, due, counters).ToList();
+                var accounts = (await _uow.Accounts.ListAsync(_user.CompanyId)).ToDictionary(a => a.Id);
+                PartyVoucherRules.ValidateCounters(counters.Select(c => accounts.TryGetValue(c.AccountId, out var a) ? a
+                    : throw new AccountingDomainException("An account on the voucher was not found.")).ToList());
+                partyAmount = counters.Sum(c => c.Amount);
+            }
+            else if (PartyVoucherRules.CanSettle(dto.VoucherType) && dto.PartyId > 0)
+            {
+                party = await _party.RequirePartyAsync(dto.PartyId, dto.VoucherType);
+                partyAmount = dto.PartyAmount;
+                lines = PartyVoucherRules.BuildSettlement(dto.VoucherType, dto.CashAccountId, party.Id, party.ControlAccountId, partyAmount).ToList();
+                var cash = (await _uow.Accounts.ListAsync(_user.CompanyId)).FirstOrDefault(a => a.Id == dto.CashAccountId)
+                           ?? throw new AccountingDomainException("The cash/bank account was not found.");
+                if (!cash.IsCashAccount && !cash.IsBankAccount)
+                    throw new AccountingDomainException($"'{cash.Code} {cash.Name}' is not a cash or bank account.");
+            }
+            else if (CashVoucherRules.IsCashVoucher(dto.VoucherType))
             {
                 var counters = (dto.Lines ?? new()).Select(l => new CounterLine(l.AccountId, l.Amount, l.Narration, l.CostCenter)).ToList();
                 lines = CashVoucherRules.Build(dto.VoucherType, dto.CashAccountId, counters).ToList();
@@ -116,6 +158,7 @@ namespace Erp.Modules.Accounting.Services
                 await _uow.Vouchers.AddAsync(voucher);
                 await _uow.SaveChangesAsync(); // need the generated Id for the audit row
                 await _audit.LogAsync("Create", Entity, voucher.Id, after: Snapshot(voucher));
+                if (party != null && CanAllocate(dto.VoucherType)) await _party.SyncAllocationsAsync(voucher, party, partyAmount, dto.Allocations);
                 await _uow.SaveChangesAsync();
                 return voucher.Id;
             }
@@ -127,6 +170,7 @@ namespace Erp.Modules.Accounting.Services
             var before = Snapshot(existing);
             existing.UpdateDraft(dto.VoucherDate, dto.Reference, dto.Narration, dto.CurrencyCode, dto.ExchangeRate, lines, _user.UserName);
             await _audit.LogAsync("Update", Entity, existing.Id, before, Snapshot(existing));
+            if (party != null && CanAllocate(dto.VoucherType)) await _party.SyncAllocationsAsync(existing, party, partyAmount, dto.Allocations);
             await _uow.SaveChangesAsync();
             return existing.Id;
         }
@@ -136,6 +180,7 @@ namespace Erp.Modules.Accounting.Services
             var voucher = await _uow.Vouchers.GetWithLinesAsync(id, _user.CompanyId)
                           ?? throw new AccountingDomainException("Voucher not found.");
             voucher.EnsureCanDelete();
+            await _party.DiscardDraftAllocationsAsync(id);
             var before = Snapshot(voucher);
             voucher.IsDeleted = true;
             voucher.UpdatedBy = _user.UserName;
@@ -148,7 +193,7 @@ namespace Erp.Modules.Accounting.Services
         {
             _user.Require(AccountingPermissions.VoucherCreate, AccountingPermissions.VoucherEdit);
             var voucher = await LoadAsync(id);
-            await EnsureAccountsPostableAsync(voucher.Lines.Select(l => new VoucherLineInput(l.AccountId, l.Debit, l.Credit)));
+            await EnsureAccountsPostableAsync(voucher.Lines.Select(l => new VoucherLineInput(l.AccountId, l.Debit, l.Credit, PartyId: l.PartyId)));
             voucher.Submit(_user.UserName);
             await Record(voucher, "Submitted", null);
             await _uow.SaveChangesAsync();
@@ -213,10 +258,12 @@ namespace Erp.Modules.Accounting.Services
             return await RunPostingAsync(async () =>
             {
                 var original = await LoadAsync(id);
+                await _party.EnsureReversibleAsync(original);
                 var mirror = original.CreateReversal(date ?? DateTime.Today, reason, _user.UserName);
                 await _uow.Vouchers.AddAsync(mirror);
                 await _uow.SaveChangesAsync(); // ids for the mirror and its lines
                 await PostVoucherAsync(mirror, "Posted (reversal)", $"Reverses {original.VoucherNo}");
+                await _party.SettleReversalAsync(original, mirror);
                 original.MarkReversed(mirror.Id, _user.UserName);
                 await Record(original, "Reversed", $"{reason.Trim()} (by {mirror.VoucherNo})");
                 return mirror.Id;
@@ -252,6 +299,7 @@ namespace Erp.Modules.Accounting.Services
                 await _uow.LedgerEntries.AddAsync(LedgerEntry.From(voucher, line, period.Id, _user.UserName));
                 accounts[line.AccountId].MarkHasPostings();
             }
+            await _party.OnPostedAsync(voucher);
             await Record(voucher, action, comment);
             await _audit.LogAsync("Post", Entity, voucher.Id, before, Snapshot(voucher));
         }
@@ -261,8 +309,9 @@ namespace Erp.Modules.Accounting.Services
         {
             var errors = new List<string>();
             try { voucher.EnsureBalanced(); } catch (AccountingDomainException ex) { errors.Add(ex.Message); }
-            try { await EnsureAccountsPostableAsync(voucher.Lines.Select(l => new VoucherLineInput(l.AccountId, l.Debit, l.Credit))); }
+            try { await EnsureAccountsPostableAsync(voucher.Lines.Select(l => new VoucherLineInput(l.AccountId, l.Debit, l.Credit, PartyId: l.PartyId))); }
             catch (AccountingDomainException ex) { errors.Add(ex.Message); }
+            errors.AddRange(await _party.CheckAsync(voucher));
 
             var period = await _uow.FiscalPeriods.FindForDateAsync(voucher.CompanyId, voucher.VoucherDate);
             if (period is null)
@@ -285,6 +334,10 @@ namespace Erp.Modules.Accounting.Services
             }
         }
 
+        /// <summary>Credits (receipt, payment, credit/debit note) can be allocated to invoices or bills.</summary>
+        private static bool CanAllocate(VoucherType type) =>
+            type is VoucherType.Receipt or VoucherType.Payment or VoucherType.SalesCreditNote or VoucherType.PurchaseDebitNote;
+
         private async Task<Voucher> LoadAsync(int id) =>
             await _uow.Vouchers.GetWithLinesAsync(id, _user.CompanyId) ?? throw new AccountingDomainException("Voucher not found.");
 
@@ -305,6 +358,17 @@ namespace Erp.Modules.Accounting.Services
                 lineNo++;
                 if (!accounts.TryGetValue(line.AccountId, out var account))
                     throw new AccountingDomainException($"Line {lineNo}: the account was not found.");
+                if (line.PartyId is int partyId)
+                {
+                    // the receivable/payable line must be the party's own control account
+                    var owner = await _uow.Parties.GetAsync(partyId, _user.CompanyId)
+                                ?? throw new AccountingDomainException($"Line {lineNo}: the customer/supplier was not found.");
+                    if (owner.ControlAccountId != account.Id)
+                        throw new AccountingDomainException($"Line {lineNo}: {owner.Name} posts to '{owner.ControlAccount?.Code} {owner.ControlAccount?.Name}'.");
+                    if (!account.CanReceivePostings)
+                        throw new AccountingDomainException($"Line {lineNo}: '{account.Code} {account.Name}' is inactive or does not allow postings.");
+                    continue;
+                }
                 if (account.IsGroup)
                     throw new AccountingDomainException($"Line {lineNo}: '{account.Code} {account.Name}' is a group account and cannot be posted to.");
                 if (!account.CanReceivePostings)

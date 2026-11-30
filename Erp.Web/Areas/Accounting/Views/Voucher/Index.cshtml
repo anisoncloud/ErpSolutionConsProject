@@ -15,6 +15,11 @@
         <div class="dropdown ms-auto">
             <button class="btn btn-primary btn-sm dropdown-toggle" data-bs-toggle="dropdown">New voucher</button>
             <ul class="dropdown-menu dropdown-menu-end">
+                <li><a class="dropdown-item" asp-action="Create" asp-route-type="Sales">Sales invoice</a></li>
+                <li><a class="dropdown-item" asp-action="Create" asp-route-type="SalesCreditNote">Sales credit note</a></li>
+                <li><a class="dropdown-item" asp-action="Create" asp-route-type="Purchase">Purchase bill</a></li>
+                <li><a class="dropdown-item" asp-action="Create" asp-route-type="PurchaseDebitNote">Purchase debit note</a></li>
+                <li><hr class="dropdown-divider" /></li>
                 <li><a class="dropdown-item" asp-action="Create" asp-route-type="Receipt">Receipt (money in)</a></li>
                 <li><a class="dropdown-item" asp-action="Create" asp-route-type="Payment">Payment (money out)</a></li>
                 <li><a class="dropdown-item" asp-action="Create" asp-route-type="Contra">Contra (cash/bank transfer)</a></li>
