@@ -15,7 +15,7 @@ The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The so
 | 7 | Audit trail | Partly done: append-only table + service, no viewer, no DB protection, no hash chain |
 | - | Security / permissions | Partly done: policies and role claims seeded; segregation of duties not yet used |
 | 2 | Voucher / journal engine, posting engine, preview, approval | Slices 1 to 3 done for **Journal, Receipt, Payment, Contra**: draft, submit, approve/reject (maker-checker), preview, post, reverse, gap-free numbering per type and fiscal year, ledger entries. Sales/Purchase/notes added in slice 5. `AccountBalance` snapshots: not started |
-| 3 | AR / AP, open items, allocations, aging | Done (customers, suppliers, sales/purchase, credit/debit notes, receipt/payment allocation, statement, aging). Missing: credit-limit enforcement on posting, aging export, bad-debt/write-off, party tests |
+| 3 | AR / AP, open items, allocations, aging | Done (customers, suppliers, sales/purchase, credit/debit notes, receipt/payment allocation, statement, aging). Missing: credit-limit enforcement on posting, aging export, bad-debt/write-off, service-level (DB) tests |
 | 4 | Tax and compliance (BD) | **Not started** (only a `TaxCodeId` column on Account) |
 | 5 | Bank reconciliation | **Not started** |
 | 6 | Financial reports | Core set done: trial balance, general ledger, cash/bank book, day book, income statement, balance sheet (see log). Not done: export (Excel/PDF), comparative periods, cash flow, voucher register as a report, tax and aging reports |
@@ -40,6 +40,9 @@ The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The so
 8. **Year-end closing**, audit viewer, integration events/contracts, seed templates, README, remaining tests.
 
 ## Change log (newest first)
+
+### 2026-11-30 (slice 5 tests)
+- Added `PartyTests`, `PartyVoucherRulesTests`, `AllocationTests`: party validation and control-account kind, document/settlement line building, split round-trip, open item status, allocate/release/apply/unapply rules. 148 tests pass.
 
 ### 2026-11-30 (slice 5: AR / AP)
 - Added `Party` (customer/supplier with control account, terms, credit limit, TIN/BIN), `OpenItem` and `Allocation` entities with EF configuration; `PartyVoucherRules` and `PartyPosting` (open item created on posting, allocations applied on posting, reversal settles open items).
