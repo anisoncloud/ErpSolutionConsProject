@@ -1,0 +1,34 @@
+@model Erp.Modules.Accounting.DTOs.TaxCodeDto
+@using Erp.Modules.Accounting.Enums
+@{
+    Layout = "_Layout";
+    var isEdit = Model.Id != 0;
+    ViewData["Title"] = isEdit ? "Edit tax code" : "New tax code";
+    var accounts = (List<Erp.Modules.Accounting.DTOs.AccountNodeDto>)ViewBag.Accounts;
+}
+<h5>@ViewData["Title"]</h5>
+<hr />
+<partial name="_Alerts" />
+<form method="post" asp-action="@(isEdit ? "Edit" : "Create")" class="row g-3" style="max-width:48rem">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <input type="hidden" asp-for="Id" />
+    <div class="col-md-4"><label asp-for="Code" class="form-label"></label><input asp-for="Code" class="form-control" /></div>
+    <div class="col-md-8"><label asp-for="Name" class="form-label"></label><input asp-for="Name" class="form-control" /></div>
+    <div class="col-md-4">
+        <label asp-for="Kind" class="form-label"></label>
+        <select asp-for="Kind" class="form-select" asp-items="Html.GetEnumSelectList<TaxKind>()"></select>
+        <div class="form-text">VAT is added to the document. AIT, TDS and VDS are deducted from the amount.</div>
+    </div>
+    <div class="col-md-4"><label asp-for="RatePercent" class="form-label">Rate (%)</label><input asp-for="RatePercent" class="form-control" /></div>
+    <div class="col-md-4"><label asp-for="Rounding" class="form-label"></label><select asp-for="Rounding" class="form-select" asp-items="Html.GetEnumSelectList<TaxRounding>()"></select></div>
+    <div class="col-md-4"><label asp-for="EffectiveFrom" class="form-label"></label><input asp-for="EffectiveFrom" type="date" value="@Model.EffectiveFrom.ToString("yyyy-MM-dd")" class="form-control" /></div>
+    <div class="col-md-4"><label asp-for="EffectiveTo" class="form-label"></label><input asp-for="EffectiveTo" type="date" value="@(Model.EffectiveTo?.ToString("yyyy-MM-dd"))" class="form-control" /></div>
+    <div class="col-md-12">
+        <label asp-for="LedgerAccountId" class="form-label">Ledger account (payable for output VAT/TDS/VDS, receivable for input VAT/AIT)</label>
+        <select asp-for="LedgerAccountId" class="form-select" asp-items="@(new SelectList(accounts.Select(a => new { a.Id, Text = $"{a.Code} {a.Name} ({a.AccountType})" }), "Id", "Text", Model.LedgerAccountId))">
+            <option value="">-- not mapped --</option>
+        </select>
+    </div>
+    <div class="col-12"><label asp-for="Notes" class="form-label"></label><input asp-for="Notes" class="form-control" maxlength="300" /></div>
+    <div class="col-12 d-flex gap-2"><button class="btn btn-primary">Save</button><a class="btn btn-outline-secondary" asp-action="Index">Cancel</a></div>
+</form>

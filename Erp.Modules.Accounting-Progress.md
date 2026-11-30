@@ -16,7 +16,7 @@ The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The so
 | - | Security / permissions | Partly done: policies and role claims seeded; segregation of duties not yet used |
 | 2 | Voucher / journal engine, posting engine, preview, approval | Slices 1 to 3 done for **Journal, Receipt, Payment, Contra**: draft, submit, approve/reject (maker-checker), preview, post, reverse, gap-free numbering per type and fiscal year, ledger entries. Sales/Purchase/notes added in slice 5. `AccountBalance` snapshots: not started |
 | 3 | AR / AP, open items, allocations, aging | Done (customers, suppliers, sales/purchase, credit/debit notes, receipt/payment allocation, statement, aging). Missing: credit-limit enforcement on posting, aging export, bad-debt/write-off, service-level (DB) tests |
-| 4 | Tax and compliance (BD) | **Not started** (only a `TaxCodeId` column on Account) |
+| 4 | Tax and compliance (BD) | First cut done: tax codes, VAT/withholding on sales/purchase documents and notes, VAT summary, register + CSV. Missing: tax on payments/receipts and journals, zero-rated lines in register, dedicated challan voucher, Mushak-specific layouts, AIT/TDS/VDS rate tables by category, `Account.TaxCodeId` defaults |
 | 5 | Bank reconciliation | **Not started** |
 | 6 | Financial reports | Core set done: trial balance, general ledger, cash/bank book, day book, income statement, balance sheet (see log). Not done: export (Excel/PDF), comparative periods, cash flow, voucher register as a report, tax and aging reports |
 | 7 | Year-end closing, audit viewer | **Not started** |
@@ -40,6 +40,15 @@ The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The so
 8. **Year-end closing**, audit viewer, integration events/contracts, seed templates, README, remaining tests.
 
 ## Change log (newest first)
+
+### 2026-11-30 (slice 6: tax, first cut)
+- Added `TaxCode` (kind OutputVat/InputVat/Ait/Tds/Vds, rate %, effective dates, mapped ledger, rounding rule), `TaxKind`/`TaxRounding` enums, pluggable `ITaxPolicy` (`BangladeshTaxPolicy`: sales take output VAT and AIT, purchases input VAT, TDS and VDS) and `TaxCalculator`.
+- Sales, purchase, credit and debit notes: each counter line can carry a VAT code; an optional document-level withholding (AIT/TDS/VDS) is deducted from the whole net amount. Tax lines are real voucher lines (`IsTaxLine`, with the base and rate frozen on the line), posted to the code's ledger, shown in preview, balanced, and mirrored on reversal. VAT sits on the counter side; withholdings sit on the party side and reduce the receivable/payable.
+- `TaxService`, `TaxController` and views: tax code list/form (with a "verify with accountant" warning), VAT summary (output vs input, net payable, AIT/TDS/VDS totals, current balance of each tax ledger), tax register with CSV export (generic Mushak-style data, flagged as not an official form). Permissions `Accounting.Tax.View` and `Accounting.Tax.Manage` (granted to Admin and Accountant on next startup).
+- Seeder adds placeholder codes VAT-STD 15%, VAT-ZERO 0%, IVAT-STD 15%, unmapped and flagged for verification. AIT/TDS/VDS rates are deliberately **not** seeded: they depend on category and must be set by the accountant.
+- Migration `20261130*_AddTaxCodes` (table `acc.TaxCode`, tax columns on `acc.VoucherLine`). **Not yet applied**.
+- 25 new tests (`TaxTests`); 173 pass. Web UI not exercised in a browser.
+- Tax payment (treasury challan): use a Payment voucher that debits the payable ledger; no dedicated challan voucher yet.
 
 ### 2026-11-30 (slice 5 tests)
 - Added `PartyTests`, `PartyVoucherRulesTests`, `AllocationTests`: party validation and control-account kind, document/settlement line building, split round-trip, open item status, allocate/release/apply/unapply rules. 148 tests pass.

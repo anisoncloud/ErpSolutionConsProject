@@ -30,7 +30,7 @@ namespace Erp.Modules.Accounting.Services
             kind == PartyKind.Customer ? debit > 0 : credit > 0;
 
         public static IReadOnlyList<VoucherLineInput> Build(VoucherType type, int partyId, int controlAccountId, DateTime dueDate,
-            IReadOnlyList<CounterLine> counters)
+            IReadOnlyList<CounterLine> counters, IReadOnlyList<TaxResult>? taxes = null)
         {
             if (!IsPartyDocument(type)) throw new AccountingDomainException($"{type} is not a customer or supplier document.");
             if (partyId <= 0) throw new AccountingDomainException($"Choose the {KindFor(type).ToString().ToLowerInvariant()}.");
@@ -43,7 +43,11 @@ namespace Erp.Modules.Accounting.Services
                 if (c.Amount <= 0) throw new AccountingDomainException($"Line {n}: enter an amount greater than zero.");
             }
 
-            var total = counters.Sum(c => c.Amount);
+            taxes ??= Array.Empty<TaxResult>();
+            // VAT is added to what the party owes/is owed; withholdings come off it
+            var total = counters.Sum(c => c.Amount) + taxes.Where(t => !t.Code.IsDeduction).Sum(t => t.Amount)
+                        - taxes.Where(t => t.Code.IsDeduction).Sum(t => t.Amount);
+            if (total <= 0) throw new AccountingDomainException("The amount due after tax must be greater than zero.");
             var partyDebit = PartyLineIsDebit(type);
             var lines = new List<VoucherLineInput>
             {
@@ -51,8 +55,16 @@ namespace Erp.Modules.Accounting.Services
             };
             foreach (var c in counters)
                 lines.Add(partyDebit
-                    ? new VoucherLineInput(c.AccountId, 0, c.Amount, c.Narration, c.CostCenter)
-                    : new VoucherLineInput(c.AccountId, c.Amount, 0, c.Narration, c.CostCenter));
+                    ? new VoucherLineInput(c.AccountId, 0, c.Amount, c.Narration, c.CostCenter, TaxCodeId: c.TaxCodeId)
+                    : new VoucherLineInput(c.AccountId, c.Amount, 0, c.Narration, c.CostCenter, TaxCodeId: c.TaxCodeId));
+            foreach (var t in taxes.Where(t => t.Amount > 0))
+            {
+                // VAT sits on the counter side with the income/expense; a withholding sits on the party's side
+                var onDebitSide = t.Code.IsDeduction ? partyDebit : !partyDebit;
+                var name = $"{t.Code.Code} {t.Code.RatePercent:0.####}%";
+                lines.Add(new VoucherLineInput(t.Code.LedgerAccountId!.Value, onDebitSide ? t.Amount : 0, onDebitSide ? 0 : t.Amount,
+                    name, null, TaxCodeId: t.Code.Id, TaxBase: t.Base, TaxRate: t.Code.RatePercent, IsTaxLine: true));
+            }
             return lines;
         }
 
@@ -91,10 +103,10 @@ namespace Erp.Modules.Accounting.Services
             var list = lines.ToList();
             var party = list.FirstOrDefault(l => l.PartyId != null);
             if (party is null) return null;
-            var others = list.Where(l => !ReferenceEquals(l, party)).ToList();
+            var others = list.Where(l => !ReferenceEquals(l, party) && !l.IsTaxLine).ToList();
             var amount = party.Debit > 0 ? party.Debit : party.Credit;
             return (party.PartyId!.Value, party.DueDate, amount,
-                others.Select(l => new CounterLine(l.AccountId, l.Debit > 0 ? l.Debit : l.Credit, l.Narration, l.CostCenter)).ToList(),
+                others.Select(l => new CounterLine(l.AccountId, l.Debit > 0 ? l.Debit : l.Credit, l.Narration, l.CostCenter, l.TaxCodeId)).ToList(),
                 others.Count == 1 ? others[0].AccountId : null);
         }
     }

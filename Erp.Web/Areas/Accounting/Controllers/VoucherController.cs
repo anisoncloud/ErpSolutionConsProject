@@ -14,9 +14,11 @@ namespace Erp.Web.Areas.Accounting.Controllers
     {
         private readonly IVoucherService _vouchers;
         private readonly IPartyService _parties;
+        private readonly ITaxService _tax;
 
-        public VoucherController(IVoucherService vouchers, IPartyService parties)
+        public VoucherController(IVoucherService vouchers, IPartyService parties, ITaxService tax)
         {
+            _tax = tax;
             _vouchers = vouchers;
             _parties = parties;
         }
@@ -172,6 +174,7 @@ namespace Erp.Web.Areas.Accounting.Controllers
         private async Task LoadAccountsAsync(VoucherType type)
         {
             ViewBag.Accounts = await _vouchers.GetPostingAccountsAsync();
+            if (PartyVoucherRules.IsPartyDocument(type)) ViewBag.TaxCodes = await _tax.ListAsync(activeOnly: true);
             if (PartyVoucherRules.IsPartyDocument(type) || PartyVoucherRules.CanSettle(type))
                 ViewBag.Parties = await _parties.ListAsync(PartyVoucherRules.KindFor(type), activeOnly: true);
         }

@@ -103,6 +103,24 @@ namespace Erp.Modules.Accounting.Data
             b.HasIndex(x => x.VoucherId);
             b.HasIndex(x => x.AccountId);
             b.HasIndex(x => x.PartyId);
+            b.Property(x => x.TaxBase).HasColumnType("decimal(18,4)");
+            b.Property(x => x.TaxRate).HasColumnType("decimal(9,4)");
+            b.HasIndex(x => new { x.IsTaxLine, x.TaxCodeId });
+        }
+    }
+
+    public class TaxCodeConfiguration : IEntityTypeConfiguration<TaxCode>
+    {
+        public void Configure(EntityTypeBuilder<TaxCode> b)
+        {
+            b.ToTable("TaxCode", "acc", t => t.HasCheckConstraint("CK_TaxCode_Rate", "[RatePercent] >= 0 AND [RatePercent] <= 100"));
+            b.Property(x => x.Code).HasMaxLength(20).IsRequired();
+            b.Property(x => x.Name).HasMaxLength(100).IsRequired();
+            b.Property(x => x.RatePercent).HasColumnType("decimal(9,4)");
+            b.Property(x => x.Notes).HasMaxLength(300);
+            b.Property(x => x.RowVersion).IsRowVersion();
+            b.HasOne(x => x.LedgerAccount).WithMany().HasForeignKey(x => x.LedgerAccountId).OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(x => new { x.CompanyId, x.Code }).IsUnique().HasFilter("[IsDeleted] = 0");
         }
     }
 }

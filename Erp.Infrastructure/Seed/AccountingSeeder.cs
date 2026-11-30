@@ -33,6 +33,20 @@ namespace Erp.Infrastructure.Seed
                     Account.CreateRoot(null, "5", "Expenses", AccountType.Expense));
                 await db.SaveChangesAsync();
             }
+            await SeedTaxCodesAsync(db);
+        }
+
+        private static async Task SeedTaxCodesAsync(AppDbContext db)
+        {
+            if (await db.Set<TaxCode>().AnyAsync()) return;
+            const string verify = "PLACEHOLDER: verify the rate and applicability with your accountant, then map the ledger account.";
+            var from = new DateTime(2020, 1, 1);
+            db.Set<TaxCode>().AddRange(
+                TaxCode.Create(null, "VAT-STD", "Output VAT (standard)", TaxKind.OutputVat, 15m, from, null, null, TaxRounding.Nearest, verify, "seed"),
+                TaxCode.Create(null, "VAT-ZERO", "Output VAT (zero-rated)", TaxKind.OutputVat, 0m, from, null, null, TaxRounding.Nearest, verify, "seed"),
+                TaxCode.Create(null, "IVAT-STD", "Input VAT (standard)", TaxKind.InputVat, 15m, from, null, null, TaxRounding.Nearest, verify, "seed"));
+            // AIT, TDS and VDS rates depend on the supplier/payment category, so none are guessed here: define them on the tax code screen.
+            await db.SaveChangesAsync();
         }
 
         private static async Task GrantAsync(RoleManager<ApplicationRole> roles, string roleName, IEnumerable<string> permissions)

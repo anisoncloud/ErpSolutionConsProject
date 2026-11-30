@@ -1,0 +1,46 @@
+@model List<Erp.Modules.Accounting.DTOs.TaxCodeDto>
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Tax codes";
+    var canManage = (await Auth.AuthorizeAsync(User, Erp.Modules.Accounting.Security.AccountingPermissions.TaxManage)).Succeeded;
+}
+<div class="d-flex align-items-center mb-2">
+    <h5 class="mb-0">Tax codes</h5>
+    <div class="ms-auto d-flex gap-2">
+        <a class="btn btn-outline-secondary btn-sm" asp-action="Summary">VAT summary</a>
+        <a class="btn btn-outline-secondary btn-sm" asp-action="Register">Register</a>
+        @if (canManage) { <a class="btn btn-primary btn-sm" asp-action="Create">New tax code</a> }
+    </div>
+</div>
+<hr />
+<partial name="_Alerts" />
+<div class="alert alert-warning py-2 small">
+    Policy: @ViewBag.Policy. Rates and ledger mappings are configuration, not advice: <strong>verify every rate against current NBR rules with your accountant</strong>.
+    A code needs a ledger account before it can be used on a document.
+</div>
+<table class="table table-sm align-middle">
+    <thead><tr><th>Code</th><th>Name</th><th>Kind</th><th class="text-end">Rate %</th><th>Effective</th><th>Ledger</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var t in Model)
+    {
+        <tr class="@(t.IsActive ? "" : "text-muted")">
+            <td>@t.Code</td><td>@t.Name</td><td>@t.Kind</td><td class="text-end">@t.RatePercent.ToString("0.####")</td>
+            <td>@t.EffectiveFrom.ToString("dd-MMM-yyyy")@(t.EffectiveTo is { } to ? " to " + to.ToString("dd-MMM-yyyy") : "")</td>
+            <td>@(t.LedgerAccountName ?? "not mapped")</td>
+            <td>@(t.IsActive ? "Active" : "Inactive")</td>
+            <td class="text-end text-nowrap">
+            @if (canManage)
+            {
+                <a class="btn btn-warning btn-sm p-1" asp-action="Edit" asp-route-id="@t.Id">Edit</a>
+                <form asp-action="SetActive" method="post" class="d-inline">
+                    <input type="hidden" name="id" value="@t.Id" /><input type="hidden" name="active" value="@((!t.IsActive).ToString().ToLower())" />
+                    <button class="btn btn-outline-secondary btn-sm p-1">@(t.IsActive ? "Deactivate" : "Activate")</button>
+                </form>
+            }
+            </td>
+        </tr>
+    }
+    @if (Model.Count == 0) { <tr><td colspan="8" class="text-muted">No tax codes.</td></tr> }
+    </tbody>
+</table>

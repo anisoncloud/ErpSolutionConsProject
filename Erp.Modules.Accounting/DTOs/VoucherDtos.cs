@@ -13,6 +13,11 @@ namespace Erp.Modules.Accounting.DTOs
         public decimal Amount { get; set; }
         // read side only
         public int? PartyId { get; set; }
+        /// <summary>VAT code of a counter line on a sales/purchase document (input), or the code of a tax line (read side).</summary>
+        public int? TaxCodeId { get; set; }
+        public bool IsTaxLine { get; set; }
+        public decimal? TaxBase { get; set; }
+        public decimal? TaxRate { get; set; }
         public int LineNo { get; set; }
         public string? AccountCode { get; set; }
         public string? AccountName { get; set; }
@@ -33,6 +38,8 @@ namespace Erp.Modules.Accounting.DTOs
         /// <summary>Customer or supplier of a sales, purchase, note, receipt or payment voucher (0 = none).</summary>
         public int PartyId { get; set; }
         public DateTime? DueDate { get; set; }
+        /// <summary>Optional withholding (AIT/TDS/VDS) deducted from the whole document.</summary>
+        public int? WithholdingCodeId { get; set; }
         /// <summary>Receipt/payment with a party: the whole amount; what is not allocated stays as the party's advance.</summary>
         public decimal PartyAmount { get; set; }
         public List<AllocationDto> Allocations { get; set; } = new();

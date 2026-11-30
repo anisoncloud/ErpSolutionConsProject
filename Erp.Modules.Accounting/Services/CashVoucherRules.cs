@@ -4,7 +4,7 @@ using Erp.Modules.Accounting.Enums;
 namespace Erp.Modules.Accounting.Services
 {
     /// <summary>One "other side" line of a receipt, payment or contra.</summary>
-    public record CounterLine(int AccountId, decimal Amount, string? Narration = null, string? CostCenter = null);
+    public record CounterLine(int AccountId, decimal Amount, string? Narration = null, string? CostCenter = null, int? TaxCodeId = null);
 
     /// <summary>
     /// Rules for the simple cash/bank vouchers. They are entered as one cash/bank account plus counter lines and stored

@@ -56,5 +56,7 @@ namespace Erp.Modules.Accounting.Repositories
         /// <summary>Tracked voucher with its lines (and each line's account), not soft-deleted.</summary>
         Task<Voucher?> GetWithLinesAsync(int id, int? companyId);
         Task<(List<DTOs.VoucherListItemDto> Items, int Total)> SearchAsync(int? companyId, DTOs.VoucherSearchDto criteria);
+        /// <summary>Tax lines of posted vouchers in the range. Vouchers that were reversed, and the reversals themselves, are left out (they cancel).</summary>
+        Task<List<DTOs.TaxLineRow>> GetTaxLinesAsync(int? companyId, DateTime from, DateTime to);
     }
 }

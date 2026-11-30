@@ -2,6 +2,7 @@ using Erp.Infrastructure.Data;
 using Erp.Infrastructure.Repositories.Generic;
 using Erp.Modules.Accounting.DTOs;
 using Erp.Modules.Accounting.Entities;
+using Erp.Modules.Accounting.Enums;
 using Erp.Modules.Accounting.Repositories;
 using Microsoft.EntityFrameworkCore;
 
@@ -44,5 +45,18 @@ namespace Erp.Infrastructure.Repositories.Accounting
                 .ToListAsync();
             return (items, total);
         }
+
+        public Task<List<TaxLineRow>> GetTaxLinesAsync(int? companyId, DateTime from, DateTime to) =>
+            _dbSet.AsNoTracking()
+                .Where(v => !v.IsDeleted && v.CompanyId == companyId && v.Status == VoucherStatus.Posted && v.ReversesVoucherId == null
+                            && v.VoucherDate >= from && v.VoucherDate <= to)
+                .SelectMany(v => v.Lines.Where(l => l.IsTaxLine && l.TaxCodeId != null).Select(l => new TaxLineRow
+                {
+                    VoucherId = v.Id, VoucherNo = v.VoucherNo!, VoucherType = v.VoucherType, VoucherDate = v.VoucherDate, Reference = v.Reference,
+                    PartyId = v.Lines.Where(x => x.PartyId != null).Select(x => x.PartyId).FirstOrDefault(),
+                    TaxCodeId = l.TaxCodeId!.Value, TaxBase = l.TaxBase, TaxRate = l.TaxRate, Debit = l.Debit, Credit = l.Credit
+                }))
+                .OrderBy(r => r.VoucherDate).ThenBy(r => r.VoucherNo)
+                .ToListAsync();
     }
 }

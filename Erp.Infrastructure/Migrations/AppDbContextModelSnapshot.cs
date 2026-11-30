@@ -831,6 +831,87 @@ namespace Erp.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Erp.Modules.Accounting.Entities.TaxCode", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int?>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("EffectiveFrom")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("EffectiveTo")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("LedgerAccountId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<decimal>("RatePercent")
+                        .HasColumnType("decimal(9,4)");
+
+                    b.Property<int>("Rounding")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LedgerAccountId");
+
+                    b.HasIndex("CompanyId", "Code")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.ToTable("TaxCode", "acc", t =>
+                        {
+                            t.HasCheckConstraint("CK_TaxCode_Rate", "[RatePercent] >= 0 AND [RatePercent] <= 100");
+                        });
+                });
+
             modelBuilder.Entity("Erp.Modules.Accounting.Entities.Voucher", b =>
                 {
                     b.Property<int>("Id")
@@ -981,6 +1062,9 @@ namespace Erp.Infrastructure.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("IsTaxLine")
+                        .HasColumnType("bit");
+
                     b.Property<int>("LineNo")
                         .HasColumnType("int");
 
@@ -990,6 +1074,15 @@ namespace Erp.Infrastructure.Migrations
 
                     b.Property<int?>("PartyId")
                         .HasColumnType("int");
+
+                    b.Property<decimal?>("TaxBase")
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<int?>("TaxCodeId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("TaxRate")
+                        .HasColumnType("decimal(9,4)");
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("datetime2");
@@ -1007,6 +1100,8 @@ namespace Erp.Infrastructure.Migrations
                     b.HasIndex("PartyId");
 
                     b.HasIndex("VoucherId");
+
+                    b.HasIndex("IsTaxLine", "TaxCodeId");
 
                     b.ToTable("VoucherLine", "acc", t =>
                         {
@@ -2371,6 +2466,16 @@ namespace Erp.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("ControlAccount");
+                });
+
+            modelBuilder.Entity("Erp.Modules.Accounting.Entities.TaxCode", b =>
+                {
+                    b.HasOne("Erp.Modules.Accounting.Entities.Account", "LedgerAccount")
+                        .WithMany()
+                        .HasForeignKey("LedgerAccountId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("LedgerAccount");
                 });
 
             modelBuilder.Entity("Erp.Modules.Accounting.Entities.VoucherLine", b =>

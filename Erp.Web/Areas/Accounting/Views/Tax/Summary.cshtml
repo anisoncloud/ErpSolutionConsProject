@@ -1,0 +1,42 @@
+@model Erp.Modules.Accounting.DTOs.VatSummaryDto
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "VAT summary";
+}
+<h5>VAT summary <small class="text-muted">@Model.From.ToString("dd-MMM-yyyy") to @Model.To.ToString("dd-MMM-yyyy")</small></h5>
+<form method="get" class="d-flex gap-2 mb-2">
+    <input type="date" name="from" class="form-control form-control-sm" style="width:auto" value="@Model.From.ToString("yyyy-MM-dd")" />
+    <input type="date" name="to" class="form-control form-control-sm" style="width:auto" value="@Model.To.ToString("yyyy-MM-dd")" />
+    <button class="btn btn-sm btn-primary">Show</button>
+    <a class="btn btn-sm btn-outline-secondary" asp-action="Register" asp-route-from="@Model.From.ToString("yyyy-MM-dd")" asp-route-to="@Model.To.ToString("yyyy-MM-dd")">Register</a>
+</form>
+<partial name="_Alerts" />
+<div class="alert alert-warning py-2 small">Data for return preparation only. Verify against current NBR rules and forms before filing. Zero-rated sales do not post a tax line and so are not listed here.</div>
+
+<table class="table table-sm" style="max-width:40rem">
+    <thead><tr><th></th><th class="text-end">Taxable amount</th><th class="text-end">VAT</th></tr></thead>
+    <tbody>
+        <tr><td>Output VAT (sales, net of credit notes)</td><td class="text-end">@Model.OutputBase.ToString("N2")</td><td class="text-end">@Model.OutputVat.ToString("N2")</td></tr>
+        <tr><td>Input VAT (purchases, net of debit notes)</td><td class="text-end">@Model.InputBase.ToString("N2")</td><td class="text-end">@Model.InputVat.ToString("N2")</td></tr>
+    </tbody>
+    <tfoot class="fw-semibold"><tr><td>@(Model.NetPayable >= 0 ? "Net VAT payable" : "Net VAT recoverable / carried forward")</td><td></td><td class="text-end">@Math.Abs(Model.NetPayable).ToString("N2")</td></tr></tfoot>
+</table>
+
+<h6>Deductions in the period</h6>
+<table class="table table-sm" style="max-width:40rem">
+    <tbody>
+        <tr><td>AIT withheld from us (recoverable)</td><td class="text-end">@Model.Ait.ToString("N2")</td></tr>
+        <tr><td>TDS we deducted from suppliers (payable)</td><td class="text-end">@Model.Tds.ToString("N2")</td></tr>
+        <tr><td>VDS we deducted from suppliers (payable)</td><td class="text-end">@Model.Vds.ToString("N2")</td></tr>
+    </tbody>
+</table>
+
+<h6>Tax ledgers now</h6>
+<p class="small text-muted">Pay what you owe with a Payment voucher that debits the payable ledger; this balance then falls.</p>
+<table class="table table-sm" style="max-width:40rem">
+    <thead><tr><th>Ledger</th><th>Kind</th><th class="text-end">Balance (owed or recoverable)</th></tr></thead>
+    <tbody>
+    @foreach (var l in Model.Ledgers) { <tr><td>@l.AccountName</td><td>@l.Kind</td><td class="text-end">@l.Balance.ToString("N2")</td></tr> }
+    @if (Model.Ledgers.Count == 0) { <tr><td colspan="3" class="text-muted">No tax code is mapped to a ledger yet.</td></tr> }
+    </tbody>
+</table>

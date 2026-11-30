@@ -18,6 +18,10 @@
     var parties = (List<Erp.Modules.Accounting.DTOs.PartyDto>)ViewBag.Parties;
     // sales side books income, purchase side books expenses/assets; the party and cash accounts are not offered
     var counterAccounts = all.Where(a => !a.IsCashAccount && !a.IsBankAccount).ToList();
+    var taxCodes = (List<Erp.Modules.Accounting.DTOs.TaxCodeDto>)ViewBag.TaxCodes;
+    var vatKind = isSales ? TaxKind.OutputVat : TaxKind.InputVat;
+    var vatCodes = taxCodes.Where(t => t.Kind == vatKind && t.LedgerAccountId != null).ToList();
+    var withholdCodes = taxCodes.Where(t => (isSales ? t.Kind == TaxKind.Ait : t.Kind is TaxKind.Tds or TaxKind.Vds) && t.LedgerAccountId != null).ToList();
     var counterLabel = type switch
     {
         VoucherType.Sales => "Income / sales account",
@@ -74,7 +78,7 @@
 
     <table class="table table-sm align-middle" id="lines">
         <thead>
-            <tr><th style="width:35%">@counterLabel</th><th>Narration</th><th style="width:9rem">Cost center</th><th style="width:10rem" class="text-end">Amount</th><th></th></tr>
+            <tr><th style="width:35%">@counterLabel</th><th>Narration</th><th style="width:9rem">Cost center</th><th style="width:10rem">VAT</th><th style="width:10rem" class="text-end">Amount</th><th></th></tr>
         </thead>
         <tbody>
         @for (var i = 0; i < Model.Lines.Count; i++)
@@ -92,13 +96,37 @@
                 </td>
                 <td><input name="Lines[@i].Narration" value="@l.Narration" class="form-control form-control-sm" maxlength="300" /></td>
                 <td><input name="Lines[@i].CostCenter" value="@l.CostCenter" class="form-control form-control-sm" maxlength="50" /></td>
+                <td>
+                    <select name="Lines[@i].TaxCodeId" class="form-select form-select-sm vat">
+                        <option value="">no VAT</option>
+                        @foreach (var t in vatCodes)
+                        {
+                            <option value="@t.Id" data-rate="@t.RatePercent" selected="@(t.Id == l.TaxCodeId)">@t.Code @t.RatePercent.ToString("0.##")%</option>
+                        }
+                    </select>
+                </td>
                 <td><input name="Lines[@i].Amount" value="@(l.Amount == 0 ? "" : l.Amount.ToString("0.####"))" class="form-control form-control-sm text-end amt" type="number" step="0.0001" min="0.0001" /></td>
                 <td><button type="button" class="btn btn-outline-danger btn-sm p-1 remove-row">&times;</button></td>
             </tr>
         }
         </tbody>
         <tfoot>
-            <tr><td colspan="3" class="text-end fw-semibold">Total</td><td class="text-end fw-semibold" id="total">0.00</td><td></td></tr>
+            <tr><td colspan="4" class="text-end">Net amount</td><td class="text-end" id="total">0.00</td><td></td></tr>
+            <tr><td colspan="4" class="text-end">VAT (estimate; the server recalculates)</td><td class="text-end" id="vatTotal">0.00</td><td></td></tr>
+            @if (withholdCodes.Count > 0)
+            {
+                <tr><td colspan="3" class="text-end">Deduct at source</td>
+                    <td colspan="2">
+                        <select asp-for="WithholdingCodeId" class="form-select form-select-sm" id="withholding">
+                            <option value="">none</option>
+                            @foreach (var t in withholdCodes)
+                            {
+                                <option value="@t.Id" data-rate="@t.RatePercent" selected="@(t.Id == Model.WithholdingCodeId)">@t.Code @t.RatePercent.ToString("0.##")% (@t.Kind)</option>
+                            }
+                        </select>
+                    </td><td></td></tr>
+            }
+            <tr class="fw-semibold"><td colspan="4" class="text-end">@(isSales ? "Customer owes" : "Owed to supplier")</td><td class="text-end" id="grand">0.00</td><td></td></tr>
         </tfoot>
     </table>
     <button type="button" class="btn btn-outline-secondary btn-sm" id="addRow">+ Add line</button>
@@ -138,6 +166,15 @@
         </td>
         <td><input name="Lines[__i__].Narration" class="form-control form-control-sm" maxlength="300" /></td>
         <td><input name="Lines[__i__].CostCenter" class="form-control form-control-sm" maxlength="50" /></td>
+        <td>
+            <select name="Lines[__i__].TaxCodeId" class="form-select form-select-sm vat">
+                <option value="">no VAT</option>
+                @foreach (var t in vatCodes)
+                {
+                    <option value="@t.Id" data-rate="@t.RatePercent">@t.Code @t.RatePercent.ToString("0.##")%</option>
+                }
+            </select>
+        </td>
         <td><input name="Lines[__i__].Amount" class="form-control form-control-sm text-end amt" type="number" step="0.0001" min="0.0001" /></td>
         <td><button type="button" class="btn btn-outline-danger btn-sm p-1 remove-row">&times;</button></td>
     </tr>
@@ -167,6 +204,16 @@
                     if (row.querySelector('select').value !== '0' && amt > 0) usable++;
                 });
                 document.getElementById('total').textContent = fmt(total);
+                let vat = 0;
+                [...body.rows].forEach(row => {
+                    const opt = row.querySelector('select.vat').selectedOptions[0];
+                    vat += (parseFloat(row.querySelector('.amt').value) || 0) * (parseFloat(opt && opt.dataset.rate) || 0) / 100;
+                });
+                const wh = document.getElementById('withholding');
+                const whOpt = wh && wh.selectedOptions[0];
+                const ded = total * (parseFloat(whOpt && whOpt.dataset.rate) || 0) / 100;
+                document.getElementById('vatTotal').textContent = fmt(vat);
+                document.getElementById('grand').textContent = fmt(total + vat - ded);
                 const allocated = parseFloat((document.getElementById('allocTotal') || {}).textContent?.replace(/,/g, '')) || 0;
                 let hint = '';
                 if (party.value === '0') hint = 'Choose the party.';
@@ -178,6 +225,8 @@
 
             body.addEventListener('input', recalc);
             body.addEventListener('change', recalc);
+            const whSel = document.getElementById('withholding');
+            if (whSel) whSel.addEventListener('change', recalc);
             party.addEventListener('change', recalc);
             window.addEventListener('allocations-changed', recalc);
             body.addEventListener('click', e => {

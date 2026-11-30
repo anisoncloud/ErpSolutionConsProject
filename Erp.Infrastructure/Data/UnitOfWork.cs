@@ -1,4 +1,4 @@
-﻿using Erp.Core.Interfaces;
+using Erp.Core.Interfaces;
 using Erp.Infrastructure.Repositories.Accounting;
 using Erp.Infrastructure.Repositories.CRM;
 using Erp.Infrastructure.Repositories.Generic;
@@ -45,6 +45,8 @@ namespace Erp.Infrastructure.Data
         private IGenericRepository<AuditLog>? _auditLogs;
         private IVoucherRepository? _vouchers;
         private IGenericRepository<VoucherSequence>? _voucherSequences;
+        private IGenericRepository<TaxCode>? _taxCodes;
+        public IGenericRepository<TaxCode> TaxCodes => _taxCodes ??= new GenericRepository<TaxCode>(_context);
         private IPartyRepository? _parties;
         private IOpenItemRepository? _openItems;
         private IGenericRepository<Allocation>? _allocations;

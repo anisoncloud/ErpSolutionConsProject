@@ -35,9 +35,11 @@ namespace Erp.Modules.Accounting.Services
         private readonly IAccountingUserContext _user;
         private readonly IAuditService _audit;
         private readonly PartyPosting _party;
+        private readonly ITaxPolicy _taxPolicy;
 
-        public VoucherService(IAccountingUnitOfWork uow, IAccountingUserContext user, IAuditService audit)
+        public VoucherService(IAccountingUnitOfWork uow, IAccountingUserContext user, IAuditService audit, ITaxPolicy taxPolicy)
         {
+            _taxPolicy = taxPolicy;
             _uow = uow;
             _user = user;
             _audit = audit;
@@ -67,11 +69,15 @@ namespace Erp.Modules.Accounting.Services
         {
             var detail = await GetAsync(id);
             if (detail is null) return null;
-            var stored = detail.Lines.Select(l => new VoucherLineInput(l.AccountId, l.Debit, l.Credit, l.Narration, l.CostCenter, l.PartyId)).ToList();
+            var stored = detail.Lines.Select(l => new VoucherLineInput(l.AccountId, l.Debit, l.Credit, l.Narration, l.CostCenter, l.PartyId,
+                TaxCodeId: l.TaxCodeId, IsTaxLine: l.IsTaxLine)).ToList();
             if (PartyVoucherRules.Split(stored) is { } p)
             {
                 // customer/supplier voucher: the receivable/payable line becomes the party, the other lines the counters
                 detail.PartyId = p.PartyId;
+                var taxIds = stored.Where(l => l.IsTaxLine && l.TaxCodeId != null).Select(l => l.TaxCodeId!.Value).ToList();
+                if (taxIds.Count > 0)
+                    detail.WithholdingCodeId = (await _uow.TaxCodes.FindAsync(t => taxIds.Contains(t.Id))).FirstOrDefault(t => t.IsDeduction)?.Id;
                 if (PartyVoucherRules.CanSettle(detail.VoucherType))
                 {
                     detail.CashAccountId = p.OtherAccountId ?? 0;
@@ -80,7 +86,7 @@ namespace Erp.Modules.Accounting.Services
                 else
                 {
                     detail.Lines = p.Counters.Select(c => new VoucherLineDto
-                        { AccountId = c.AccountId, Amount = c.Amount, Narration = c.Narration, CostCenter = c.CostCenter }).ToList();
+                        { AccountId = c.AccountId, Amount = c.Amount, Narration = c.Narration, CostCenter = c.CostCenter, TaxCodeId = c.TaxCodeId }).ToList();
                 }
                 return detail;
             }
@@ -112,14 +118,15 @@ namespace Erp.Modules.Accounting.Services
             if (PartyVoucherRules.IsPartyDocument(dto.VoucherType))
             {
                 party = await _party.RequirePartyAsync(dto.PartyId, dto.VoucherType);
-                var counters = (dto.Lines ?? new()).Select(l => new CounterLine(l.AccountId, l.Amount, l.Narration, l.CostCenter)).ToList();
+                var counters = (dto.Lines ?? new()).Select(l => new CounterLine(l.AccountId, l.Amount, l.Narration, l.CostCenter, l.TaxCodeId)).ToList();
                 var due = dto.DueDate ?? party.DueDateFor(dto.VoucherDate);
                 if (due.Date < dto.VoucherDate.Date) throw new AccountingDomainException("The due date cannot be before the document date.");
-                lines = PartyVoucherRules.Build(dto.VoucherType, party.Id, party.ControlAccountId, due, counters).ToList();
+                var taxes = await ComputeTaxesAsync(dto.VoucherType, dto.VoucherDate, counters, dto.WithholdingCodeId);
+                lines = PartyVoucherRules.Build(dto.VoucherType, party.Id, party.ControlAccountId, due, counters, taxes).ToList();
                 var accounts = (await _uow.Accounts.ListAsync(_user.CompanyId)).ToDictionary(a => a.Id);
                 PartyVoucherRules.ValidateCounters(counters.Select(c => accounts.TryGetValue(c.AccountId, out var a) ? a
                     : throw new AccountingDomainException("An account on the voucher was not found.")).ToList());
-                partyAmount = counters.Sum(c => c.Amount);
+                partyAmount = lines[0].Debit + lines[0].Credit; // what the party owes after tax
             }
             else if (PartyVoucherRules.CanSettle(dto.VoucherType) && dto.PartyId > 0)
             {
@@ -332,6 +339,18 @@ namespace Erp.Modules.Accounting.Services
             {
                 throw new AccountingDomainException("Another posting was in progress. Nothing was posted; please try again.");
             }
+        }
+
+        private async Task<IReadOnlyList<TaxResult>> ComputeTaxesAsync(VoucherType type, DateTime date, IReadOnlyList<CounterLine> counters, int? withholdingId)
+        {
+            var ids = counters.Where(c => c.TaxCodeId != null).Select(c => c.TaxCodeId!.Value).ToList();
+            if (withholdingId is int w) ids.Add(w);
+            if (ids.Count == 0) return Array.Empty<TaxResult>();
+            var codes = (await _uow.TaxCodes.FindAsync(t => ids.Contains(t.Id) && !t.IsDeleted && t.CompanyId == _user.CompanyId)).ToDictionary(t => t.Id);
+            TaxCode Get(int id) => codes.TryGetValue(id, out var c) ? c : throw new AccountingDomainException("A tax code on the voucher was not found.");
+            return TaxCalculator.Compute(_taxPolicy, type, date,
+                counters.Select(c => (c.Amount, c.TaxCodeId is int id ? Get(id) : null)).ToList(),
+                withholdingId is int wid ? Get(wid) : null);
         }
 
         /// <summary>Credits (receipt, payment, credit/debit note) can be allocated to invoices or bills.</summary>
