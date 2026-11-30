@@ -23,6 +23,9 @@ namespace Erp.Modules.Accounting.Entities
         public DateTime VoucherDate { get; private set; }
         public int? FiscalPeriodId { get; private set; }
         public string? Reference { get; private set; }
+        /// <summary>Set when another module proposed the voucher; (SourceModule, SourceKey) is unique so the proposal is idempotent.</summary>
+        public string? SourceModule { get; private set; }
+        public string? SourceKey { get; private set; }
         public string? Narration { get; private set; }
         public string CurrencyCode { get; private set; } = "BDT";
         public decimal ExchangeRate { get; private set; } = 1m;
@@ -81,6 +84,15 @@ namespace Erp.Modules.Accounting.Entities
         }
 
         /// <summary>Maker-checker: the person who created the voucher cannot approve it unless explicitly allowed.</summary>
+        public void SetSource(string module, string key)
+        {
+            if (string.IsNullOrWhiteSpace(module) || module.Trim().Length > 50) throw new AccountingDomainException("The source module is required (up to 50 characters).");
+            if (string.IsNullOrWhiteSpace(key) || key.Trim().Length > 100) throw new AccountingDomainException("The source key is required (up to 100 characters).");
+            if (SourceModule != null) throw new AccountingDomainException("The source of a voucher cannot be changed.");
+            SourceModule = module.Trim();
+            SourceKey = key.Trim();
+        }
+
         public void Approve(string? by, bool allowSelfApproval)
         {
             if (Status != VoucherStatus.PendingApproval)

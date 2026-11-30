@@ -57,6 +57,9 @@ builder.Services.AddSingleton<Erp.Modules.Accounting.Services.ITaxPolicy, Erp.Mo
 builder.Services.AddScoped<Erp.Modules.Accounting.Services.ITaxService, Erp.Modules.Accounting.Services.TaxService>();
 builder.Services.AddSingleton<Erp.Modules.Accounting.Services.IBankStatementParser, Erp.Modules.Accounting.Services.CsvBankStatementParser>();
 builder.Services.AddScoped<Erp.Modules.Accounting.Services.IBankService, Erp.Modules.Accounting.Services.BankService>();
+builder.Services.AddScoped<Erp.Modules.Accounting.Services.IAccountingEventPublisher, Erp.Modules.Accounting.Services.AccountingEventPublisher>();
+builder.Services.AddScoped<Erp.Modules.Accounting.Services.IAuditQueryService, Erp.Modules.Accounting.Services.AuditQueryService>();
+builder.Services.AddScoped<Erp.Core.Contracts.Accounting.IAccountingIntegrationService, Erp.Modules.Accounting.Services.AccountingIntegrationService>();
 builder.Services.AddScoped<Erp.Modules.Accounting.Services.IReportService, Erp.Modules.Accounting.Services.ReportService>();
 builder.Services.AddHrmModule(builder.Configuration);   // services, calculator, clock, yearly background job
 // ---- Generic repository ----

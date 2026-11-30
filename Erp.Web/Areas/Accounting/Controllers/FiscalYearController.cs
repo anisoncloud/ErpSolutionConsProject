@@ -40,6 +40,29 @@ namespace Erp.Web.Areas.Accounting.Controllers
             return year is null ? NotFound() : View(year);
         }
 
+        [HttpGet, Authorize(Policy = AccountingPermissions.YearClose)]
+        public async Task<IActionResult> Close(int id, int? retainedEarningsAccountId)
+        {
+            var preview = await _years.PreviewClosingAsync(id, retainedEarningsAccountId);
+            return preview is null ? NotFound() : View(preview);
+        }
+
+        [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = AccountingPermissions.YearClose)]
+        public async Task<IActionResult> Close(int id, int retainedEarningsAccountId, string? confirm)
+        {
+            try
+            {
+                var voucherId = await _years.CloseYearAsync(id, retainedEarningsAccountId);
+                TempData["Success"] = "Fiscal year closed. All its periods are hard-locked.";
+                return RedirectToAction("Details", "Voucher", new { id = voucherId });
+            }
+            catch (AccountingDomainException ex)
+            {
+                TempData["Error"] = ex.Message;
+                return RedirectToAction(nameof(Close), new { id, retainedEarningsAccountId });
+            }
+        }
+
         [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = AccountingPermissions.PeriodManage)]
         public Task<IActionResult> SoftClose(int id, int periodId) =>
             RunAsync(id, () => _years.SoftCloseAsync(periodId), "Period soft-closed.");

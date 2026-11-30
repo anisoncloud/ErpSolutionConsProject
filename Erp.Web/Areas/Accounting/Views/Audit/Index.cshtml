@@ -1,0 +1,46 @@
+@model Erp.Modules.Accounting.DTOs.AuditListDto
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Audit trail";
+    var c = Model.Criteria;
+}
+<div class="d-flex align-items-center mb-2">
+    <h5 class="mb-0">Audit trail <small class="text-muted">append-only</small></h5>
+    <a class="btn btn-outline-secondary btn-sm ms-auto" asp-action="Export" asp-all-route-data="@(new Dictionary<string, string?> {
+        ["From"] = c.From?.ToString("yyyy-MM-dd"), ["To"] = c.To?.ToString("yyyy-MM-dd"), ["User"] = c.User, ["EntityName"] = c.EntityName, ["Action"] = c.Action, ["EntityId"] = c.EntityId })">Export CSV</a>
+</div>
+<hr />
+<form method="get" class="row g-2 mb-3">
+    <div class="col-auto"><input type="date" name="From" class="form-control form-control-sm" value="@c.From?.ToString("yyyy-MM-dd")" title="From" /></div>
+    <div class="col-auto"><input type="date" name="To" class="form-control form-control-sm" value="@c.To?.ToString("yyyy-MM-dd")" title="To" /></div>
+    <div class="col-auto"><input name="User" class="form-control form-control-sm" placeholder="user" value="@c.User" /></div>
+    <div class="col-auto">
+        <select name="EntityName" class="form-select form-select-sm"><option value="">All entities</option>
+            @foreach (var e in Model.EntityNames) { <option value="@e" selected="@(e == c.EntityName)">@e</option> }</select></div>
+    <div class="col-auto">
+        <select name="Action" class="form-select form-select-sm"><option value="">All actions</option>
+            @foreach (var a in Model.Actions) { <option value="@a" selected="@(a == c.Action)">@a</option> }</select></div>
+    <div class="col-auto"><input name="EntityId" class="form-control form-control-sm" placeholder="entity id" value="@c.EntityId" style="width:8rem" /></div>
+    <div class="col-auto"><button class="btn btn-sm btn-primary">Filter</button></div>
+</form>
+
+<table class="table table-sm align-middle">
+    <thead><tr><th>Time (UTC)</th><th>User</th><th>Action</th><th>Entity</th><th>Id</th><th>Reason</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var r in Model.Rows)
+    {
+        <tr>
+            <td class="text-nowrap">@r.At.ToString("yyyy-MM-dd HH:mm:ss")</td>
+            <td>@r.UserName <span class="text-muted small">@r.IpAddress</span></td>
+            <td>@r.Action</td><td>@r.EntityName</td><td>@r.EntityId</td><td>@r.Reason</td>
+            <td><a asp-action="Details" asp-route-id="@r.Id" class="small">Details</a></td>
+        </tr>
+    }
+    @if (Model.Rows.Count == 0) { <tr><td colspan="7" class="text-muted">No audit rows match.</td></tr> }
+    </tbody>
+</table>
+<div class="d-flex align-items-center gap-2">
+    <span class="text-muted small">@Model.Total row(s), page @c.Page of @Model.Pages</span>
+    @if (c.Page > 1) { <a class="btn btn-outline-secondary btn-sm" asp-all-route-data="@(new Dictionary<string, string?> { ["From"] = c.From?.ToString("yyyy-MM-dd"), ["To"] = c.To?.ToString("yyyy-MM-dd"), ["User"] = c.User, ["EntityName"] = c.EntityName, ["Action"] = c.Action, ["EntityId"] = c.EntityId, ["page"] = (c.Page - 1).ToString() })">Previous</a> }
+    @if (c.Page < Model.Pages) { <a class="btn btn-outline-secondary btn-sm" asp-all-route-data="@(new Dictionary<string, string?> { ["From"] = c.From?.ToString("yyyy-MM-dd"), ["To"] = c.To?.ToString("yyyy-MM-dd"), ["User"] = c.User, ["EntityName"] = c.EntityName, ["Action"] = c.Action, ["EntityId"] = c.EntityId, ["page"] = (c.Page + 1).ToString() })">Next</a> }
+</div>

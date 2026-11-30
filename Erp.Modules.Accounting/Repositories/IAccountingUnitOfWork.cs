@@ -12,7 +12,7 @@ namespace Erp.Modules.Accounting.Repositories
         IFiscalYearRepository FiscalYears { get; }
         IFiscalPeriodRepository FiscalPeriods { get; }
         IVoucherRepository Vouchers { get; }
-        IGenericRepository<AuditLog> AuditLogs { get; }
+        IAuditLogRepository AuditLogs { get; }
         IGenericRepository<VoucherSequence> VoucherSequences { get; }
         ILedgerRepository LedgerEntries { get; }
         IPartyRepository Parties { get; }

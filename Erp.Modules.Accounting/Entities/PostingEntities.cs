@@ -26,7 +26,7 @@ namespace Erp.Modules.Accounting.Entities
         public static string Prefix(VoucherType type) => type switch
         {
             VoucherType.Journal => "JV", VoucherType.Sales => "SV", VoucherType.Purchase => "PV",
-            VoucherType.Receipt => "RV", VoucherType.Payment => "PY", VoucherType.Contra => "CV", _ => "VO"
+            VoucherType.Receipt => "RV", VoucherType.Payment => "PY", VoucherType.Contra => "CV", VoucherType.YearEndClosing => "YC", _ => "VO"
         };
     }
 
@@ -44,6 +44,8 @@ namespace Erp.Modules.Accounting.Entities
         public decimal Debit { get; private set; }
         public decimal Credit { get; private set; }
         public string? Narration { get; private set; }
+        /// <summary>Written by year-end closing. The income statement leaves these out so a closed year still shows its profit.</summary>
+        public bool IsClosing { get; private set; }
 
         private LedgerEntry() { }
 
@@ -52,7 +54,8 @@ namespace Erp.Modules.Accounting.Entities
             CompanyId = voucher.CompanyId, VoucherId = voucher.Id, VoucherLineId = line.Id,
             VoucherNo = voucher.VoucherNo ?? throw new AccountingDomainException("The voucher has no number."),
             AccountId = line.AccountId, FiscalPeriodId = fiscalPeriodId, PostingDate = voucher.VoucherDate,
-            Debit = line.Debit, Credit = line.Credit, Narration = line.Narration ?? voucher.Narration, CreatedBy = postedBy
+            Debit = line.Debit, Credit = line.Credit, Narration = line.Narration ?? voucher.Narration, CreatedBy = postedBy,
+            IsClosing = voucher.VoucherType == VoucherType.YearEndClosing
         };
     }
 

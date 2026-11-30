@@ -935,6 +935,16 @@ namespace Erp.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ClosedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<int?>("ClosingVoucherId")
+                        .HasColumnType("int");
+
                     b.Property<int?>("CompanyId")
                         .HasColumnType("int");
 
@@ -1009,6 +1019,9 @@ namespace Erp.Infrastructure.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("IsClosing")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
@@ -1039,6 +1052,8 @@ namespace Erp.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("FiscalPeriodId");
+
+                    b.HasIndex("IsClosing");
 
                     b.HasIndex("VoucherId");
 
@@ -1381,6 +1396,14 @@ namespace Erp.Infrastructure.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
+                    b.Property<string>("SourceKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("SourceModule")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
                     b.Property<int>("Status")
                         .HasColumnType("int");
 
@@ -1412,6 +1435,10 @@ namespace Erp.Infrastructure.Migrations
                     b.HasIndex("Status");
 
                     b.HasIndex("CompanyId", "VoucherDate");
+
+                    b.HasIndex("CompanyId", "SourceModule", "SourceKey")
+                        .IsUnique()
+                        .HasFilter("[SourceModule] IS NOT NULL AND [IsDeleted] = 0");
 
                     b.HasIndex("CompanyId", "VoucherType", "VoucherNo")
                         .IsUnique()

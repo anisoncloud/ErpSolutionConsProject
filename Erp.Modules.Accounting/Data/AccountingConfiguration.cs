@@ -27,6 +27,7 @@ namespace Erp.Modules.Accounting.Data
         {
             b.ToTable("FiscalYear", "acc");
             b.Property(x => x.Name).IsRequired().HasMaxLength(50);
+            b.Property(x => x.ClosedBy).HasMaxLength(256);
             b.HasIndex(x => new { x.CompanyId, x.StartDate });
             b.HasMany(x => x.Periods).WithOne(x => x.FiscalYear).HasForeignKey(x => x.FiscalYearId).OnDelete(DeleteBehavior.Restrict);
         }
@@ -72,6 +73,10 @@ namespace Erp.Modules.Accounting.Data
             b.ToTable("Voucher", "acc", t => t.HasCheckConstraint("CK_Voucher_ExchangeRate", "[ExchangeRate] > 0"));
             b.Property(x => x.VoucherNo).HasMaxLength(30);
             b.Property(x => x.Reference).HasMaxLength(100);
+            b.Property(x => x.SourceModule).HasMaxLength(50);
+            b.Property(x => x.SourceKey).HasMaxLength(100);
+            b.HasIndex(x => new { x.CompanyId, x.SourceModule, x.SourceKey }).IsUnique()
+                .HasFilter("[SourceModule] IS NOT NULL AND [IsDeleted] = 0");
             b.Property(x => x.Narration).HasMaxLength(500);
             b.Property(x => x.CurrencyCode).IsRequired().HasMaxLength(3);
             b.Property(x => x.ExchangeRate).HasColumnType("decimal(18,6)");
@@ -149,6 +154,7 @@ namespace Erp.Modules.Accounting.Data
             b.Property(x => x.Narration).HasMaxLength(500);
             b.HasOne(x => x.Account).WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
             b.HasIndex(x => new { x.AccountId, x.PostingDate });
+            b.HasIndex(x => x.IsClosing);
             b.HasIndex(x => x.VoucherId);
             b.HasIndex(x => x.FiscalPeriodId);
         }
