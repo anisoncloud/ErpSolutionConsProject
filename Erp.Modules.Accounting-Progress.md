@@ -17,7 +17,7 @@ The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The so
 | 2 | Voucher / journal engine, posting engine, preview, approval | Slices 1 to 3 done for **Journal, Receipt, Payment, Contra**: draft, submit, approve/reject (maker-checker), preview, post, reverse, gap-free numbering per type and fiscal year, ledger entries. Sales/Purchase/notes added in slice 5. `AccountBalance` snapshots: not started |
 | 3 | AR / AP, open items, allocations, aging | Done (customers, suppliers, sales/purchase, credit/debit notes, receipt/payment allocation, statement, aging). Missing: credit-limit enforcement on posting, aging export, bad-debt/write-off, service-level (DB) tests |
 | 4 | Tax and compliance (BD) | First cut done: tax codes, VAT/withholding on sales/purchase documents and notes, VAT summary, register + CSV. Missing: tax on payments/receipts and journals, zero-rated lines in register, dedicated challan voucher, Mushak-specific layouts, AIT/TDS/VDS rate tables by category, `Account.TaxCodeId` defaults |
-| 5 | Bank reconciliation | **Not started** |
+| 5 | Bank reconciliation | Done for CSV: bank accounts, import, auto/manual/split/merge matching, adjustment drafts, cheque tracking, reconciliation statement with lock. Missing: Excel import, bounce reversal voucher, ledger entries before the first statement are assumed cleared, no report export |
 | 6 | Financial reports | Core set done: trial balance, general ledger, cash/bank book, day book, income statement, balance sheet (see log). Not done: export (Excel/PDF), comparative periods, cash flow, voucher register as a report, tax and aging reports |
 | 7 | Year-end closing, audit viewer | **Not started** |
 | - | Integration contracts / events, seed templates, README | **Not started** |
@@ -40,6 +40,15 @@ The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The so
 8. **Year-end closing**, audit viewer, integration events/contracts, seed templates, README, remaining tests.
 
 ## Change log (newest first)
+
+### 2026-11-30 (slice 7: bank reconciliation)
+- Added `BankAccount` (bank, branch, account no., currency, linked to a CoA bank ledger), `BankStatement`/`BankStatementLine` (immutable after import; a statement that does not add up, overlaps another or breaks balance continuity is refused), `BankMatch` (group id per match, so one line can match several entries and vice versa), `Cheque` and `BankReconciliation`.
+- Import: `IBankStatementParser` interface with a `CsvBankStatementParser` (Date, Description, Reference/Cheque, Debit/Credit or signed Amount, optional Balance; opening/closing taken from the balance column only when it is consistent). Excel is not implemented, the interface is where it plugs in.
+- Matching: `BankMatcher.AutoMatch` (same amount, date window, reference when both sides have one, ambiguous cases skipped), manual match with split/merge that must net to zero, undo (blocked once reconciled). Statement lines with no ledger entry can be turned into a draft Payment/Receipt (bank charges, interest) straight from the workbench; post it and run auto-match.
+- Cheques: register issued/received, outstanding, post-dated flag, cleared/bounced (reason required)/cancelled; a matched statement line with the same cheque number and amount clears the cheque automatically.
+- Reconciliation statement (GL balance, deposits in transit, outstanding payments, unrecorded bank credits/charges) as of the statement end date; completion needs a zero difference and locks the matches inside the period (`Accounting.Bank.Reconcile` permission). Items that clear after the statement date correctly stay outstanding.
+- New permissions `Accounting.Bank.View/Manage/Reconcile`; screens: bank accounts, statements + import, match workbench, reconciliation, cheques; dashboard links.
+- Migration `AddBankReconciliation` (tables `acc.BankAccount`, `BankStatement`, `BankStatementLine`, `BankMatch`, `Cheque`, `BankReconciliation`). **Not yet applied**. 33 new tests (`BankTests`), 206 pass. Web UI not exercised in a browser.
 
 ### 2026-11-30 (slice 6: tax, first cut)
 - Added `TaxCode` (kind OutputVat/InputVat/Ait/Tds/Vds, rate %, effective dates, mapped ledger, rounding rule), `TaxKind`/`TaxRounding` enums, pluggable `ITaxPolicy` (`BangladeshTaxPolicy`: sales take output VAT and AIT, purchases input VAT, TDS and VDS) and `TaxCalculator`.

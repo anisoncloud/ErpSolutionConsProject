@@ -1,0 +1,29 @@
+@model Erp.Modules.Accounting.DTOs.BankAccountDto
+@{
+    Layout = "_Layout";
+    var isEdit = Model.Id != 0;
+    ViewData["Title"] = isEdit ? "Edit bank account" : "Register bank account";
+    var ledgers = (List<Erp.Modules.Accounting.DTOs.AccountNodeDto>)ViewBag.Ledgers;
+}
+<h5>@ViewData["Title"]</h5>
+<hr />
+<partial name="_Alerts" />
+<form method="post" asp-action="@(isEdit ? "Edit" : "Create")" class="row g-3" style="max-width:44rem">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <input type="hidden" asp-for="Id" />
+    @if (isEdit) { <input type="hidden" asp-for="AccountId" /> }
+    else
+    {
+        <div class="col-12">
+            <label asp-for="AccountId" class="form-label">Ledger account (bank)</label>
+            <select asp-for="AccountId" class="form-select" asp-items="@(new SelectList(ledgers.Select(a => new { a.Id, Text = $"{a.Code} {a.Name}" }), "Id", "Text", Model.AccountId))"><option value="">-- choose --</option></select>
+            @if (ledgers.Count == 0) { <div class="form-text text-danger">No unregistered bank ledger exists. Flag an asset account as a bank account in the chart of accounts first.</div> }
+        </div>
+    }
+    <div class="col-md-6"><label asp-for="BankName" class="form-label"></label><input asp-for="BankName" class="form-control" /></div>
+    <div class="col-md-6"><label asp-for="Branch" class="form-label"></label><input asp-for="Branch" class="form-control" /></div>
+    <div class="col-md-6"><label asp-for="AccountNumber" class="form-label">Account number</label><input asp-for="AccountNumber" class="form-control" /></div>
+    <div class="col-md-3"><label asp-for="CurrencyCode" class="form-label">Currency</label><input asp-for="CurrencyCode" class="form-control" maxlength="3" /></div>
+    @if (isEdit) { <div class="col-md-3 d-flex align-items-end"><div class="form-check"><input asp-for="IsActive" class="form-check-input" /><label asp-for="IsActive" class="form-check-label">Active</label></div></div> }
+    <div class="col-12 d-flex gap-2"><button class="btn btn-primary">Save</button><a class="btn btn-outline-secondary" asp-action="Index">Cancel</a></div>
+</form>

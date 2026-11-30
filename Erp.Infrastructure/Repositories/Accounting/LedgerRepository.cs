@@ -45,5 +45,16 @@ namespace Erp.Infrastructure.Repositories.Accounting
                 })
                 .ToListAsync();
         }
+
+        public Task<List<BankLedgerItemDto>> GetBankItemsAsync(int? companyId, int accountId) =>
+            (from e in _dbSet.AsNoTracking()
+             join v in _context.Set<Voucher>() on e.VoucherId equals v.Id
+             where !e.IsDeleted && e.CompanyId == companyId && e.AccountId == accountId
+             orderby e.PostingDate, e.Id
+             select new BankLedgerItemDto
+             {
+                 Id = e.Id, Date = e.PostingDate, VoucherId = e.VoucherId, VoucherNo = e.VoucherNo, Reference = v.Reference,
+                 Narration = e.Narration, Net = e.Debit - e.Credit
+             }).ToListAsync();
     }
 }

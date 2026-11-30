@@ -34,6 +34,11 @@ namespace Erp.Modules.Accounting.Enums
 
     public enum TaxRounding { Nearest = 1, Up = 2, Down = 3 }
 
+    public enum ChequeDirection { Issued = 1, Received = 2 }
+
+    /// <summary>Issued = outstanding (not yet presented/cleared); post-dated cheques are Issued with a future date.</summary>
+    public enum ChequeStatus { Issued = 1, Cleared = 2, Bounced = 3, Cancelled = 4 }
+
     public enum ItemStatus { Open = 1, PartiallyPaid = 2, Paid = 3, Overdue = 4 }
 
     public enum VoucherStatus { Draft = 1, PendingApproval = 2, Approved = 3, Posted = 4, Rejected = 5, Reversed = 6 }

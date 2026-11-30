@@ -23,13 +23,16 @@ namespace Erp.Modules.Accounting.Security
         public const string ReportView = "Accounting.Report.View";
         public const string TaxView = "Accounting.Tax.View";
         public const string TaxManage = "Accounting.Tax.Manage";
+        public const string BankView = "Accounting.Bank.View";
+        public const string BankManage = "Accounting.Bank.Manage";
+        public const string BankReconcile = "Accounting.Bank.Reconcile";
         public const string AuditView = "Accounting.Audit.View";
 
         public static readonly IReadOnlyList<string> All = new[]
         {
             AccountView, AccountManage, PeriodView, PeriodManage, PeriodReopen,
             VoucherView, VoucherCreate, VoucherEdit, VoucherApprove, VoucherSelfApprove,
-            VoucherPost, VoucherReverse, ReportView, AuditView, TaxView, TaxManage
+            VoucherPost, VoucherReverse, ReportView, AuditView, TaxView, TaxManage, BankView, BankManage, BankReconcile
         };
     }
 }

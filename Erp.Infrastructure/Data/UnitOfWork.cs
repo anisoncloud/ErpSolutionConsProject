@@ -47,6 +47,18 @@ namespace Erp.Infrastructure.Data
         private IGenericRepository<VoucherSequence>? _voucherSequences;
         private IGenericRepository<TaxCode>? _taxCodes;
         public IGenericRepository<TaxCode> TaxCodes => _taxCodes ??= new GenericRepository<TaxCode>(_context);
+        private IGenericRepository<BankAccount>? _bankAccounts;
+        private IGenericRepository<BankStatement>? _bankStatements;
+        private IGenericRepository<BankStatementLine>? _bankLines;
+        private IGenericRepository<BankMatch>? _bankMatches;
+        private IGenericRepository<Cheque>? _cheques;
+        private IGenericRepository<BankReconciliation>? _bankReconciliations;
+        public IGenericRepository<BankAccount> BankAccounts => _bankAccounts ??= new GenericRepository<BankAccount>(_context);
+        public IGenericRepository<BankStatement> BankStatements => _bankStatements ??= new GenericRepository<BankStatement>(_context);
+        public IGenericRepository<BankStatementLine> BankLines => _bankLines ??= new GenericRepository<BankStatementLine>(_context);
+        public IGenericRepository<BankMatch> BankMatches => _bankMatches ??= new GenericRepository<BankMatch>(_context);
+        public IGenericRepository<Cheque> Cheques => _cheques ??= new GenericRepository<Cheque>(_context);
+        public IGenericRepository<BankReconciliation> BankReconciliations => _bankReconciliations ??= new GenericRepository<BankReconciliation>(_context);
         private IPartyRepository? _parties;
         private IOpenItemRepository? _openItems;
         private IGenericRepository<Allocation>? _allocations;

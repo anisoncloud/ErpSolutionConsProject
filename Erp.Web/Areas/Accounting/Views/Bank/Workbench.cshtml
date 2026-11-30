@@ -1,0 +1,153 @@
+@model Erp.Modules.Accounting.DTOs.WorkbenchDto
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Match statement";
+    var canManage = (await Auth.AuthorizeAsync(User, Erp.Modules.Accounting.Security.AccountingPermissions.BankManage)).Succeeded;
+    var accounts = (List<Erp.Modules.Accounting.DTOs.AccountNodeDto>)ViewBag.AdjustmentAccounts;
+    var s = Model.Statement;
+}
+<div class="d-flex align-items-center mb-2">
+    <h5 class="mb-0">@Model.Bank.BankName <small class="text-muted">statement @s.FromDate.ToString("dd-MMM-yyyy") to @s.ToDate.ToString("dd-MMM-yyyy")</small></h5>
+    <div class="ms-auto d-flex gap-2">
+        <a class="btn btn-outline-primary btn-sm" asp-action="Reconcile" asp-route-id="@s.Id">Reconciliation statement</a>
+        <a class="btn btn-outline-secondary btn-sm" asp-action="Statements" asp-route-id="@Model.Bank.Id">Back</a>
+    </div>
+</div>
+<hr />
+<partial name="_Alerts" />
+
+@if (canManage)
+{
+    <form asp-action="AutoMatch" method="post" class="d-flex gap-2 align-items-center mb-3">
+        <input type="hidden" name="id" value="@s.Id" /><input type="hidden" name="bankAccountId" value="@Model.Bank.Id" />
+        <label class="form-label mb-0 small">Date window (days)</label>
+        <input name="windowDays" type="number" min="0" max="30" value="5" class="form-control form-control-sm" style="width:5rem" />
+        <button class="btn btn-sm btn-outline-primary">Auto-match</button>
+        <span class="text-muted small">Same amount, dates within the window, and the cheque/reference number when both have one. Ambiguous cases are left for you.</span>
+    </form>
+}
+
+<form asp-action="Match" method="post" id="matchForm">
+    <input type="hidden" name="id" value="@s.Id" /><input type="hidden" name="bankAccountId" value="@Model.Bank.Id" />
+    <div class="row g-3">
+        <div class="col-lg-6">
+            <h6>Bank statement lines not matched <span class="badge text-bg-secondary">@Model.UnmatchedLines.Count</span></h6>
+            <table class="table table-sm align-middle">
+                <thead><tr><th></th><th>Date</th><th>Description / ref</th><th class="text-end">Amount</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var l in Model.UnmatchedLines)
+                {
+                    <tr>
+                        <td><input type="checkbox" name="lineIds" value="@l.Id" data-amount="@l.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="pick-line" /></td>
+                        <td class="text-nowrap">@l.Date.ToString("dd-MMM-yy")</td>
+                        <td>@l.Description @if (!string.IsNullOrEmpty(l.Reference)) { <span class="badge text-bg-light">@l.Reference</span> }</td>
+                        <td class="text-end @(l.Amount < 0 ? "text-danger" : "")">@l.Amount.ToString("N2")</td>
+                        <td class="text-end text-nowrap">
+                        @if (l.AdjustmentVoucherId is int av) { <a asp-controller="Voucher" asp-action="Details" asp-route-id="@av" class="small">Draft #@av</a> }
+                        else if (canManage) { <button type="button" class="btn btn-outline-secondary btn-sm p-1" data-bs-toggle="collapse" data-bs-target="#adj@(l.Id)">Record</button> }
+                        </td>
+                    </tr>
+                    @if (canManage && l.AdjustmentVoucherId == null)
+                    {
+                        <tr class="collapse" id="adj@(l.Id)">
+                            <td></td>
+                            <td colspan="4">
+                                <div class="d-flex gap-1">
+                                    <select name="counterAccountId" form="adjForm@(l.Id)" class="form-select form-select-sm">
+                                        <option value="">-- @(l.Amount < 0 ? "charge / expense" : "income") account --</option>
+                                        @foreach (var a in accounts) { <option value="@a.Id">@a.Code @a.Name</option> }
+                                    </select>
+                                    <button form="adjForm@(l.Id)" class="btn btn-sm btn-primary" type="submit">Create draft @(l.Amount < 0 ? "payment" : "receipt")</button>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                }
+                @if (Model.UnmatchedLines.Count == 0) { <tr><td colspan="5" class="text-muted">All lines matched.</td></tr> }
+                </tbody>
+            </table>
+        </div>
+        <div class="col-lg-6">
+            <h6>Ledger entries not matched <span class="badge text-bg-secondary">@Model.UnmatchedEntries.Count</span></h6>
+            <table class="table table-sm align-middle">
+                <thead><tr><th></th><th>Date</th><th>Voucher</th><th class="text-end">Net (in +)</th></tr></thead>
+                <tbody>
+                @foreach (var e in Model.UnmatchedEntries)
+                {
+                    <tr>
+                        <td><input type="checkbox" name="entryIds" value="@e.Id" data-amount="@e.Net.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="pick-entry" /></td>
+                        <td class="text-nowrap">@e.Date.ToString("dd-MMM-yy")</td>
+                        <td><a asp-controller="Voucher" asp-action="Details" asp-route-id="@e.VoucherId">@e.VoucherNo</a>
+                            @if (!string.IsNullOrEmpty(e.Reference)) { <span class="badge text-bg-light">@e.Reference</span> }
+                            <span class="text-muted small">@e.Narration</span></td>
+                        <td class="text-end @(e.Net < 0 ? "text-danger" : "")">@e.Net.ToString("N2")</td>
+                    </tr>
+                }
+                @if (Model.UnmatchedEntries.Count == 0) { <tr><td colspan="4" class="text-muted">All entries matched.</td></tr> }
+                </tbody>
+            </table>
+        </div>
+    </div>
+    @if (canManage)
+    {
+        <div class="d-flex gap-3 align-items-center mb-3 p-2 border rounded">
+            <span>Selected: lines <strong id="selLines">0.00</strong> / entries <strong id="selEntries">0.00</strong></span>
+            <span id="selDiff" class="small"></span>
+            <button class="btn btn-primary btn-sm ms-auto" id="matchBtn" disabled>Match selected (split / merge ok)</button>
+        </div>
+    }
+</form>
+
+@if (canManage)
+{
+    @foreach (var l in Model.UnmatchedLines.Where(x => x.AdjustmentVoucherId == null))
+    {
+        <form id="adjForm@(l.Id)" asp-action="Adjust" method="post"><input type="hidden" name="id" value="@s.Id" /><input type="hidden" name="lineId" value="@l.Id" /></form>
+    }
+}
+
+<h6>Matched on this statement <span class="badge text-bg-secondary">@Model.Matches.Count</span></h6>
+<table class="table table-sm align-middle">
+    <thead><tr><th>Statement</th><th>Ledger</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var g in Model.Matches)
+    {
+        <tr>
+            <td>@foreach (var l in g.Lines) { <div class="small">@l.Date.ToString("dd-MMM-yy") @l.Description @l.Reference <strong>@l.Amount.ToString("N2")</strong></div> }</td>
+            <td>@foreach (var e in g.Entries) { <div class="small">@e.Date.ToString("dd-MMM-yy") <a asp-controller="Voucher" asp-action="Details" asp-route-id="@e.VoucherId">@e.VoucherNo</a> <strong>@e.Net.ToString("N2")</strong></div> }</td>
+            <td class="text-end text-nowrap">
+                @(g.IsAuto ? "auto" : "manual")
+                @if (g.IsLocked) { <span class="badge text-bg-success">reconciled</span> }
+                else if (canManage)
+                {
+                    <form asp-action="Unmatch" method="post" class="d-inline"><input type="hidden" name="id" value="@s.Id" /><input type="hidden" name="groupId" value="@g.GroupId" /><button class="btn btn-outline-danger btn-sm p-1">Undo</button></form>
+                }
+            </td>
+        </tr>
+    }
+    @if (Model.Matches.Count == 0) { <tr><td colspan="3" class="text-muted">Nothing matched yet.</td></tr> }
+    </tbody>
+</table>
+
+@section Scripts {
+    <script>
+        (function () {
+            const sum = sel => [...document.querySelectorAll(sel + ':checked')].reduce((t, c) => t + parseFloat(c.dataset.amount), 0);
+            const fmt = n => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+            const btn = document.getElementById('matchBtn');
+            function update() {
+                if (!btn) return;
+                const l = sum('.pick-line'), e = sum('.pick-entry');
+                const n1 = document.querySelectorAll('.pick-line:checked').length, n2 = document.querySelectorAll('.pick-entry:checked').length;
+                document.getElementById('selLines').textContent = fmt(l);
+                document.getElementById('selEntries').textContent = fmt(e);
+                const diff = Math.round((l - e) * 10000) / 10000;
+                document.getElementById('selDiff').textContent = n1 && n2 ? (diff === 0 ? 'balanced' : 'difference ' + fmt(diff)) : '';
+                btn.disabled = !(n1 && n2 && diff === 0);
+            }
+            document.getElementById('matchForm').addEventListener('change', update);
+            update();
+        })();
+    </script>
+}

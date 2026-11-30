@@ -1,0 +1,36 @@
+@model List<Erp.Modules.Accounting.DTOs.BankAccountDto>
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Bank accounts";
+    var canManage = (await Auth.AuthorizeAsync(User, Erp.Modules.Accounting.Security.AccountingPermissions.BankManage)).Succeeded;
+}
+<div class="d-flex align-items-center mb-2">
+    <h5 class="mb-0">Bank accounts and reconciliation</h5>
+    <div class="ms-auto d-flex gap-2">
+        <a class="btn btn-outline-secondary btn-sm" asp-action="Cheques">Cheques</a>
+        @if (canManage) { <a class="btn btn-primary btn-sm" asp-action="Create">Register bank account</a> }
+    </div>
+</div>
+<hr />
+<partial name="_Alerts" />
+<table class="table table-sm align-middle">
+    <thead><tr><th>Bank</th><th>Account no.</th><th>Ledger</th><th>Currency</th><th class="text-end">Unmatched lines</th><th>Reconciled to</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var b in Model)
+    {
+        <tr class="@(b.IsActive ? "" : "text-muted")">
+            <td>@b.BankName @if (!string.IsNullOrEmpty(b.Branch)) { <span class="text-muted small">(@b.Branch)</span> }</td>
+            <td>@b.AccountNumber</td><td>@b.LedgerName</td><td>@b.CurrencyCode</td>
+            <td class="text-end">@b.UnmatchedLines</td>
+            <td>@(b.LastReconciledTo?.ToString("dd-MMM-yyyy") ?? "never")</td>
+            <td class="text-end text-nowrap">
+                <a class="btn btn-primary btn-sm p-1" asp-action="Statements" asp-route-id="@b.Id">Statements</a>
+                <a class="btn btn-outline-secondary btn-sm p-1" asp-action="Cheques" asp-route-bankAccountId="@b.Id">Cheques</a>
+                @if (canManage) { <a class="btn btn-warning btn-sm p-1" asp-action="Edit" asp-route-id="@b.Id">Edit</a> }
+            </td>
+        </tr>
+    }
+    @if (Model.Count == 0) { <tr><td colspan="7" class="text-muted">No bank accounts registered. Mark a ledger account as a bank account in the chart of accounts, then register it here.</td></tr> }
+    </tbody>
+</table>

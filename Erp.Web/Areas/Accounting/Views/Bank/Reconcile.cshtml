@@ -1,0 +1,71 @@
+@model Erp.Modules.Accounting.DTOs.ReconciliationDto
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Bank reconciliation";
+    var canReconcile = (await Auth.AuthorizeAsync(User, Erp.Modules.Accounting.Security.AccountingPermissions.BankReconcile)).Succeeded;
+    var f = Model.Figures;
+    var zero = f.Difference == 0;
+}
+<div class="d-flex align-items-center mb-2">
+    <h5 class="mb-0">Reconciliation statement <small class="text-muted">@Model.Bank.BankName as of @Model.Statement.ToDate.ToString("dd-MMM-yyyy")</small></h5>
+    <div class="ms-auto d-flex gap-2">
+        <a class="btn btn-outline-primary btn-sm" asp-action="Workbench" asp-route-id="@Model.Statement.Id">Match</a>
+        <a class="btn btn-outline-secondary btn-sm" asp-action="Statements" asp-route-id="@Model.Bank.Id">Back</a>
+    </div>
+</div>
+<hr />
+<partial name="_Alerts" />
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <h6>Per bank statement</h6>
+        <table class="table table-sm">
+            <tr><td>Balance per bank statement</td><td class="text-end">@f.StatementBalance.ToString("N2")</td></tr>
+            <tr><td>Add: deposits in transit (in books, not yet at bank)</td><td class="text-end">@f.DepositsInTransit.ToString("N2")</td></tr>
+            <tr><td>Less: outstanding payments (cheques not yet cleared)</td><td class="text-end">(@f.OutstandingPayments.ToString("N2"))</td></tr>
+            <tr class="fw-semibold"><td>Adjusted bank balance</td><td class="text-end">@f.AdjustedBankBalance.ToString("N2")</td></tr>
+        </table>
+    </div>
+    <div class="col-lg-6">
+        <h6>Per books</h6>
+        <table class="table table-sm">
+            <tr><td>Balance per general ledger</td><td class="text-end">@f.GlBalance.ToString("N2")</td></tr>
+            <tr><td>Add: credits at bank not yet in books (interest, deposits)</td><td class="text-end">@f.UnrecordedDeposits.ToString("N2")</td></tr>
+            <tr><td>Less: charges at bank not yet in books</td><td class="text-end">(@f.UnrecordedWithdrawals.ToString("N2"))</td></tr>
+            <tr class="fw-semibold"><td>Adjusted book balance</td><td class="text-end">@f.AdjustedBookBalance.ToString("N2")</td></tr>
+        </table>
+    </div>
+</div>
+
+<div class="alert @(zero ? "alert-success" : "alert-danger") d-flex align-items-center">
+    <div>
+        @if (zero) { <strong>Difference: 0.00.</strong> <span>The statement and the books agree.</span> }
+        else { <strong>Difference: @f.Difference.ToString("N2").</strong> <span>Typical causes: a statement line or ledger entry not yet matched, a missing statement, or an opening balance that does not agree with the books.</span> }
+    </div>
+    <div class="ms-auto">
+    @if (Model.IsComplete) { <span class="badge text-bg-success">Completed by @Model.CompletedBy on @Model.CompletedAt?.ToString("dd-MMM-yyyy")</span> }
+    else if (canReconcile)
+    {
+        <form asp-action="Complete" asp-route-id="@Model.Statement.Id" method="post" onsubmit="return confirm('Complete the reconciliation? Matches up to this date will be locked.');">
+            <button class="btn btn-success btn-sm" disabled="@(!zero)">Complete and lock</button>
+        </form>
+    }
+    </div>
+</div>
+
+<h6>Deposits in transit</h6>
+<table class="table table-sm"><tbody>
+@foreach (var e in Model.DepositsInTransit) { <tr><td>@e.Date.ToString("dd-MMM-yy")</td><td><a asp-controller="Voucher" asp-action="Details" asp-route-id="@e.VoucherId">@e.VoucherNo</a> @e.Narration</td><td class="text-end">@e.Net.ToString("N2")</td></tr> }
+@if (Model.DepositsInTransit.Count == 0) { <tr><td class="text-muted">None.</td></tr> }
+</tbody></table>
+<h6>Outstanding payments</h6>
+<table class="table table-sm"><tbody>
+@foreach (var e in Model.OutstandingPayments) { <tr><td>@e.Date.ToString("dd-MMM-yy")</td><td><a asp-controller="Voucher" asp-action="Details" asp-route-id="@e.VoucherId">@e.VoucherNo</a> @e.Reference @e.Narration</td><td class="text-end">@((-e.Net).ToString("N2"))</td></tr> }
+@if (Model.OutstandingPayments.Count == 0) { <tr><td class="text-muted">None.</td></tr> }
+</tbody></table>
+<h6>Bank lines not in the books</h6>
+<table class="table table-sm"><tbody>
+@foreach (var l in Model.UnrecordedLines) { <tr><td>@l.Date.ToString("dd-MMM-yy")</td><td>@l.Description @l.Reference</td><td class="text-end">@l.Amount.ToString("N2")</td></tr> }
+@if (Model.UnrecordedLines.Count == 0) { <tr><td class="text-muted">None.</td></tr> }
+</tbody></table>

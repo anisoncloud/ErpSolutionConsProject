@@ -48,6 +48,8 @@ namespace Erp.Modules.Accounting.Repositories
         /// <summary>Debit/credit sums per account: before <paramref name="from"/> (opening) and from..to (period). Optionally one account only.</summary>
         Task<List<DTOs.AccountTotals>> GetTotalsAsync(int? companyId, DateTime from, DateTime to, int? accountId = null);
         /// <summary>Posted entries in the range, oldest first, at most <paramref name="take"/> + 1 rows so callers can detect truncation.</summary>
+        /// <summary>Every ledger entry of one account (typically a bank ledger) with its voucher reference, oldest first.</summary>
+        Task<List<DTOs.BankLedgerItemDto>> GetBankItemsAsync(int? companyId, int accountId);
         Task<List<DTOs.LedgerEntryDto>> GetEntriesAsync(int? companyId, DateTime from, DateTime to, int? accountId, int take);
     }
 

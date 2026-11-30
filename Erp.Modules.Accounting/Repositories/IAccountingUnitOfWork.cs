@@ -16,6 +16,12 @@ namespace Erp.Modules.Accounting.Repositories
         IGenericRepository<VoucherSequence> VoucherSequences { get; }
         ILedgerRepository LedgerEntries { get; }
         IPartyRepository Parties { get; }
+        IGenericRepository<BankAccount> BankAccounts { get; }
+        IGenericRepository<BankStatement> BankStatements { get; }
+        IGenericRepository<BankStatementLine> BankLines { get; }
+        IGenericRepository<BankMatch> BankMatches { get; }
+        IGenericRepository<Cheque> Cheques { get; }
+        IGenericRepository<BankReconciliation> BankReconciliations { get; }
         IGenericRepository<TaxCode> TaxCodes { get; }
         IOpenItemRepository OpenItems { get; }
         IGenericRepository<Allocation> Allocations { get; }

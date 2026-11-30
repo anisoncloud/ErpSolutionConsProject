@@ -219,4 +219,88 @@ namespace Erp.Modules.Accounting.Data
             b.HasIndex(x => x.CreditItemId);
         }
     }
+
+    public class BankAccountConfiguration : IEntityTypeConfiguration<BankAccount>
+    {
+        public void Configure(EntityTypeBuilder<BankAccount> b)
+        {
+            b.ToTable("BankAccount", "acc");
+            b.Property(x => x.BankName).HasMaxLength(100).IsRequired();
+            b.Property(x => x.Branch).HasMaxLength(100);
+            b.Property(x => x.AccountNumber).HasMaxLength(40).IsRequired();
+            b.Property(x => x.CurrencyCode).HasMaxLength(3).IsRequired();
+            b.HasOne(x => x.Account).WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(x => new { x.CompanyId, x.AccountId }).IsUnique().HasFilter("[IsDeleted] = 0");
+        }
+    }
+
+    public class BankStatementConfiguration : IEntityTypeConfiguration<BankStatement>
+    {
+        public void Configure(EntityTypeBuilder<BankStatement> b)
+        {
+            b.ToTable("BankStatement", "acc");
+            b.Property(x => x.FileName).HasMaxLength(260);
+            b.Property(x => x.OpeningBalance).HasColumnType("decimal(18,4)");
+            b.Property(x => x.ClosingBalance).HasColumnType("decimal(18,4)");
+            b.HasOne(x => x.BankAccount).WithMany().HasForeignKey(x => x.BankAccountId).OnDelete(DeleteBehavior.Restrict);
+            b.HasMany(x => x.Lines).WithOne(l => l.Statement).HasForeignKey(l => l.StatementId).OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(x => new { x.BankAccountId, x.FromDate, x.ToDate });
+        }
+    }
+
+    public class BankStatementLineConfiguration : IEntityTypeConfiguration<BankStatementLine>
+    {
+        public void Configure(EntityTypeBuilder<BankStatementLine> b)
+        {
+            b.ToTable("BankStatementLine", "acc", t => t.HasCheckConstraint("CK_BankStatementLine_Amount", "[Amount] <> 0"));
+            b.Property(x => x.Description).HasMaxLength(300);
+            b.Property(x => x.Reference).HasMaxLength(60);
+            b.Property(x => x.Amount).HasColumnType("decimal(18,4)");
+            b.HasIndex(x => new { x.BankAccountId, x.Date });
+            b.HasIndex(x => x.StatementId);
+        }
+    }
+
+    public class BankMatchConfiguration : IEntityTypeConfiguration<BankMatch>
+    {
+        public void Configure(EntityTypeBuilder<BankMatch> b)
+        {
+            b.ToTable("BankMatch", "acc", t => t.HasCheckConstraint("CK_BankMatch_OneSide",
+                "([StatementLineId] IS NOT NULL AND [LedgerEntryId] IS NULL) OR ([StatementLineId] IS NULL AND [LedgerEntryId] IS NOT NULL)"));
+            b.HasIndex(x => x.GroupId);
+            // a line or an entry can sit in only one live match
+            b.HasIndex(x => x.StatementLineId).IsUnique().HasFilter("[StatementLineId] IS NOT NULL AND [IsDeleted] = 0");
+            b.HasIndex(x => x.LedgerEntryId).IsUnique().HasFilter("[LedgerEntryId] IS NOT NULL AND [IsDeleted] = 0");
+            b.HasIndex(x => x.BankAccountId);
+        }
+    }
+
+    public class ChequeConfiguration : IEntityTypeConfiguration<Cheque>
+    {
+        public void Configure(EntityTypeBuilder<Cheque> b)
+        {
+            b.ToTable("Cheque", "acc", t => t.HasCheckConstraint("CK_Cheque_Amount", "[Amount] > 0"));
+            b.Property(x => x.ChequeNo).HasMaxLength(30).IsRequired();
+            b.Property(x => x.Party).HasMaxLength(150);
+            b.Property(x => x.Notes).HasMaxLength(300);
+            b.Property(x => x.Amount).HasColumnType("decimal(18,4)");
+            b.HasOne(x => x.BankAccount).WithMany().HasForeignKey(x => x.BankAccountId).OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(x => new { x.BankAccountId, x.ChequeNo, x.Direction });
+            b.HasIndex(x => x.Status);
+        }
+    }
+
+    public class BankReconciliationConfiguration : IEntityTypeConfiguration<BankReconciliation>
+    {
+        public void Configure(EntityTypeBuilder<BankReconciliation> b)
+        {
+            b.ToTable("BankReconciliation", "acc");
+            foreach (var p in new[] { nameof(BankReconciliation.StatementBalance), nameof(BankReconciliation.GlBalance), nameof(BankReconciliation.DepositsInTransit),
+                nameof(BankReconciliation.OutstandingPayments), nameof(BankReconciliation.UnrecordedDeposits), nameof(BankReconciliation.UnrecordedWithdrawals) })
+                b.Property(p).HasColumnType("decimal(18,4)");
+            b.Property(x => x.CompletedBy).HasMaxLength(256);
+            b.HasIndex(x => x.StatementId).IsUnique().HasFilter("[IsDeleted] = 0");
+            b.HasIndex(x => new { x.BankAccountId, x.AsOfDate });
+        }
+    }
 }

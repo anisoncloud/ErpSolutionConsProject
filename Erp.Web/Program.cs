@@ -55,6 +55,8 @@ builder.Services.AddScoped<Erp.Modules.Accounting.Services.IVoucherService, Erp.
 builder.Services.AddScoped<Erp.Modules.Accounting.Services.IPartyService, Erp.Modules.Accounting.Services.PartyService>();
 builder.Services.AddSingleton<Erp.Modules.Accounting.Services.ITaxPolicy, Erp.Modules.Accounting.Services.BangladeshTaxPolicy>();
 builder.Services.AddScoped<Erp.Modules.Accounting.Services.ITaxService, Erp.Modules.Accounting.Services.TaxService>();
+builder.Services.AddSingleton<Erp.Modules.Accounting.Services.IBankStatementParser, Erp.Modules.Accounting.Services.CsvBankStatementParser>();
+builder.Services.AddScoped<Erp.Modules.Accounting.Services.IBankService, Erp.Modules.Accounting.Services.BankService>();
 builder.Services.AddScoped<Erp.Modules.Accounting.Services.IReportService, Erp.Modules.Accounting.Services.ReportService>();
 builder.Services.AddHrmModule(builder.Configuration);   // services, calculator, clock, yearly background job
 // ---- Generic repository ----
