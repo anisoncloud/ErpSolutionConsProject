@@ -5,26 +5,15 @@
     Layout = "_Layout";
     ViewData["Title"] = Model.Name;
     var canManage = (await Auth.AuthorizeAsync(User, Erp.Modules.Accounting.Security.AccountingPermissions.PeriodManage)).Succeeded;
-    var canClose = (await Auth.AuthorizeAsync(User, Erp.Modules.Accounting.Security.AccountingPermissions.YearClose)).Succeeded;
     var canReopen = (await Auth.AuthorizeAsync(User, Erp.Modules.Accounting.Security.AccountingPermissions.PeriodReopen)).Succeeded;
 }
 
 <div class="d-flex align-items-center">
     <h5 class="mb-0">@Model.Name <small class="text-muted">@Model.StartDate.ToString("yyyy-MM-dd") to @Model.EndDate.ToString("yyyy-MM-dd")</small></h5>
-    <div class="ms-auto d-flex gap-2 align-items-center">
-        @if (!Model.IsClosed && canClose) { <a class="btn btn-outline-danger btn-sm" asp-action="Close" asp-route-id="@Model.Id">Close year...</a> }
-        <a class="btn btn-link" asp-action="Index">Back</a>
-    </div>
+    <a class="btn btn-link ms-auto" asp-action="Index">Back</a>
 </div>
 <hr />
 <partial name="_Alerts" />
-@if (Model.IsClosed)
-{
-    <div class="alert alert-secondary py-2">
-        Closed by @Model.ClosedBy on @Model.ClosedAt?.ToString("yyyy-MM-dd HH:mm") UTC.
-        @if (Model.ClosingVoucherId is int cv) { <a asp-controller="Voucher" asp-action="Details" asp-route-id="@cv">Closing voucher</a> }
-    </div>
-}
 
 <table class="table table-sm align-middle">
     <thead><tr><th>#</th><th>Period</th><th>Dates</th><th>Status</th><th>Last change</th><th></th></tr></thead>

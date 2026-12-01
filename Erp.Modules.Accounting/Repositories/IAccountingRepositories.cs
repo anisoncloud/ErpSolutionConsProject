@@ -27,12 +27,6 @@ namespace Erp.Modules.Accounting.Repositories
 
 namespace Erp.Modules.Accounting.Repositories
 {
-    public interface IAuditLogRepository : IGenericRepository<AuditLog>
-    {
-        Task<(List<AuditLog> Items, int Total)> SearchAsync(int? companyId, DTOs.AuditSearchDto criteria, int skip, int take);
-        Task<List<string>> DistinctAsync(int? companyId, bool entityNames);
-    }
-
     public interface IPartyRepository : IGenericRepository<Party>
     {
         /// <summary>Tracked, non-deleted parties with their control account, ordered by code.</summary>
@@ -52,7 +46,7 @@ namespace Erp.Modules.Accounting.Repositories
     public interface ILedgerRepository : IGenericRepository<LedgerEntry>
     {
         /// <summary>Debit/credit sums per account: before <paramref name="from"/> (opening) and from..to (period). Optionally one account only.</summary>
-        Task<List<DTOs.AccountTotals>> GetTotalsAsync(int? companyId, DateTime from, DateTime to, int? accountId = null, bool excludeClosing = false);
+        Task<List<DTOs.AccountTotals>> GetTotalsAsync(int? companyId, DateTime from, DateTime to, int? accountId = null);
         /// <summary>Posted entries in the range, oldest first, at most <paramref name="take"/> + 1 rows so callers can detect truncation.</summary>
         /// <summary>Every ledger entry of one account (typically a bank ledger) with its voucher reference, oldest first.</summary>
         Task<List<DTOs.BankLedgerItemDto>> GetBankItemsAsync(int? companyId, int accountId);
@@ -65,7 +59,6 @@ namespace Erp.Modules.Accounting.Repositories
         Task<Voucher?> GetWithLinesAsync(int id, int? companyId);
         Task<(List<DTOs.VoucherListItemDto> Items, int Total)> SearchAsync(int? companyId, DTOs.VoucherSearchDto criteria);
         /// <summary>Tax lines of posted vouchers in the range. Vouchers that were reversed, and the reversals themselves, are left out (they cancel).</summary>
-        Task<Voucher?> FindBySourceAsync(int? companyId, string sourceModule, string sourceKey);
         Task<List<DTOs.TaxLineRow>> GetTaxLinesAsync(int? companyId, DateTime from, DateTime to);
     }
 }

@@ -70,9 +70,8 @@ namespace Erp.Modules.Accounting.Services
         {
             Check(from, to);
             var accounts = await _uow.Accounts.ListAsync(_user.CompanyId);
-            // closing entries are left out, otherwise a closed year would report no profit
             var totals = ReportBuilder.ApplyOpeningBalances(accounts,
-                await _uow.LedgerEntries.GetTotalsAsync(_user.CompanyId, from, to, excludeClosing: true), from.Date, to.Date);
+                await _uow.LedgerEntries.GetTotalsAsync(_user.CompanyId, from, to), from.Date, to.Date);
             return ReportBuilder.IncomeStatement(accounts, totals, from.Date, to.Date);
         }
 

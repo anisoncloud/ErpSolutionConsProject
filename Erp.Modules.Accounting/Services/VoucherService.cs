@@ -1,4 +1,3 @@
-using Erp.Core.Contracts.Accounting;
 using Erp.Modules.Accounting.DTOs;
 using Erp.Modules.Accounting.Entities;
 using Erp.Modules.Accounting.Enums;
@@ -27,11 +26,6 @@ namespace Erp.Modules.Accounting.Services
         Task PostAsync(int id);
         /// <summary>Posts a mirror voucher and marks the original reversed. Returns the reversal voucher id.</summary>
         Task<int> ReverseAsync(int id, DateTime? date, string? reason);
-        /// <summary>
-        /// Creates, approves and posts the year-end closing voucher. The caller (year-end closing) must already be inside a transaction
-        /// and shows the user the entries beforehand; the approval is recorded as a system approval of that confirmed closing.
-        /// </summary>
-        Task<int> PostYearEndClosingAsync(DateTime date, string narration, IReadOnlyList<VoucherLineInput> lines);
     }
 
     public class VoucherService : IVoucherService
@@ -42,12 +36,9 @@ namespace Erp.Modules.Accounting.Services
         private readonly IAuditService _audit;
         private readonly PartyPosting _party;
         private readonly ITaxPolicy _taxPolicy;
-        private readonly IAccountingEventPublisher _events;
 
-        public VoucherService(IAccountingUnitOfWork uow, IAccountingUserContext user, IAuditService audit, ITaxPolicy taxPolicy,
-            IAccountingEventPublisher events)
+        public VoucherService(IAccountingUnitOfWork uow, IAccountingUserContext user, IAuditService audit, ITaxPolicy taxPolicy)
         {
-            _events = events;
             _taxPolicy = taxPolicy;
             _uow = uow;
             _user = user;
@@ -121,8 +112,6 @@ namespace Erp.Modules.Accounting.Services
 
         public async Task<int> SaveDraftAsync(VoucherSaveDto dto)
         {
-            if (dto.VoucherType == VoucherType.YearEndClosing)
-                throw new AccountingDomainException("Year-end closing vouchers are created by the year-end closing process only.");
             List<VoucherLineInput> lines;
             Party? party = null;
             var partyAmount = 0m;
@@ -267,36 +256,15 @@ namespace Erp.Modules.Accounting.Services
                 await PostVoucherAsync(voucher, "Posted", null);
                 return voucher.Id;
             });
-            await PublishPostedAsync(await LoadAsync(id));
         }
-
-        public async Task<int> PostYearEndClosingAsync(DateTime date, string narration, IReadOnlyList<VoucherLineInput> lines)
-        {
-            _user.Require(AccountingPermissions.YearClose);
-            var voucher = Voucher.Create(_user.CompanyId, VoucherType.YearEndClosing, date, null, narration, "BDT", 1m, lines, _user.UserName);
-            await _uow.Vouchers.AddAsync(voucher);
-            await _uow.SaveChangesAsync(); // ids for the voucher and its lines
-            await _audit.LogAsync("Create", Entity, voucher.Id, after: Snapshot(voucher));
-            voucher.Submit(_user.UserName);
-            await Record(voucher, "Submitted", "Year-end closing");
-            voucher.Approve(_user.UserName, allowSelfApproval: true);
-            await Record(voucher, "Approved", "System approval: the closing entries were previewed and confirmed by the user");
-            await PostVoucherAsync(voucher, "Posted", "Year-end closing");
-            return voucher.Id;
-        }
-
-        private Task PublishPostedAsync(Voucher v) => _events.PublishAsync(new VoucherPosted(
-            v.Id, v.VoucherNo ?? string.Empty, v.VoucherType.ToString(), v.VoucherDate, v.TotalDebit, v.CompanyId, v.SourceModule, v.SourceKey, v.PostedBy, DateTime.UtcNow));
 
         public async Task<int> ReverseAsync(int id, DateTime? date, string? reason)
         {
             _user.Require(AccountingPermissions.VoucherReverse);
             if (string.IsNullOrWhiteSpace(reason)) throw new AccountingDomainException("A reason is required to reverse a voucher.");
-            var mirrorId = await RunPostingAsync(async () =>
+            return await RunPostingAsync(async () =>
             {
                 var original = await LoadAsync(id);
-                if (original.VoucherType == VoucherType.YearEndClosing)
-                    throw new AccountingDomainException("A year-end closing voucher cannot be reversed.");
                 await _party.EnsureReversibleAsync(original);
                 var mirror = original.CreateReversal(date ?? DateTime.Today, reason, _user.UserName);
                 await _uow.Vouchers.AddAsync(mirror);
@@ -307,11 +275,6 @@ namespace Erp.Modules.Accounting.Services
                 await Record(original, "Reversed", $"{reason.Trim()} (by {mirror.VoucherNo})");
                 return mirror.Id;
             });
-            var reversed = await LoadAsync(id);
-            var reversal = await LoadAsync(mirrorId);
-            await _events.PublishAsync(new VoucherReversed(reversed.Id, reversed.VoucherNo ?? string.Empty, reversal.Id, reversal.VoucherNo ?? string.Empty,
-                reason.Trim(), reversed.CompanyId, reversed.SourceModule, reversed.SourceKey, _user.UserName, DateTime.UtcNow));
-            return mirrorId;
         }
 
         // ---- posting engine ----

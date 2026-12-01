@@ -19,8 +19,6 @@ namespace Erp.Modules.Accounting.Services
         Task DeactivateAsync(int id);
         Task ActivateAsync(int id);
         Task DeleteAsync(int id);
-        /// <summary>Fills an empty chart (only the five roots) with the standard template. Returns the number of accounts created.</summary>
-        Task<int> ApplyTemplateAsync(string template);
         Task<string> ExportCsvAsync();
         Task<ImportResultDto> ImportCsvAsync(string csv);
     }
@@ -72,23 +70,6 @@ namespace Erp.Modules.Accounting.Services
             var parent = parentId is null ? null : all.FirstOrDefault(a => a.Id == parentId);
             if (parentId is not null && parent is null) throw new AccountingDomainException("Parent account not found.");
             return AccountCodePolicy.SuggestNext(parent, all.Where(a => a.ParentId == parentId).Select(a => a.Code));
-        }
-
-        public async Task<int> ApplyTemplateAsync(string template)
-        {
-            _user.Require(Erp.Modules.Accounting.Security.AccountingPermissions.AccountManage);
-            if (template != ChartTemplates.Bangladesh) throw new AccountingDomainException("Unknown chart template.");
-            var accounts = await _uow.Accounts.ListAsync(_user.CompanyId);
-            if (accounts.Any(a => a.Level > 1))
-                throw new AccountingDomainException("The chart already has accounts. A template can only be loaded into an empty chart.");
-            var roots = accounts.Where(a => a.Level == 1).ToDictionary(a => a.AccountType);
-
-            var created = ChartTemplates.Build(roots);
-            foreach (var a in created) { a.CreatedBy = _user.UserName; await _uow.Accounts.AddAsync(a); }
-            await _uow.SaveChangesAsync();
-            await _audit.LogAsync("ApplyTemplate", Entity, template, after: new { Accounts = created.Count });
-            await _uow.SaveChangesAsync();
-            return created.Count;
         }
 
         public async Task<int> CreateAsync(AccountSaveDto dto)

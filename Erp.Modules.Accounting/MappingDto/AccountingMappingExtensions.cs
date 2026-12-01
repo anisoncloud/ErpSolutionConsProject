@@ -46,7 +46,6 @@ namespace Erp.Modules.Accounting.MappingDto
         public static FiscalYearDto ToDto(this FiscalYear y) => new()
         {
             Id = y.Id, Name = y.Name, StartDate = y.StartDate, EndDate = y.EndDate, IsClosed = y.IsClosed,
-            ClosedAt = y.ClosedAt, ClosedBy = y.ClosedBy, ClosingVoucherId = y.ClosingVoucherId,
             Periods = y.Periods.OrderBy(p => p.PeriodNumber).Select(p => p.ToDto()).ToList()
         };
     }

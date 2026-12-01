@@ -46,9 +46,6 @@ namespace Erp.Infrastructure.Repositories.Accounting
             return (items, total);
         }
 
-        public Task<Voucher?> FindBySourceAsync(int? companyId, string sourceModule, string sourceKey) =>
-            _dbSet.FirstOrDefaultAsync(v => !v.IsDeleted && v.CompanyId == companyId && v.SourceModule == sourceModule && v.SourceKey == sourceKey);
-
         public Task<List<TaxLineRow>> GetTaxLinesAsync(int? companyId, DateTime from, DateTime to) =>
             _dbSet.AsNoTracking()
                 .Where(v => !v.IsDeleted && v.CompanyId == companyId && v.Status == VoucherStatus.Posted && v.ReversesVoucherId == null

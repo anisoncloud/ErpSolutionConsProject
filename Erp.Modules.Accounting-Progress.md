@@ -19,13 +19,13 @@ The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The so
 | 4 | Tax and compliance (BD) | First cut done: tax codes, VAT/withholding on sales/purchase documents and notes, VAT summary, register + CSV. Missing: tax on payments/receipts and journals, zero-rated lines in register, dedicated challan voucher, Mushak-specific layouts, AIT/TDS/VDS rate tables by category, `Account.TaxCodeId` defaults |
 | 5 | Bank reconciliation | Done for CSV: bank accounts, import, auto/manual/split/merge matching, adjustment drafts, cheque tracking, reconciliation statement with lock. Missing: Excel import, bounce reversal voucher, ledger entries before the first statement are assumed cleared, no report export |
 | 6 | Financial reports | Core set done: trial balance, general ledger, cash/bank book, day book, income statement, balance sheet (see log). Not done: export (Excel/PDF), comparative periods, cash flow, voucher register as a report, tax and aging reports |
-| 7 | Year-end closing, audit viewer | Done. Missing: un-closing a year, audit hash chain |
-| - | Integration contracts / events, seed templates, README | Done (events are in-process and not durable; one CoA template; no fiscal-year seed) |
+| 7 | Year-end closing, audit viewer | **Not started** |
+| - | Integration contracts / events, seed templates, README | **Not started** |
 
 ### Known gaps in what is already built
 - CoA: Excel import/export (CSV only), configurable depth setting (constant 6), search box in the tree, seed is the 5 roots only (no BD template tree).
 - Multi-company: `CompanyId` is carried everywhere but always null (single company).
-- Audit: no hash chain (viewer, CSV export, DB append-only trigger and correlation id are done).
+- Audit: no viewer/export, no DB-level append-only protection, no hash chain, `CorrelationId` is not yet written by `AuditService`.
 - Opening balances are stored on the account only; no opening-balance voucher yet.
 - Services and repositories have no tests (only domain entity tests).
 
@@ -40,14 +40,6 @@ The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The so
 8. **Year-end closing**, audit viewer, integration events/contracts, seed templates, README, remaining tests.
 
 ## Change log (newest first)
-
-### 2026-11-30 (slice 8: year-end, audit viewer, integration, templates, README)
-- **Year-end closing**: `YearEndClosing.Build` (income/expense balances to retained earnings), `FiscalYearService.PreviewClosingAsync/CloseYearAsync`, voucher type `YearEndClosing` (prefix `YC`, only created by the closing process, cannot be reversed). One transaction posts the closing voucher, verifies balance-sheet balances other than retained earnings are unchanged, hard-locks all periods and marks the year closed. Refuses while an earlier year is open, vouchers in the year are unposted, or the last period is hard-locked. New permission `Accounting.Year.Close` (Admin only by default). `LedgerEntry.IsClosing` keeps closing entries out of the income statement.
-- **Audit viewer**: `AuditQueryService`, `AuditController`, filters (date, user, entity, action, entity id), paging, detail with before/after JSON, CSV export (formula-safe). Migration adds an `INSTEAD OF UPDATE, DELETE` trigger on `acc.AuditLog`. Hash chain not implemented.
-- **Integration**: `Erp.Core/Contracts/Accounting` with events `VoucherPosted`, `VoucherReversed`, `PeriodLocked`, `FiscalYearClosed` (in-process publisher, failures logged not thrown) and `IAccountingIntegrationService.CreateDraftVoucherAsync` (idempotent by `SourceModule` + `SourceKey`, draft only, accounts by code). `Voucher.SourceModule/SourceKey` with a unique filtered index.
-- **Seed template**: `ChartTemplates` standard Bangladesh chart, loaded from the Chart of Accounts screen into an empty chart.
-- **README** at `Erp.Modules.Accounting/README.md` (architecture, posting flow, closing, integration, tax, audit, assumptions).
-- Migration `AddYearEndAndIntegration` (**not yet applied**). 22 new tests (`YearEndTests`), 228 pass. Web UI not exercised in a browser.
 
 ### 2026-11-30 (slice 7: bank reconciliation)
 - Added `BankAccount` (bank, branch, account no., currency, linked to a CoA bank ledger), `BankStatement`/`BankStatementLine` (immutable after import; a statement that does not add up, overlaps another or breaks balance continuity is refused), `BankMatch` (group id per match, so one line can match several entries and vice versa), `Cheque` and `BankReconciliation`.

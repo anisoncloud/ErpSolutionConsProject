@@ -11,13 +11,12 @@ namespace Erp.Infrastructure.Repositories.Accounting
     {
         public LedgerRepository(AppDbContext context) : base(context) { }
 
-        public Task<List<AccountTotals>> GetTotalsAsync(int? companyId, DateTime from, DateTime to, int? accountId = null, bool excludeClosing = false)
+        public Task<List<AccountTotals>> GetTotalsAsync(int? companyId, DateTime from, DateTime to, int? accountId = null)
         {
             var f = from.Date;
             var t = to.Date;
             var q = _dbSet.AsNoTracking().Where(e => !e.IsDeleted && e.CompanyId == companyId && e.PostingDate <= t);
             if (accountId is int id) q = q.Where(e => e.AccountId == id);
-            if (excludeClosing) q = q.Where(e => !e.IsClosing);
             return q.GroupBy(e => e.AccountId)
                 .Select(g => new AccountTotals
                 {

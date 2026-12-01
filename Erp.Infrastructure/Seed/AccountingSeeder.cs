@@ -21,7 +21,7 @@ namespace Erp.Infrastructure.Seed
             // Admin gets everything; Accountant everything except period reopen and self-approval.
             await GrantAsync(roles, "Admin", AccountingPermissions.All);
             await GrantAsync(roles, "Accountant", AccountingPermissions.All.Where(p =>
-                p != AccountingPermissions.PeriodReopen && p != AccountingPermissions.VoucherSelfApprove && p != AccountingPermissions.YearClose));
+                p != AccountingPermissions.PeriodReopen && p != AccountingPermissions.VoucherSelfApprove));
 
             if (!await db.Set<Account>().AnyAsync())
             {
