@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./appsettings.json)",
+      "Read(./appsettings.*.json)",
+      "Read(./**/appsettings*.json)",
+      "Read(./.env*)",
+      "Read(./secrets/**)"
+    ],
+    "ask": ["Bash(dotnet ef database update*)"]
+  }
+}
