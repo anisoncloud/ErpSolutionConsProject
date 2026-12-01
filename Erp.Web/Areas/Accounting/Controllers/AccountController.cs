@@ -17,6 +17,14 @@ namespace Erp.Web.Areas.Accounting.Controllers
 
         public AccountController(IAccountService accounts) => _accounts = accounts;
 
+        [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = AccountingPermissions.AccountManage)]
+        public async Task<IActionResult> LoadTemplate()
+        {
+            try { TempData["Success"] = $"{await _accounts.ApplyTemplateAsync(ChartTemplates.Bangladesh)} accounts created from the standard template."; }
+            catch (AccountingDomainException ex) { TempData["Error"] = ex.Message; }
+            return RedirectToAction(nameof(Index));
+        }
+
         [HttpGet]
         public async Task<IActionResult> Index()
         {

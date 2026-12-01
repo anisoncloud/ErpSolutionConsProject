@@ -12,6 +12,12 @@
         <a class="btn btn-outline-secondary btn-sm" asp-action="Export">Export CSV</a>
         @if (canManage)
         {
+            @if (Model.All(a => a.Level == 1))
+            {
+                <form asp-action="LoadTemplate" method="post" class="d-inline" onsubmit="return confirm('Load the standard Bangladesh chart of accounts?');">
+                    <button class="btn btn-outline-primary btn-sm">Load standard chart</button>
+                </form>
+            }
             <a class="btn btn-outline-secondary btn-sm" asp-action="Import">Import CSV</a>
             <a class="btn btn-primary btn-sm" asp-action="Create">New account</a>
         }

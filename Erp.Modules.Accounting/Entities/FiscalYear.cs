@@ -8,8 +8,11 @@ namespace Erp.Modules.Accounting.Entities
         public string Name { get; private set; } = string.Empty;
         public DateTime StartDate { get; private set; }
         public DateTime EndDate { get; private set; }
-        /// <summary>Set by the year-end closing process (a later phase).</summary>
+        /// <summary>Set by year-end closing.</summary>
         public bool IsClosed { get; private set; }
+        public DateTime? ClosedAt { get; private set; }
+        public string? ClosedBy { get; private set; }
+        public int? ClosingVoucherId { get; private set; }
         public ICollection<FiscalPeriod> Periods { get; private set; } = new List<FiscalPeriod>();
 
         private FiscalYear() { }
@@ -32,6 +35,17 @@ namespace Erp.Modules.Accounting.Entities
                     pStart, pStart.AddMonths(1).AddDays(-1)));
             }
             return year;
+        }
+
+        public void Close(string? by, int closingVoucherId)
+        {
+            if (IsClosed) throw new AccountingDomainException("The fiscal year is already closed.");
+            IsClosed = true;
+            ClosedAt = DateTime.UtcNow;
+            ClosedBy = by;
+            ClosingVoucherId = closingVoucherId;
+            UpdatedBy = by;
+            UpdatedAt = DateTime.UtcNow;
         }
 
         public bool Overlaps(DateTime start, DateTime end) => StartDate <= end && start <= EndDate;

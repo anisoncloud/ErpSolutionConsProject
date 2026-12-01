@@ -42,7 +42,7 @@ namespace Erp.Infrastructure.Data
         private IAccountRepository? _accounts;
         private IFiscalYearRepository? _fiscalYears;
         private IFiscalPeriodRepository? _fiscalPeriods;
-        private IGenericRepository<AuditLog>? _auditLogs;
+        private IAuditLogRepository? _auditLogs;
         private IVoucherRepository? _vouchers;
         private IGenericRepository<VoucherSequence>? _voucherSequences;
         private IGenericRepository<TaxCode>? _taxCodes;
@@ -74,7 +74,7 @@ namespace Erp.Infrastructure.Data
         public IAccountRepository Accounts => _accounts ??= new AccountRepository(_context);
         public IFiscalYearRepository FiscalYears => _fiscalYears ??= new FiscalYearRepository(_context);
         public IFiscalPeriodRepository FiscalPeriods => _fiscalPeriods ??= new FiscalPeriodRepository(_context);
-        public IGenericRepository<AuditLog> AuditLogs => _auditLogs ??= new GenericRepository<AuditLog>(_context);
+        public IAuditLogRepository AuditLogs => _auditLogs ??= new AuditLogRepository(_context);
         public UnitOfWork(AppDbContext context)
         {
             _context = context;
