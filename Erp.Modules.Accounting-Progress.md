@@ -47,7 +47,7 @@ The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The so
 - **Integration**: `Erp.Core/Contracts/Accounting` with events `VoucherPosted`, `VoucherReversed`, `PeriodLocked`, `FiscalYearClosed` (in-process publisher, failures logged not thrown) and `IAccountingIntegrationService.CreateDraftVoucherAsync` (idempotent by `SourceModule` + `SourceKey`, draft only, accounts by code). `Voucher.SourceModule/SourceKey` with a unique filtered index.
 - **Seed template**: `ChartTemplates` standard Bangladesh chart, loaded from the Chart of Accounts screen into an empty chart.
 - **README** at `Erp.Modules.Accounting/README.md` (architecture, posting flow, closing, integration, tax, audit, assumptions).
-- Migration `AddYearEndAndIntegration` (**not yet applied**). 22 new tests (`YearEndTests`), 228 pass. Web UI not exercised in a browser.
+- Migration `AddYearEndAndIntegration` (applied to the local database on 2026-12-01, as reported by the user). 22 new tests (`YearEndTests`), 228 pass. Web UI not exercised in a browser.
 
 ### 2026-11-30 (slice 7: bank reconciliation)
 - Added `BankAccount` (bank, branch, account no., currency, linked to a CoA bank ledger), `BankStatement`/`BankStatementLine` (immutable after import; a statement that does not add up, overlaps another or breaks balance continuity is refused), `BankMatch` (group id per match, so one line can match several entries and vice versa), `Cheque` and `BankReconciliation`.
