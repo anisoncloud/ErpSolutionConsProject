@@ -64,10 +64,11 @@ namespace Erp.Modules.CRM.MappingDto
             return new CompanyCreateDto(
                 Name: vm.Name,
                 Description: vm.Description,
-                MotherCompanyId: vm.MotherCompanyId,
+                MotherCompanyId: vm.MotherCompanyId ?? 0,
                 CompanyEmail: vm.CompanyEmail,
                 CompanyPhone: vm.CompanyPhone,
-                CompanyAddress: vm.CompanyAddress
+                CompanyAddress: vm.CompanyAddress,
+                IsCustomer: vm.IsCustomer
                 );
         }
 

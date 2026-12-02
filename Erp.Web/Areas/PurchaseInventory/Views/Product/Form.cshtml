@@ -1,0 +1,39 @@
+@model Erp.Modules.PurchaseInventory.DTOs.ProductDto
+@{
+    Layout = "_Layout";
+    var isEdit = Model.Id != 0;
+    ViewData["Title"] = isEdit ? "Edit product" : "New product";
+    var cats = (List<Erp.Modules.PurchaseInventory.DTOs.CategoryDto>)ViewBag.Categories;
+    var units = (List<Erp.Modules.PurchaseInventory.DTOs.UnitOfMeasureDto>)ViewBag.Units;
+}
+<h5>@ViewData["Title"]</h5>
+<hr />
+<form method="post" asp-action="@(isEdit ? "Edit" : "Create")" asp-route-id="@(isEdit ? Model.Id : null)" class="row g-3" style="max-width:48rem">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <div class="col-md-4"><label asp-for="Code" class="form-label"></label><input asp-for="Code" class="form-control" /></div>
+    <div class="col-md-8"><label asp-for="Name" class="form-label"></label><input asp-for="Name" class="form-control" /></div>
+    <div class="col-md-6">
+        <label asp-for="CategoryId" class="form-label">Category</label>
+        <select asp-for="CategoryId" class="form-select" asp-items="@(new SelectList(cats.Select(c => new { c.Id, Text = new string('-', c.Depth * 2) + (c.Depth > 0 ? " " : "") + c.Name }), "Id", "Text", Model.CategoryId))">
+            <option value="">-- choose --</option>
+        </select>
+    </div>
+    <div class="col-md-3">
+        <label asp-for="UnitOfMeasureId" class="form-label">Unit</label>
+        <select asp-for="UnitOfMeasureId" class="form-select" asp-items="@(new SelectList(units.Select(u => new { u.Id, Text = u.Code + " - " + u.Name }), "Id", "Text", Model.UnitOfMeasureId))">
+            <option value="">-- choose --</option>
+        </select>
+    </div>
+    <div class="col-md-3"><label asp-for="Barcode" class="form-label"></label><input asp-for="Barcode" class="form-control" /></div>
+    <div class="col-12"><label asp-for="Description" class="form-label"></label><input asp-for="Description" class="form-control" /></div>
+    <div class="col-md-4"><label asp-for="PurchasePrice" class="form-label">Purchase price</label><input asp-for="PurchasePrice" class="form-control" /></div>
+    <div class="col-md-4"><label asp-for="SalePrice" class="form-label">Sale price</label><input asp-for="SalePrice" class="form-control" /></div>
+    <div class="col-md-4"><label asp-for="ReorderLevel" class="form-label">Reorder level</label><input asp-for="ReorderLevel" class="form-control" /></div>
+    <div class="col-12 form-text">A price change is kept in the price history. A service (not stocked) never enters stock and has no reorder level.</div>
+    <div class="col-md-3 form-check ms-2"><input asp-for="IsStocked" class="form-check-input" /><label asp-for="IsStocked" class="form-check-label">Stocked item</label></div>
+    <div class="col-md-3 form-check"><input asp-for="IsActive" class="form-check-input" /><label asp-for="IsActive" class="form-check-label">Active</label></div>
+    <div class="col-12 d-flex gap-2">
+        <button class="btn btn-primary">Save</button>
+        <a class="btn btn-outline-secondary" asp-action="@(isEdit ? "Details" : "Index")" asp-route-id="@(isEdit ? Model.Id : null)">Cancel</a>
+    </div>
+</form>

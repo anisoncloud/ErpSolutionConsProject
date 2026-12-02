@@ -1,0 +1,13 @@
+namespace Erp.Modules.PurchaseInventory.Enums
+{
+    public enum PriceKind { Purchase = 1, Sale = 2 }
+
+    public enum RfqStatus { Draft = 1, Sent = 2, Closed = 3, Awarded = 4, Cancelled = 5 }
+
+    public enum QuotationStatus { Received = 1, Awarded = 2, Rejected = 3 }
+
+    /// <summary>Ordered = every line is fully on purchase orders.</summary>
+    public enum RequisitionStatus { Draft = 1, Submitted = 2, Approved = 3, Ordered = 4, Cancelled = 5 }
+
+    public enum PurchaseOrderStatus { Draft = 1, Submitted = 2, Approved = 3, Sent = 4, PartiallyReceived = 5, Received = 6, Closed = 7, Cancelled = 8 }
+}

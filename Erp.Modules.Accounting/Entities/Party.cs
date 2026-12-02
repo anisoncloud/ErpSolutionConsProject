@@ -7,6 +7,11 @@ namespace Erp.Modules.Accounting.Entities
     public class Party : BaseEntity
     {
         public int? CompanyId { get; private set; }
+        /// <summary>
+        /// The CRM company this customer was created from or linked to. A soft link (no foreign key, no navigation) so Accounting
+        /// works without CRM. Not the tenant id: that is <see cref="CompanyId"/>.
+        /// </summary>
+        public int? CrmCompanyId { get; private set; }
         public PartyKind Kind { get; private set; }
         public string Code { get; private set; } = string.Empty;
         public string Name { get; private set; } = string.Empty;
@@ -52,6 +57,39 @@ namespace Erp.Modules.Accounting.Entities
             PaymentTermsDays = paymentTermsDays;
             UpdatedBy = updatedBy;
             UpdatedAt = DateTime.UtcNow;
+        }
+
+        /// <summary>Links this customer to a CRM company. Idempotent for the same company; a different company is refused.</summary>
+        public void LinkCrm(int crmCompanyId, string? by)
+        {
+            if (Kind != PartyKind.Customer) throw new AccountingDomainException("Only a customer can be linked to a CRM company.");
+            if (crmCompanyId <= 0) throw new AccountingDomainException("The CRM company is not valid.");
+            if (CrmCompanyId == crmCompanyId) return;
+            if (CrmCompanyId is not null) throw new AccountingDomainException("This customer is already linked to another CRM company.");
+            CrmCompanyId = crmCompanyId;
+            UpdatedBy = by;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        /// <summary>
+        /// Takes contact details from CRM: the name and contact fields only, never credit limit, terms, TIN/BIN or the control account.
+        /// A blank CRM value does not wipe what Accounting already has. Returns whether anything changed.
+        /// </summary>
+        public bool ApplyCrmContact(string name, string? contactPerson, string? phone, string? email, string? address, string? by)
+        {
+            if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 150)
+                throw new AccountingDomainException("The party name is required (up to 150 characters).");
+            Check(contactPerson, 100, "Contact person"); Check(phone, 30, "Phone"); Check(email, 100, "Email"); Check(address, 300, "Address");
+            var newName = name.Trim();
+            var newContact = Clean(contactPerson) ?? ContactPerson;
+            var newPhone = Clean(phone) ?? Phone;
+            var newEmail = Clean(email) ?? Email;
+            var newAddress = Clean(address) ?? Address;
+            if (Name == newName && ContactPerson == newContact && Phone == newPhone && Email == newEmail && Address == newAddress) return false;
+            Name = newName; ContactPerson = newContact; Phone = newPhone; Email = newEmail; Address = newAddress;
+            UpdatedBy = by;
+            UpdatedAt = DateTime.UtcNow;
+            return true;
         }
 
         public void SetActive(bool active, string? by)

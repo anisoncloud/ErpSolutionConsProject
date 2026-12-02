@@ -1,0 +1,25 @@
+@model Erp.Modules.PurchaseInventory.DTOs.CategoryDto
+@{
+    Layout = "_Layout";
+    var isEdit = Model.Id != 0;
+    ViewData["Title"] = isEdit ? "Edit category" : "New category";
+    var parents = (List<Erp.Modules.PurchaseInventory.DTOs.CategoryDto>)ViewBag.Parents;
+}
+<h5>@ViewData["Title"]</h5>
+<hr />
+<form method="post" asp-action="@(isEdit ? "Edit" : "Create")" asp-route-id="@(isEdit ? Model.Id : null)" class="row g-3" style="max-width:36rem">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <div class="col-md-4"><label asp-for="Code" class="form-label"></label><input asp-for="Code" class="form-control" /></div>
+    <div class="col-md-8"><label asp-for="Name" class="form-label"></label><input asp-for="Name" class="form-control" /></div>
+    <div class="col-12">
+        <label asp-for="ParentId" class="form-label">Parent category</label>
+        <select asp-for="ParentId" class="form-select" asp-items="@(new SelectList(parents.Select(c => new { c.Id, Text = new string('-', c.Depth * 2) + (c.Depth > 0 ? " " : "") + c.Name }), "Id", "Text", Model.ParentId))">
+            <option value="">(none, top level)</option>
+        </select>
+    </div>
+    <div class="col-12 form-check ms-2"><input asp-for="IsActive" class="form-check-input" /><label asp-for="IsActive" class="form-check-label">Active</label></div>
+    <div class="col-12 d-flex gap-2">
+        <button class="btn btn-primary">Save</button>
+        <a class="btn btn-outline-secondary" asp-action="Index">Cancel</a>
+    </div>
+</form>

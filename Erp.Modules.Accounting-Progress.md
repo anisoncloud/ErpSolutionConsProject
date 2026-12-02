@@ -41,6 +41,28 @@ The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The so
 
 ## Change log (newest first)
 
+### 2026-12-02 (supplier lookup contract for Purchase & Inventory)
+- `Erp.Core/Contracts/Accounting/SupplierContracts.cs` (`ISupplierQuery`, `SupplierLookupDto`) and `SupplierQuery` (read-only, parties of kind Supplier), registered in `Program.cs`. No entity or migration change. See `Erp.Modules.PurchaseInventory-Progress.md`. Not committed.
+
+### 2026-12-02 (CRM company Edit fix)
+- Edit/Create of a CRM company silently failed when no Mother Company was chosen (non-nullable `int` on the form, validation error not shown). `MotherCompanyId` is now optional on the form (0 maps to null), and the form shows all validation errors. Verified by posting the Edit form with no Mother Company: saved and redirected. The Accounting side (customer created from "Customer" tick) still needs a logged-in check.
+
+### 2026-12-02 (CRM customer sync, phase 3: CRM side)
+- `Company.IsCustomer` (migration `AddCompanyIsCustomer`, **not yet applied**; existing companies default to false, so tick "Customer" on the ones to sync). Company Edit screen (`GetForEditAsync`/`UpdateCompany`), "Customer" checkbox on Create/Edit.
+- `CrmCustomerQuery` implements `ICrmCustomerQuery` (customers only, primary contact = first contact). `CrmEventPublisher` (scoped, in-process, failures logged): `CompanyWon` on create-as-customer or when flipped to customer, `CompanyUpdated` on later edits of a customer. Registered in `Program.cs`.
+- Build clean. Not exercised in a browser; no CRM tests. Next: phase 4 (apply both migrations, set `Accounting:DefaultReceivableControlAccountCode`, end-to-end check). Not committed.
+
+### 2026-12-02 (CRM customer sync, phase 2: Accounting side)
+- `Party.CrmCompanyId` (soft link, no FK) with `LinkCrm` / `ApplyCrmContact` (contact fields only; never credit limit, terms, TIN/BIN, control account). Unique filtered index per company + kind + CRM company.
+- `CustomerPartyService` (`ICustomerPartyService` + `ICrmPartyImportService`), `CustomerPartyMatcher` (Created / Linked by normalized name / AlreadyExisted / NeedsReview when several names match), `AccountingOptions` (`Accounting:DefaultReceivableControlAccountCode`, `DefaultCustomerPaymentTermsDays`), handlers `CompanyWonHandler` / `CompanyUpdatedHandler`.
+- UI: Party/CrmImport screen, "Sync from CRM" action, offered only when `ICrmCustomerQuery` is registered. Registered in `Program.cs`.
+- Migration `AddPartyCrmCompanyId` generated (**not yet applied** to the database). 10 new tests (`CustomerPartyTests`), 238 pass.
+- Still open: phase 3 CRM side (implement `ICrmCustomerQuery`, publish the events), phase 4 wiring and end-to-end check; set `Accounting:DefaultReceivableControlAccountCode` in config. Not committed.
+
+### 2026-12-01 (CRM customer sync, phase 1: contracts)
+- Contracts only, in `Erp.Core/Contracts` (no module touched): `Crm/CrmCustomerDto`, `Crm/ICrmCustomerQuery` (optional dependency: not registered when CRM is absent), `Crm/CrmIntegrationEvents` (`ICrmIntegrationEvent`, `ICrmIntegrationEventHandler<T>`, `CompanyUpdatedIntegrationEvent`, `CompanyWonIntegrationEvent`), `Accounting/CustomerPartyContracts` (`ICustomerPartyService`, `EnsureCustomerPartyResult`, `EnsurePartyOutcome` Created/Linked/AlreadyExisted/NeedsReview).
+- Planned next: phase 2 Accounting side (`Party.CrmCompanyId`, migration, default receivable account setting, service, handlers, optional-CRM UI), phase 3 CRM side, phase 4 wiring and tests. Not committed.
+
 ### 2026-11-30 (slice 8: year-end, audit viewer, integration, templates, README)
 - **Year-end closing**: `YearEndClosing.Build` (income/expense balances to retained earnings), `FiscalYearService.PreviewClosingAsync/CloseYearAsync`, voucher type `YearEndClosing` (prefix `YC`, only created by the closing process, cannot be reversed). One transaction posts the closing voucher, verifies balance-sheet balances other than retained earnings are unchanged, hard-locks all periods and marks the year closed. Refuses while an earlier year is open, vouchers in the year are unposted, or the last period is hard-locked. New permission `Accounting.Year.Close` (Admin only by default). `LedgerEntry.IsClosing` keeps closing entries out of the income statement.
 - **Audit viewer**: `AuditQueryService`, `AuditController`, filters (date, user, entity, action, entity id), paging, detail with before/after JSON, CSV export (formula-safe). Migration adds an `INSTEAD OF UPDATE, DELETE` trigger on `acc.AuditLog`. Hash chain not implemented.

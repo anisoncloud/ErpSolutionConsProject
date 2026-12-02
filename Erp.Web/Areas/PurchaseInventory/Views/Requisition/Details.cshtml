@@ -1,0 +1,86 @@
+@model Erp.Modules.PurchaseInventory.DTOs.RequisitionDetailsDto
+@using Erp.Modules.PurchaseInventory.Enums
+@using Erp.Modules.PurchaseInventory.Security
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = Model.Number;
+    var canManage = (await Auth.AuthorizeAsync(User, PurchaseInventoryPermissions.PrManage)).Succeeded;
+    var canApprove = (await Auth.AuthorizeAsync(User, PurchaseInventoryPermissions.PrApprove)).Succeeded;
+    var canOrder = (await Auth.AuthorizeAsync(User, PurchaseInventoryPermissions.PoManage)).Succeeded;
+    var suppliers = (List<Erp.Modules.PurchaseInventory.DTOs.SupplierOptionDto>)ViewBag.Suppliers;
+}
+<div class="d-flex align-items-center mb-2">
+    <h5 class="mb-0">@Model.Number - @Model.Title <span class="badge text-bg-secondary">@Model.Status</span></h5>
+    <div class="ms-auto d-flex gap-2">
+        <a class="btn btn-outline-secondary btn-sm" asp-action="Index">Back</a>
+        @if (canManage && Model.Status == RequisitionStatus.Draft)
+        {
+            <a class="btn btn-warning btn-sm" asp-action="Edit" asp-route-id="@Model.Id">Edit</a>
+            <form asp-action="Submit" method="post" class="d-inline"><input type="hidden" name="id" value="@Model.Id" /><button class="btn btn-primary btn-sm">Submit for approval</button></form>
+        }
+        @if (canApprove && Model.Status == RequisitionStatus.Submitted)
+        {
+            <form asp-action="Approve" method="post" class="d-inline"><input type="hidden" name="id" value="@Model.Id" /><button class="btn btn-success btn-sm">Approve</button></form>
+        }
+    </div>
+</div>
+<hr />
+<partial name="_Alerts" />
+
+<dl class="row" style="max-width:48rem">
+    <dt class="col-sm-3">Requested by</dt><dd class="col-sm-9">@Model.RequestedBy</dd>
+    @if (!string.IsNullOrEmpty(Model.Department)) { <dt class="col-sm-3">Department</dt><dd class="col-sm-9">@Model.Department</dd> }
+    <dt class="col-sm-3">Needed by</dt><dd class="col-sm-9">@Model.NeededBy.ToString("yyyy-MM-dd")</dd>
+    @if (!string.IsNullOrEmpty(Model.Purpose)) { <dt class="col-sm-3">Purpose</dt><dd class="col-sm-9">@Model.Purpose</dd> }
+    @if (Model.ApprovedBy != null) { <dt class="col-sm-3">Approved by</dt><dd class="col-sm-9">@Model.ApprovedBy (@Model.ApprovedAt?.ToLocalTime().ToString("yyyy-MM-dd"))</dd> }
+    @if (!string.IsNullOrEmpty(Model.RejectionReason) && Model.Status == RequisitionStatus.Draft) { <dt class="col-sm-3">Sent back</dt><dd class="col-sm-9 text-danger">@Model.RejectionReason</dd> }
+    @if (Model.Status == RequisitionStatus.Cancelled) { <dt class="col-sm-3">Cancelled because</dt><dd class="col-sm-9">@Model.CancelReason</dd> }
+</dl>
+
+<table class="table table-sm" style="max-width:48rem">
+    <thead><tr><th>Product</th><th class="text-end">Quantity</th><th class="text-end">On orders</th><th class="text-end">Still open</th><th>Note</th></tr></thead>
+    <tbody>
+    @foreach (var l in Model.Lines)
+    {
+        <tr><td>@l.ProductCode - @l.ProductName</td><td class="text-end">@l.Quantity.ToString("N2") @l.UnitCode</td><td class="text-end">@l.OrderedQuantity.ToString("N2")</td><td class="text-end">@((l.Quantity - l.OrderedQuantity).ToString("N2"))</td><td>@l.Note</td></tr>
+    }
+    </tbody>
+</table>
+
+@if (Model.Orders.Count > 0)
+{
+    <h6 class="mt-4">Purchase orders from this requisition</h6>
+    <ul class="list-unstyled">
+        @foreach (var o in Model.Orders) { <li><a asp-controller="Order" asp-action="Details" asp-route-id="@o.Id">@o.Number</a> - @o.SupplierName <span class="badge text-bg-light border">@o.Status</span></li> }
+    </ul>
+}
+
+@if (canOrder && Model.Status == RequisitionStatus.Approved)
+{
+    <form asp-action="CreateOrder" method="post" class="d-flex gap-2 mt-3" style="max-width:36rem">
+        <input type="hidden" name="id" value="@Model.Id" />
+        <select name="supplierId" class="form-select form-select-sm">
+            <option value="">-- choose the supplier for the open quantities --</option>
+            @foreach (var s in suppliers) { <option value="@s.Id">@s.Name</option> }
+        </select>
+        <button class="btn btn-primary btn-sm text-nowrap">Create purchase order</button>
+    </form>
+}
+
+@if (canApprove && Model.Status == RequisitionStatus.Submitted)
+{
+    <form asp-action="Reject" method="post" class="d-flex gap-2 mt-3" style="max-width:36rem">
+        <input type="hidden" name="id" value="@Model.Id" />
+        <input name="reason" class="form-control form-control-sm" placeholder="Reason for sending it back" />
+        <button class="btn btn-outline-danger btn-sm text-nowrap">Send back</button>
+    </form>
+}
+@if (canManage && Model.Status is RequisitionStatus.Draft or RequisitionStatus.Submitted or RequisitionStatus.Approved)
+{
+    <form asp-action="Cancel" method="post" class="d-flex gap-2 mt-3" style="max-width:36rem" onsubmit="return confirm('Cancel this requisition?')">
+        <input type="hidden" name="id" value="@Model.Id" />
+        <input name="reason" class="form-control form-control-sm" placeholder="Reason for cancelling" />
+        <button class="btn btn-outline-danger btn-sm text-nowrap">Cancel requisition</button>
+    </form>
+}

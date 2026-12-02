@@ -175,7 +175,7 @@ namespace Erp.Modules.Accounting.Services
             Id = p.Id, Kind = p.Kind, Code = p.Code, Name = p.Name, ContactPerson = p.ContactPerson, Phone = p.Phone, Email = p.Email,
             Address = p.Address, Tin = p.Tin, Bin = p.Bin, CreditLimit = p.CreditLimit, PaymentTermsDays = p.PaymentTermsDays,
             ControlAccountId = p.ControlAccountId, ControlAccountName = p.ControlAccount is null ? null : $"{p.ControlAccount.Code} {p.ControlAccount.Name}",
-            IsActive = p.IsActive, Balance = balance
+            IsActive = p.IsActive, CrmCompanyId = p.CrmCompanyId, Balance = balance
         };
 
         private static OpenItemDto ToDto(OpenItem i, DateTime today) => new()

@@ -1,0 +1,53 @@
+@model List<Erp.Modules.PurchaseInventory.DTOs.OrderListItemDto>
+@using Erp.Modules.PurchaseInventory.DTOs
+@using Erp.Modules.PurchaseInventory.Enums
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Purchase orders";
+    var canManage = (await Auth.AuthorizeAsync(User, Erp.Modules.PurchaseInventory.Security.PurchaseInventoryPermissions.PoManage)).Succeeded;
+    var status = (PurchaseOrderStatus?)ViewBag.Status;
+    var filter = (OrderFilter)ViewBag.Filter;
+}
+<div class="d-flex align-items-center mb-2">
+    <h5 class="mb-0">Purchase orders</h5>
+    <div class="ms-auto">@if (canManage) { <a class="btn btn-primary btn-sm" asp-action="Create">New order</a> }</div>
+</div>
+<hr />
+<partial name="_Alerts" />
+<div class="mb-2 d-flex gap-2">
+    <a class="btn btn-sm @(filter == OrderFilter.All && status == null ? "btn-secondary" : "btn-outline-secondary")" asp-action="Index">All</a>
+    <a class="btn btn-sm @(filter == OrderFilter.Open ? "btn-secondary" : "btn-outline-secondary")" asp-action="Index" asp-route-filter="Open">Open (waiting for goods)</a>
+    <a class="btn btn-sm @(filter == OrderFilter.Overdue ? "btn-danger" : "btn-outline-danger")" asp-action="Index" asp-route-filter="Overdue">Overdue</a>
+</div>
+<form method="get" class="row g-2 mb-3">
+    <input type="hidden" name="filter" value="@filter" />
+    <div class="col-md-4"><input name="term" value="@ViewBag.Term" class="form-control form-control-sm" placeholder="Search number" /></div>
+    <div class="col-md-3">
+        <select name="status" class="form-select form-select-sm">
+            <option value="">All statuses</option>
+            @foreach (var s in Enum.GetValues<PurchaseOrderStatus>()) { <option value="@s" selected="@(status == s)">@s</option> }
+        </select>
+    </div>
+    <div class="col-auto"><button class="btn btn-outline-primary btn-sm">Search</button></div>
+</form>
+<table class="table table-sm table-hover align-middle">
+    <thead><tr><th>Number</th><th>Supplier</th><th>Status</th><th>Ordered</th><th>Expected</th><th class="text-end">Total</th><th style="width:10rem">Received</th></tr></thead>
+    <tbody>
+    @foreach (var o in Model)
+    {
+        <tr>
+            <td><a asp-action="Details" asp-route-id="@o.Id">@o.Number</a></td>
+            <td>@o.SupplierName</td>
+            <td><span class="badge text-bg-@(o.Status switch { PurchaseOrderStatus.Draft => "secondary", PurchaseOrderStatus.Submitted => "primary", PurchaseOrderStatus.Approved => "info", PurchaseOrderStatus.Sent => "info", PurchaseOrderStatus.PartiallyReceived => "warning", PurchaseOrderStatus.Received => "success", _ => "dark" })">@o.Status</span></td>
+            <td>@o.OrderDate.ToString("yyyy-MM-dd")</td>
+            <td class="@(o.IsOverdue ? "text-danger fw-semibold" : "")">@o.ExpectedDate.ToString("yyyy-MM-dd")@if (o.IsOverdue) { <span> overdue</span> }</td>
+            <td class="text-end">@o.Total.ToString("N2")</td>
+            <td>
+                <div class="progress" style="height:1rem"><div class="progress-bar" style="width:@o.ReceivedPercent%">@o.ReceivedPercent%</div></div>
+            </td>
+        </tr>
+    }
+    @if (Model.Count == 0) { <tr><td colspan="7" class="text-muted">No orders found.</td></tr> }
+    </tbody>
+</table>

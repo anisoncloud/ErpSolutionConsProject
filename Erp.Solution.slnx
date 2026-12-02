@@ -6,6 +6,8 @@
   <Project Path="Erp.Modules.CRM/Erp.Modules.CRM.csproj" Id="234840f1-9f85-4a5b-8abe-7196b4463b86" />
   <Project Path="Erp.Modules.HRM/Erp.Modules.HRM.csproj" />
   <Project Path="Erp.Modules.Inventory/Erp.Modules.Inventory.csproj" />
+  <Project Path="Erp.Modules.PurchaseInventory/Erp.Modules.PurchaseInventory.csproj" />
+  <Project Path="Erp.Modules.PurchaseInventory.Tests/Erp.Modules.PurchaseInventory.Tests.csproj" />
   <Project Path="Erp.Modules.TPM/Erp.Modules.TPM.csproj" Id="05da115a-efd2-40c0-a257-3f4dac91e66e" />
   <Project Path="Erp.Web/Erp.Web.csproj" />
 </Solution>

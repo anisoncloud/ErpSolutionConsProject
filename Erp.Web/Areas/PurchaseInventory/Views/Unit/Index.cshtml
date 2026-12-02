@@ -1,0 +1,36 @@
+@model List<Erp.Modules.PurchaseInventory.DTOs.UnitOfMeasureDto>
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Units of measure";
+    var canManage = (await Auth.AuthorizeAsync(User, Erp.Modules.PurchaseInventory.Security.PurchaseInventoryPermissions.ProductManage)).Succeeded;
+    var editing = (Erp.Modules.PurchaseInventory.DTOs.UnitOfMeasureDto)ViewBag.Editing;
+}
+<h5>Units of measure</h5>
+<hr />
+<partial name="_Alerts" />
+@if (canManage)
+{
+    <form method="post" asp-action="Save" class="row g-2 mb-3" style="max-width:40rem">
+        <input type="hidden" name="Id" value="@editing.Id" />
+        <div class="col-md-3"><input name="Code" class="form-control" placeholder="Code" value="@editing.Code" /></div>
+        <div class="col-md-5"><input name="Name" class="form-control" placeholder="Name" value="@editing.Name" /></div>
+        <div class="col-md-2 form-check pt-2 ms-2">
+            <input type="checkbox" name="IsActive" value="true" class="form-check-input" @(editing.IsActive ? "checked" : "") />
+            <input type="hidden" name="IsActive" value="false" /><label class="form-check-label">Active</label>
+        </div>
+        <div class="col-auto"><button class="btn btn-primary">@(editing.Id == 0 ? "Add" : "Save")</button></div>
+    </form>
+}
+<table class="table table-sm table-hover align-middle" style="max-width:40rem">
+    <thead><tr><th>Code</th><th>Name</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var u in Model)
+    {
+        <tr class="@(u.IsActive ? "" : "text-muted")">
+            <td>@u.Code</td><td>@u.Name</td><td>@(u.IsActive ? "Active" : "Inactive")</td>
+            <td class="text-end">@if (canManage) { <a class="btn btn-warning btn-sm p-1" asp-action="Index" asp-route-edit="@u.Id">Edit</a> }</td>
+        </tr>
+    }
+    </tbody>
+</table>

@@ -1,0 +1,98 @@
+@model Erp.Modules.PurchaseInventory.DTOs.ComparisonDto
+@using Erp.Modules.PurchaseInventory.Enums
+@using Erp.Modules.PurchaseInventory.Security
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    var rfq = (Erp.Modules.PurchaseInventory.DTOs.RfqDetailsDto)ViewBag.Rfq;
+    ViewData["Title"] = "Compare " + rfq.Number;
+    var canAward = (await Auth.AuthorizeAsync(User, PurchaseInventoryPermissions.RfqAward)).Succeeded;
+    var open = rfq.Status is RfqStatus.Sent or RfqStatus.Closed;
+}
+<div class="d-flex align-items-center mb-2">
+    <h5 class="mb-0">Compare quotations - @rfq.Number @rfq.Title <span class="badge text-bg-secondary">@rfq.Status</span></h5>
+    <div class="ms-auto"><a class="btn btn-outline-secondary btn-sm" asp-action="Details" asp-route-id="@Model.RfqId">Back</a></div>
+</div>
+<hr />
+<partial name="_Alerts" />
+@if (Model.Quotations.Count == 0)
+{
+    <div class="text-muted">No quotation has been recorded yet.</div>
+}
+else
+{
+    <div class="table-responsive">
+    <table class="table table-sm table-bordered align-middle">
+        <thead>
+            <tr>
+                <th>Product</th><th class="text-end">Qty</th>
+                @foreach (var q in Model.Quotations)
+                {
+                    <th class="text-center @(q.Status == QuotationStatus.Rejected ? "text-muted" : "")">
+                        @q.SupplierName
+                        @if (q.Status == QuotationStatus.Awarded) { <span class="badge text-bg-success">selected</span> }
+                        @if (q.Status == QuotationStatus.Rejected) { <span class="badge text-bg-secondary">rejected</span> }
+                        @if (q.IsExpired) { <span class="badge text-bg-warning">expired</span> }
+                    </th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+        @foreach (var l in Model.Lines)
+        {
+            <tr>
+                <td>@l.Product</td><td class="text-end">@l.Quantity.ToString("N2") @l.UnitCode</td>
+                @foreach (var q in Model.Quotations)
+                {
+                    if (l.Cells.TryGetValue(q.QuotationId, out var c))
+                    {
+                        <td class="text-end @(c.IsLowestPrice ? "table-success fw-semibold" : "")">@c.UnitPrice.ToString("N2")<div class="small text-muted">@c.Total.ToString("N2")</div></td>
+                    }
+                    else { <td class="text-center text-muted">not quoted</td> }
+                }
+            </tr>
+        }
+        </tbody>
+        <tfoot>
+            <tr class="fw-semibold"><td colspan="2" class="text-end">Total</td>
+                @foreach (var q in Model.Quotations)
+                {
+                    <td class="text-end @(q.IsLowestTotal ? "table-success" : "")">@q.Total.ToString("N2")@if (!q.CoversAllLines) { <div class="small text-danger">incomplete</div> }</td>
+                }
+            </tr>
+            <tr><td colspan="2" class="text-end">Payment terms</td>@foreach (var q in Model.Quotations) { <td class="text-end">@q.PaymentTermsDays days</td> }</tr>
+            <tr><td colspan="2" class="text-end">Lead time</td>@foreach (var q in Model.Quotations) { <td class="text-end">@q.LeadTimeDays days</td> }</tr>
+            <tr><td colspan="2" class="text-end">Valid until</td>@foreach (var q in Model.Quotations) { <td class="text-end">@q.ValidUntil?.ToString("yyyy-MM-dd")</td> }</tr>
+            @if (canAward && open)
+            {
+                <tr><td colspan="2"></td>
+                @foreach (var q in Model.Quotations)
+                {
+                    <td class="text-center">
+                    @if (q.Status == QuotationStatus.Received)
+                    {
+                        <button type="button" class="btn btn-success btn-sm" onclick="document.getElementById('award-@q.QuotationId').classList.toggle('d-none')" disabled="@(!q.CoversAllLines || q.IsExpired)">Select</button>
+                    }
+                    </td>
+                }
+                </tr>
+            }
+        </tfoot>
+    </table>
+    </div>
+    <div class="form-text mb-3">Green = lowest price. The lowest total is marked only among quotations that cover every product and have not expired.</div>
+
+    @if (canAward && open)
+    {
+        @foreach (var q in Model.Quotations.Where(x => x.Status == QuotationStatus.Received))
+        {
+            <form id="award-@q.QuotationId" asp-action="Award" method="post" class="d-none card card-body mb-2" style="max-width:40rem">
+                <input type="hidden" name="id" value="@Model.RfqId" /><input type="hidden" name="quotationId" value="@q.QuotationId" />
+                <label class="form-label">Why select @q.SupplierName (total @q.Total.ToString("N2"))?@if (!q.IsLowestTotal) { <span class="text-danger"> This is not the lowest total, so explain the choice.</span> }</label>
+                <input name="reason" class="form-control mb-2" />
+                <div><button class="btn btn-success btn-sm" onclick="return confirm('Select this supplier? The other quotations will be rejected.')">Confirm selection</button></div>
+            </form>
+        }
+    }
+    @if (rfq.Status == RfqStatus.Awarded) { <div class="alert alert-success">Selected because: @rfq.AwardReason (@rfq.AwardedBy)</div> }
+}

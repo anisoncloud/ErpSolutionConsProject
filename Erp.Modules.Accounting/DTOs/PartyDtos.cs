@@ -19,6 +19,8 @@ namespace Erp.Modules.Accounting.DTOs
         public int ControlAccountId { get; set; }
         public string? ControlAccountName { get; set; }
         public bool IsActive { get; set; } = true;
+        /// <summary>Set when the customer came from, or was linked to, a CRM company.</summary>
+        public int? CrmCompanyId { get; set; }
         /// <summary>Charges not yet settled, less unallocated credits (the party's advances). Negative = we hold their money.</summary>
         public decimal Balance { get; set; }
     }

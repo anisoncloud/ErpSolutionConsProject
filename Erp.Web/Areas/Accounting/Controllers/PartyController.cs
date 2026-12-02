@@ -14,14 +14,65 @@ namespace Erp.Web.Areas.Accounting.Controllers
     public class PartyController : Controller
     {
         private readonly IPartyService _parties;
+        private readonly ICrmPartyImportService _crm;
+        private readonly Erp.Core.Contracts.Accounting.ICustomerPartyService _customers;
 
-        public PartyController(IPartyService parties) => _parties = parties;
+        public PartyController(IPartyService parties, ICrmPartyImportService crm, Erp.Core.Contracts.Accounting.ICustomerPartyService customers)
+        {
+            _parties = parties;
+            _crm = crm;
+            _customers = customers;
+        }
 
         [HttpGet]
         public async Task<IActionResult> Index(PartyKind kind = PartyKind.Customer)
         {
             ViewBag.Kind = kind;
+            ViewBag.CrmAvailable = kind == PartyKind.Customer && _crm.IsCrmAvailable;
             return View(await _parties.ListAsync(kind));
+        }
+
+        // ---- Customers from CRM (only offered when the CRM module is installed; manual entry always works) ----
+
+        [HttpGet, Authorize(Policy = AccountingPermissions.AccountManage)]
+        public async Task<IActionResult> CrmImport(string? term, CancellationToken ct)
+        {
+            if (!_crm.IsCrmAvailable) { TempData["Error"] = "The CRM module is not available. Add customers by hand."; return RedirectToAction(nameof(Index)); }
+            ViewBag.Term = term;
+            return View(await _crm.SearchAsync(term, ct));
+        }
+
+        [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = AccountingPermissions.AccountManage)]
+        public async Task<IActionResult> CrmImport(int companyId, string? term, CancellationToken ct)
+        {
+            try
+            {
+                var r = await _customers.EnsureFromCrmAsync(companyId, ct);
+                var text = r.Outcome switch
+                {
+                    Erp.Core.Contracts.Accounting.EnsurePartyOutcome.Created => "Customer created from CRM.",
+                    Erp.Core.Contracts.Accounting.EnsurePartyOutcome.Linked => "Linked to the existing customer with the same name.",
+                    Erp.Core.Contracts.Accounting.EnsurePartyOutcome.AlreadyExisted => "This CRM company is already a customer here.",
+                    _ => r.Message ?? "Needs review."
+                };
+                TempData[r.Outcome == Erp.Core.Contracts.Accounting.EnsurePartyOutcome.NeedsReview ? "Error" : "Success"] = text;
+            }
+            catch (AccountingDomainException ex) { TempData["Error"] = ex.Message; }
+            return RedirectToAction(nameof(CrmImport), new { term });
+        }
+
+        [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = AccountingPermissions.AccountManage)]
+        public async Task<IActionResult> CrmSync(CancellationToken ct)
+        {
+            try
+            {
+                var s = await _crm.SyncAllAsync(ct);
+                var text = $"CRM sync: {s.Created} created, {s.Linked} linked, {s.Updated} refreshed, {s.NeedsReview} need review, {s.Failed} failed.";
+                if (s.Messages.Count > 0) text += " " + string.Join(" | ", s.Messages.Take(5));
+                TempData[s.NeedsReview + s.Failed > 0 ? "Error" : "Success"] = text;
+            }
+            catch (AccountingDomainException ex) { TempData["Error"] = ex.Message; }
+            return RedirectToAction(nameof(Index), new { kind = PartyKind.Customer });
         }
 
         [HttpGet, Authorize(Policy = AccountingPermissions.AccountManage)]

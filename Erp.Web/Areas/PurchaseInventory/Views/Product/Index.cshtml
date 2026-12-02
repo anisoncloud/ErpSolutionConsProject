@@ -1,0 +1,41 @@
+@model List<Erp.Modules.PurchaseInventory.DTOs.ProductDto>
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Products";
+    var canManage = (await Auth.AuthorizeAsync(User, Erp.Modules.PurchaseInventory.Security.PurchaseInventoryPermissions.ProductManage)).Succeeded;
+    var cats = (List<Erp.Modules.PurchaseInventory.DTOs.CategoryDto>)ViewBag.Categories;
+}
+<div class="d-flex align-items-center mb-2">
+    <h5 class="mb-0">Products</h5>
+    <div class="ms-auto">@if (canManage) { <a class="btn btn-primary btn-sm" asp-action="Create">New product</a> }</div>
+</div>
+<hr />
+<partial name="_Alerts" />
+<form method="get" class="row g-2 mb-3">
+    <div class="col-md-4"><input name="term" value="@ViewBag.Term" class="form-control form-control-sm" placeholder="Search code, name or barcode" /></div>
+    <div class="col-md-3">
+        <select name="categoryId" class="form-select form-select-sm">
+            <option value="">All categories</option>
+            @foreach (var c in cats) { <option value="@c.Id" selected="@(ViewBag.CategoryId == c.Id)">@(new string('-', c.Depth * 2) + (c.Depth > 0 ? " " : "") + c.Name)</option> }
+        </select>
+    </div>
+    <div class="col-auto"><button class="btn btn-outline-primary btn-sm">Search</button></div>
+</form>
+<table class="table table-sm table-hover align-middle">
+    <thead><tr><th>Code</th><th>Name</th><th>Category</th><th>Unit</th><th class="text-end">Purchase price</th><th class="text-end">Sale price</th><th class="text-end">Suppliers</th><th>Status</th></tr></thead>
+    <tbody>
+    @foreach (var p in Model)
+    {
+        <tr class="@(p.IsActive ? "" : "text-muted")">
+            <td>@p.Code</td>
+            <td><a asp-action="Details" asp-route-id="@p.Id">@p.Name</a>@if (!p.IsStocked) { <span class="badge text-bg-light border ms-1">service</span> }</td>
+            <td>@p.CategoryName</td><td>@p.UnitCode</td>
+            <td class="text-end">@p.PurchasePrice.ToString("N2")</td><td class="text-end">@p.SalePrice.ToString("N2")</td>
+            <td class="text-end">@p.SupplierCount</td>
+            <td>@(p.IsActive ? "Active" : "Inactive")</td>
+        </tr>
+    }
+    @if (Model.Count == 0) { <tr><td colspan="8" class="text-muted">No products found.</td></tr> }
+    </tbody>
+</table>

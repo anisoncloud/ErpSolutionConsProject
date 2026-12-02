@@ -9,6 +9,7 @@ using Erp.Modules.Accounting.Repositories;
 using Erp.Modules.CRM.Repositories;
 using Erp.Modules.HRM.Entities;
 using Erp.Modules.HRM.Repositories;
+using Erp.Modules.PurchaseInventory.Repositories;
 using Erp.Modules.TPM.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -18,7 +19,7 @@ using System.Text;
 
 namespace Erp.Infrastructure.Data
 {
-    public class UnitOfWork : IHrmUnitOfWork, ITpmUnitOfWork, ICrmUnitOfWork, IAccountingUnitOfWork, IDisposable
+    public class UnitOfWork : IHrmUnitOfWork, ITpmUnitOfWork, ICrmUnitOfWork, IAccountingUnitOfWork, IPurchaseInventoryUnitOfWork, IDisposable
     {
         private readonly AppDbContext _context;
         private IDbContextTransaction? _transaction;
@@ -59,6 +60,24 @@ namespace Erp.Infrastructure.Data
         public IGenericRepository<BankMatch> BankMatches => _bankMatches ??= new GenericRepository<BankMatch>(_context);
         public IGenericRepository<Cheque> Cheques => _cheques ??= new GenericRepository<Cheque>(_context);
         public IGenericRepository<BankReconciliation> BankReconciliations => _bankReconciliations ??= new GenericRepository<BankReconciliation>(_context);
+        private IGenericRepository<Erp.Modules.PurchaseInventory.Entities.UnitOfMeasure>? _piUnits;
+        private IGenericRepository<Erp.Modules.PurchaseInventory.Entities.ProductCategory>? _piCategories;
+        private IGenericRepository<Erp.Modules.PurchaseInventory.Entities.Product>? _piProducts;
+        private IGenericRepository<Erp.Modules.PurchaseInventory.Entities.ProductPrice>? _piPrices;
+        private IGenericRepository<Erp.Modules.PurchaseInventory.Entities.SupplierProduct>? _piSupplierProducts;
+        public IGenericRepository<Erp.Modules.PurchaseInventory.Entities.UnitOfMeasure> UnitsOfMeasure => _piUnits ??= new GenericRepository<Erp.Modules.PurchaseInventory.Entities.UnitOfMeasure>(_context);
+        public IGenericRepository<Erp.Modules.PurchaseInventory.Entities.ProductCategory> ProductCategories => _piCategories ??= new GenericRepository<Erp.Modules.PurchaseInventory.Entities.ProductCategory>(_context);
+        public IGenericRepository<Erp.Modules.PurchaseInventory.Entities.Product> Products => _piProducts ??= new GenericRepository<Erp.Modules.PurchaseInventory.Entities.Product>(_context);
+        public IGenericRepository<Erp.Modules.PurchaseInventory.Entities.ProductPrice> ProductPrices => _piPrices ??= new GenericRepository<Erp.Modules.PurchaseInventory.Entities.ProductPrice>(_context);
+        public IGenericRepository<Erp.Modules.PurchaseInventory.Entities.SupplierProduct> SupplierProducts => _piSupplierProducts ??= new GenericRepository<Erp.Modules.PurchaseInventory.Entities.SupplierProduct>(_context);
+        private IGenericRepository<Erp.Modules.PurchaseInventory.Entities.Rfq>? _piRfqs;
+        private IGenericRepository<Erp.Modules.PurchaseInventory.Entities.PiSequence>? _piSequences;
+        public IGenericRepository<Erp.Modules.PurchaseInventory.Entities.Rfq> Rfqs => _piRfqs ??= new GenericRepository<Erp.Modules.PurchaseInventory.Entities.Rfq>(_context);
+        public IGenericRepository<Erp.Modules.PurchaseInventory.Entities.PiSequence> PiSequences => _piSequences ??= new GenericRepository<Erp.Modules.PurchaseInventory.Entities.PiSequence>(_context);
+        private IGenericRepository<Erp.Modules.PurchaseInventory.Entities.PurchaseRequisition>? _piRequisitions;
+        private IGenericRepository<Erp.Modules.PurchaseInventory.Entities.PurchaseOrder>? _piOrders;
+        public IGenericRepository<Erp.Modules.PurchaseInventory.Entities.PurchaseRequisition> Requisitions => _piRequisitions ??= new GenericRepository<Erp.Modules.PurchaseInventory.Entities.PurchaseRequisition>(_context);
+        public IGenericRepository<Erp.Modules.PurchaseInventory.Entities.PurchaseOrder> PurchaseOrders => _piOrders ??= new GenericRepository<Erp.Modules.PurchaseInventory.Entities.PurchaseOrder>(_context);
         private IPartyRepository? _parties;
         private IOpenItemRepository? _openItems;
         private IGenericRepository<Allocation>? _allocations;

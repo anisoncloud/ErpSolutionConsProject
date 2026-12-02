@@ -1,0 +1,61 @@
+@model Erp.Modules.PurchaseInventory.DTOs.OrderEditDto
+@using Erp.Modules.PurchaseInventory.DTOs
+@{
+    Layout = "_Layout";
+    var isEdit = Model.Id != 0;
+    ViewData["Title"] = isEdit ? "Edit order " + Model.Number : "New purchase order";
+    var products = (List<ProductDto>)ViewBag.Products;
+    var suppliers = (List<SupplierOptionDto>)ViewBag.Suppliers;
+}
+<h5>@ViewData["Title"]</h5>
+<hr />
+@if (!string.IsNullOrEmpty(Model.RejectionReason)) { <div class="alert alert-warning">Sent back by the approver: @Model.RejectionReason</div> }
+<form method="post" asp-action="@(isEdit ? "Edit" : "Create")" asp-route-id="@(isEdit ? Model.Id : null)" class="row g-3" style="max-width:56rem">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <div class="col-md-6">
+        <label asp-for="SupplierId" class="form-label">Supplier</label>
+        <select asp-for="SupplierId" class="form-select" asp-items="@(new SelectList(suppliers, "Id", "Name", Model.SupplierId))"><option value="0">-- choose --</option></select>
+    </div>
+    <div class="col-md-3"><label asp-for="ExpectedDate" class="form-label">Expected delivery</label><input asp-for="ExpectedDate" type="date" value="@Model.ExpectedDate.ToString("yyyy-MM-dd")" class="form-control" /></div>
+    <div class="col-md-3"><label asp-for="PaymentTermsDays" class="form-label">Payment terms (days)</label><input asp-for="PaymentTermsDays" class="form-control" /></div>
+    <div class="col-12"><label asp-for="DeliveryAddress" class="form-label">Delivery address</label><input asp-for="DeliveryAddress" class="form-control" /></div>
+    <div class="col-12"><label asp-for="Notes" class="form-label"></label><input asp-for="Notes" class="form-control" /></div>
+    <div class="col-12">
+        <h6>Products</h6>
+        <table class="table table-sm align-middle">
+            <thead><tr><th>Product</th><th style="width:8rem">Quantity</th><th style="width:9rem">Unit price</th></tr></thead>
+            <tbody>
+            @for (var i = 0; i < Model.Lines.Count; i++)
+            {
+                var line = Model.Lines[i];
+                <tr>
+                    <td>
+                        @if (line.RequisitionLineId != null)
+                        {
+                            @* A line that came from a requisition keeps its product; only quantity and price can change. *@
+                            var p = products.FirstOrDefault(x => x.Id == line.ProductId);
+                            <input type="hidden" name="Lines[@i].ProductId" value="@line.ProductId" />
+                            <input type="hidden" name="Lines[@i].RequisitionLineId" value="@line.RequisitionLineId" />
+                            <span>@p?.Code - @p?.Name</span> <span class="badge text-bg-light border">from requisition</span>
+                        }
+                        else
+                        {
+                            <select name="Lines[@i].ProductId" class="form-select form-select-sm">
+                                <option value="0">-- none --</option>
+                                @foreach (var p in products) { <option value="@p.Id" selected="@(p.Id == line.ProductId)">@p.Code - @p.Name (@p.UnitCode)</option> }
+                            </select>
+                        }
+                    </td>
+                    <td><input name="Lines[@i].Quantity" value="@line.Quantity" class="form-control form-control-sm" /></td>
+                    <td><input name="Lines[@i].UnitPrice" value="@line.UnitPrice" class="form-control form-control-sm" /></td>
+                </tr>
+            }
+            </tbody>
+        </table>
+        <div class="form-text">Leave unused rows on "none". Quantities on lines from a requisition cannot go above what the requisition still has open.</div>
+    </div>
+    <div class="col-12 d-flex gap-2">
+        <button class="btn btn-primary">Save draft</button>
+        <a class="btn btn-outline-secondary" asp-action="@(isEdit ? "Details" : "Index")" asp-route-id="@(isEdit ? Model.Id : null)">Cancel</a>
+    </div>
+</form>

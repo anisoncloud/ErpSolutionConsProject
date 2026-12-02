@@ -70,6 +70,37 @@ namespace Erp.Web.Areas.CRM.Controllers
                 return View(vm);
             }
         }
+        [HttpGet]
+        public async Task<IActionResult> Edit(int id)
+        {
+            var dto = await _crmCompanyService.GetForEditAsync(id);
+            if (dto is null) return NotFound();
+            await PopulaeDropDowns();
+            return View(new CompanyFormViewModel
+            {
+                Id = id, Name = dto.Name, Description = dto.Description, MotherCompanyId = dto.MotherCompanyId,
+                CompanyEmail = dto.CompanyEmail, CompanyPhone = dto.CompanyPhone, CompanyAddress = dto.CompanyAddress, IsCustomer = dto.IsCustomer
+            });
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> Edit(int id, CompanyFormViewModel vm)
+        {
+            if (!ModelState.IsValid) { await PopulaeDropDowns(); return View(vm); }
+            try
+            {
+                await _crmCompanyService.UpdateCompany(id, vm.ToCreateDto());
+                TempData["Success"] = $"Company '{vm.Name}' updated.";
+                return RedirectToAction(nameof(Index));
+            }
+            catch (InvalidOperationException ex)
+            {
+                ModelState.AddModelError(nameof(vm.Name), ex.Message);
+                await PopulaeDropDowns();
+                return View(vm);
+            }
+        }
+
         private async Task PopulaeDropDowns()
         {
             ViewBag.MotherCompanies = await _motherCompanyService.GetMotherCompanyAsync();

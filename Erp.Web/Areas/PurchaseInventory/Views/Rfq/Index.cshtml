@@ -1,0 +1,41 @@
+@model List<Erp.Modules.PurchaseInventory.DTOs.RfqListItemDto>
+@using Erp.Modules.PurchaseInventory.Enums
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Requests for quotation";
+    var canManage = (await Auth.AuthorizeAsync(User, Erp.Modules.PurchaseInventory.Security.PurchaseInventoryPermissions.RfqManage)).Succeeded;
+    var status = (RfqStatus?)ViewBag.Status;
+}
+<div class="d-flex align-items-center mb-2">
+    <h5 class="mb-0">Requests for quotation</h5>
+    <div class="ms-auto">@if (canManage) { <a class="btn btn-primary btn-sm" asp-action="Create">New RFQ</a> }</div>
+</div>
+<hr />
+<partial name="_Alerts" />
+<form method="get" class="row g-2 mb-3">
+    <div class="col-md-4"><input name="term" value="@ViewBag.Term" class="form-control form-control-sm" placeholder="Search number or title" /></div>
+    <div class="col-md-3">
+        <select name="status" class="form-select form-select-sm">
+            <option value="">All statuses</option>
+            @foreach (var s in Enum.GetValues<RfqStatus>()) { <option value="@s" selected="@(status == s)">@s</option> }
+        </select>
+    </div>
+    <div class="col-auto"><button class="btn btn-outline-primary btn-sm">Search</button></div>
+</form>
+<table class="table table-sm table-hover align-middle">
+    <thead><tr><th>Number</th><th>Title</th><th>Status</th><th>Due</th><th class="text-end">Products</th><th class="text-end">Suppliers</th><th class="text-end">Quotations</th></tr></thead>
+    <tbody>
+    @foreach (var r in Model)
+    {
+        <tr>
+            <td><a asp-action="Details" asp-route-id="@r.Id">@r.Number</a></td>
+            <td>@r.Title</td>
+            <td><span class="badge text-bg-@(r.Status switch { RfqStatus.Draft => "secondary", RfqStatus.Sent => "primary", RfqStatus.Closed => "warning", RfqStatus.Awarded => "success", _ => "dark" })">@r.Status</span></td>
+            <td>@r.ResponseDueDate.ToString("yyyy-MM-dd")</td>
+            <td class="text-end">@r.LineCount</td><td class="text-end">@r.SupplierCount</td><td class="text-end">@r.QuotationCount</td>
+        </tr>
+    }
+    @if (Model.Count == 0) { <tr><td colspan="7" class="text-muted">No RFQs found.</td></tr> }
+    </tbody>
+</table>

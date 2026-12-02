@@ -192,6 +192,8 @@ namespace Erp.Modules.Accounting.Data
             b.Property(x => x.RowVersion).IsRowVersion();
             b.HasOne(x => x.ControlAccount).WithMany().HasForeignKey(x => x.ControlAccountId).OnDelete(DeleteBehavior.Restrict);
             b.HasIndex(x => new { x.CompanyId, x.Kind, x.Code }).IsUnique().HasFilter("[IsDeleted] = 0");
+            // One party per CRM company and kind. No foreign key: CRM is optional.
+            b.HasIndex(x => new { x.CompanyId, x.Kind, x.CrmCompanyId }).IsUnique().HasFilter("[IsDeleted] = 0 AND [CrmCompanyId] IS NOT NULL");
         }
     }
 

@@ -11,6 +11,11 @@
     <h5 class="mb-0">@label</h5>
     <div class="ms-auto d-flex gap-2">
         <a class="btn btn-outline-secondary btn-sm" asp-action="Aging" asp-route-kind="@kind">Aging</a>
+        @if (canManage && ViewBag.CrmAvailable == true)
+        {
+            <a class="btn btn-outline-primary btn-sm" asp-action="CrmImport">Import from CRM</a>
+            <form asp-action="CrmSync" method="post" class="d-inline"><button class="btn btn-outline-primary btn-sm">Sync from CRM</button></form>
+        }
         @if (canManage) { <a class="btn btn-primary btn-sm" asp-action="Create" asp-route-kind="@kind">New @kind.ToString().ToLower()</a> }
     </div>
 </div>
@@ -23,7 +28,7 @@
     {
         <tr class="@(p.IsActive ? "" : "text-muted")">
             <td>@p.Code</td>
-            <td><a asp-action="Statement" asp-route-id="@p.Id">@p.Name</a></td>
+            <td><a asp-action="Statement" asp-route-id="@p.Id">@p.Name</a>@if (p.CrmCompanyId is not null) { <span class="badge text-bg-light border ms-1">CRM</span> }</td>
             <td>@p.Phone</td>
             <td>@p.PaymentTermsDays days</td>
             <td class="text-end">@(p.CreditLimit == 0 ? "" : p.CreditLimit.ToString("N2"))</td>

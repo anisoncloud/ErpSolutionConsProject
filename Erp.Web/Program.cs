@@ -1,4 +1,4 @@
-using Erp.Core.Contracts.Crm;
+﻿using Erp.Core.Contracts.Crm;
 using Erp.Core.Identity;
 using Erp.Core.Interfaces;
 using Erp.Core.Services;
@@ -6,6 +6,7 @@ using Erp.Infrastructure.Data;
 using Erp.Infrastructure.Repositories.Generic;
 using Erp.Infrastructure.Repositories.HRM;
 using Erp.Modules.Accounting.Data;
+using Erp.Modules.PurchaseInventory.Data;
 using Erp.Modules.Accounting.Repositories;
 using Erp.Modules.CRM.Repositories;
 using Erp.Modules.CRM.Services;
@@ -46,6 +47,7 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.ExpireTimeSpan = TimeSpan.FromHours(8);
 });
 builder.Services.AddAccountingModule();
+builder.Services.AddPurchaseInventoryModule();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<Erp.Modules.Accounting.Services.IAccountingUserContext, Erp.Web.Services.WebAccountingUserContext>();
 builder.Services.AddScoped<Erp.Modules.Accounting.Services.IAuditService, Erp.Modules.Accounting.Services.AuditService>();
@@ -61,6 +63,20 @@ builder.Services.AddScoped<Erp.Modules.Accounting.Services.IAccountingEventPubli
 builder.Services.AddScoped<Erp.Modules.Accounting.Services.IAuditQueryService, Erp.Modules.Accounting.Services.AuditQueryService>();
 builder.Services.AddScoped<Erp.Core.Contracts.Accounting.IAccountingIntegrationService, Erp.Modules.Accounting.Services.AccountingIntegrationService>();
 builder.Services.AddScoped<Erp.Modules.Accounting.Services.IReportService, Erp.Modules.Accounting.Services.ReportService>();
+// Purchase & Inventory. Suppliers are Accounting parties, reached through the ISupplierQuery contract.
+builder.Services.AddScoped<Erp.Core.Contracts.Accounting.ISupplierQuery, Erp.Modules.Accounting.Services.SupplierQuery>();
+builder.Services.AddScoped<Erp.Modules.PurchaseInventory.Services.IPurchaseInventoryUserContext, Erp.Web.Services.WebPurchaseInventoryUserContext>();
+builder.Services.AddScoped<Erp.Modules.PurchaseInventory.Services.IProductCatalogService, Erp.Modules.PurchaseInventory.Services.ProductCatalogService>();
+builder.Services.AddScoped<Erp.Modules.PurchaseInventory.Services.IProcurementService, Erp.Modules.PurchaseInventory.Services.ProcurementService>();
+builder.Services.AddScoped<Erp.Modules.PurchaseInventory.Services.IPurchasingService, Erp.Modules.PurchaseInventory.Services.PurchasingService>();
+// CRM customers -> Accounting parties. Accounting only sees CRM through Erp.Core contracts; ICrmCustomerQuery is optional.
+builder.Services.AddSingleton(builder.Configuration.GetSection("Accounting").Get<Erp.Modules.Accounting.Services.AccountingOptions>()
+                              ?? new Erp.Modules.Accounting.Services.AccountingOptions());
+builder.Services.AddScoped<Erp.Modules.Accounting.Services.CustomerPartyService>();
+builder.Services.AddScoped<Erp.Core.Contracts.Accounting.ICustomerPartyService>(sp => sp.GetRequiredService<Erp.Modules.Accounting.Services.CustomerPartyService>());
+builder.Services.AddScoped<Erp.Modules.Accounting.Services.ICrmPartyImportService>(sp => sp.GetRequiredService<Erp.Modules.Accounting.Services.CustomerPartyService>());
+builder.Services.AddScoped<Erp.Core.Contracts.Crm.ICrmIntegrationEventHandler<Erp.Core.Contracts.Crm.CompanyWonIntegrationEvent>, Erp.Modules.Accounting.Services.CompanyWonHandler>();
+builder.Services.AddScoped<Erp.Core.Contracts.Crm.ICrmIntegrationEventHandler<Erp.Core.Contracts.Crm.CompanyUpdatedIntegrationEvent>, Erp.Modules.Accounting.Services.CompanyUpdatedHandler>();
 builder.Services.AddHrmModule(builder.Configuration);   // services, calculator, clock, yearly background job
 // ---- Generic repository ----
 builder.Services.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>));
@@ -69,10 +85,12 @@ builder.Services.AddScoped<IHrmUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<ITpmUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<ICrmUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<IAccountingUnitOfWork, UnitOfWork>();
+builder.Services.AddScoped<Erp.Modules.PurchaseInventory.Repositories.IPurchaseInventoryUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<Erp.Core.Interfaces.IUnitOfWork>(sp => sp.GetRequiredService<IHrmUnitOfWork>());
 builder.Services.AddScoped<Erp.Core.Interfaces.IUnitOfWork>(sp => sp.GetRequiredService<ITpmUnitOfWork>());
 builder.Services.AddScoped<Erp.Core.Interfaces.IUnitOfWork>(sp => sp.GetRequiredService<ICrmUnitOfWork>());
 builder.Services.AddScoped<Erp.Core.Interfaces.IUnitOfWork>(sp => sp.GetRequiredService<IAccountingUnitOfWork>());
+builder.Services.AddScoped<Erp.Core.Interfaces.IUnitOfWork>(sp => sp.GetRequiredService<Erp.Modules.PurchaseInventory.Repositories.IPurchaseInventoryUnitOfWork>());
 
 builder.Services.AddScoped<IEmployeeService, EmployeeService>();
 builder.Services.AddScoped<ICompanyService, CompanyService>();
@@ -84,6 +102,8 @@ builder.Services.AddScoped<ITaskRevisionService, TaskRevisionService>();
 builder.Services.AddScoped<IFileStorageService, LocalFileStorageService>();
 builder.Services.AddScoped<IMotherCompanyService, MotherCompanyService>();
 builder.Services.AddScoped<ICrmCompanyService, CrmCompanyService>();
+builder.Services.AddScoped<ICrmEventPublisher, CrmEventPublisher>();
+builder.Services.AddScoped<Erp.Core.Contracts.Crm.ICrmCustomerQuery, CrmCustomerQuery>();
 builder.Services.AddScoped<ICrmContactService, CrmContactService>();
 builder.Services.AddScoped<IDomainService, DomainService>();
 builder.Services.AddScoped<ICrmLookupService, DomainService>();
@@ -122,5 +142,6 @@ using (var scope = app.Services.CreateScope())
 {
     await Erp.Infrastructure.Seed.IdentitySeeder.SeedAsync(scope.ServiceProvider);
     await Erp.Infrastructure.Seed.AccountingSeeder.SeedAsync(scope.ServiceProvider);
+    await Erp.Infrastructure.Seed.PurchaseInventorySeeder.SeedAsync(scope.ServiceProvider);
 }
 app.Run();

@@ -8,6 +8,7 @@ using System.Text;
 using Erp.Modules.HRM.Entities;
 using Erp.Modules.HRM.Data;
 using Microsoft.CodeAnalysis;
+using Erp.Modules.PurchaseInventory.Data;
 using Erp.Modules.TPM.Data;
 using Erp.Modules.TPM.Entities;
 using Erp.Modules.CRM.Data;
@@ -50,6 +51,7 @@ namespace Erp.Infrastructure.Data
             builder.ApplyTpmModule();
             builder.ApplyCrmModule();
             builder.ApplyAccountingModule();
+            builder.ApplyPurchaseInventoryModule();
         }
     }    
 

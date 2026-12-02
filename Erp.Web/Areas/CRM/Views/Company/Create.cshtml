@@ -7,7 +7,7 @@
 <hr />
 <form asp-action="Create">
     @Html.AntiForgeryToken()
-    <div asp-validation-summary="ModelOnly" class="text-bg-danger"></div>
+    <div asp-validation-summary="All" class="text-bg-danger"></div>
     <div class="mb-3">
         <label>Mother Company</label>
         <select asp-for="MotherCompanyId" class="form-control"
@@ -35,6 +35,11 @@
         <label for="exampleFormControlInput1" class="form-label">Company Address</label>
         <input asp-for="CompanyAddress" type="text" class="form-control" id="exampleFormControlInput1" placeholder="">
         <span asp-validation-for="CompanyAddress" class="text-danger small"></span>
+    </div>
+
+    <div class="form-check mb-3">
+        <input asp-for="IsCustomer" class="form-check-input" />
+        <label asp-for="IsCustomer" class="form-check-label">Customer (available to Accounting)</label>
     </div>
 
     <button type="submit" class="btn btn-primary">Create</button>

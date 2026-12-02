@@ -10,7 +10,8 @@ namespace Erp.Modules.CRM.DTOs
         int MotherCompanyId,
         string? CompanyEmail,
         string? CompanyPhone,
-        string? CompanyAddress
+        string? CompanyAddress,
+        bool IsCustomer = false
         );
     
 }

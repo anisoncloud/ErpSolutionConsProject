@@ -1,0 +1,70 @@
+@model Erp.Modules.PurchaseInventory.DTOs.QuotationEditDto
+@using Erp.Modules.PurchaseInventory.Enums
+@{
+    Layout = "_Layout";
+    var isNew = Model.Id == 0;
+    ViewData["Title"] = "Quotation - " + Model.SupplierName;
+    var readOnly = Model.Status != QuotationStatus.Received;
+}
+<h5>Quotation: @Model.SupplierName @if (readOnly) { <span class="badge text-bg-secondary">@Model.Status</span> }</h5>
+<hr />
+<partial name="_Alerts" />
+<form method="post" asp-action="Quotation" asp-route-id="@Model.RfqId" class="row g-3" style="max-width:56rem">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <input type="hidden" name="Id" value="@Model.Id" /><input type="hidden" name="SupplierId" value="@Model.SupplierId" />
+    <fieldset class="row g-3" disabled="@readOnly">
+        <div class="col-md-3"><label class="form-label">Supplier reference</label><input name="Reference" value="@Model.Reference" class="form-control" /></div>
+        <div class="col-md-3"><label class="form-label">Quotation date</label><input type="date" name="QuotationDate" value="@Model.QuotationDate.ToString("yyyy-MM-dd")" class="form-control" /></div>
+        <div class="col-md-3"><label class="form-label">Valid until</label><input type="date" name="ValidUntil" value="@Model.ValidUntil?.ToString("yyyy-MM-dd")" class="form-control" /></div>
+        <div class="col-md-3"></div>
+        <div class="col-md-3"><label class="form-label">Payment terms (days)</label><input name="PaymentTermsDays" value="@Model.PaymentTermsDays" class="form-control" /></div>
+        <div class="col-md-3"><label class="form-label">Lead time (days)</label><input name="LeadTimeDays" value="@Model.LeadTimeDays" class="form-control" /></div>
+        <div class="col-md-6"><label class="form-label">Notes</label><input name="Notes" value="@Model.Notes" class="form-control" /></div>
+
+        <div class="col-12">
+            <table class="table table-sm align-middle">
+                <thead><tr><th>Product</th><th class="text-end">Requested</th><th style="width:9rem">Unit price</th><th style="width:8rem">Quantity</th><th>Remarks</th></tr></thead>
+                <tbody>
+                @for (var i = 0; i < Model.Lines.Count; i++)
+                {
+                    var l = Model.Lines[i];
+                    <tr>
+                        <td>@l.ProductLabel<input type="hidden" name="Lines[@i].RfqLineId" value="@l.RfqLineId" /><input type="hidden" name="Lines[@i].RfqQuantity" value="@l.RfqQuantity" /></td>
+                        <td class="text-end">@l.RfqQuantity.ToString("N2")</td>
+                        <td><input name="Lines[@i].UnitPrice" value="@l.UnitPrice" class="form-control form-control-sm" placeholder="not quoted" /></td>
+                        <td><input name="Lines[@i].Quantity" value="@l.Quantity" class="form-control form-control-sm" /></td>
+                        <td><input name="Lines[@i].Remarks" value="@l.Remarks" class="form-control form-control-sm" /></td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+            <div class="form-text">Leave the price blank for a product the supplier did not quote. A quotation that misses a product cannot be selected.</div>
+        </div>
+    </fieldset>
+    <div class="col-12 d-flex gap-2">
+        @if (!readOnly) { <button class="btn btn-primary">@(isNew ? "Record quotation" : "Save changes")</button> }
+        <a class="btn btn-outline-secondary" asp-action="Details" asp-route-id="@Model.RfqId">Back</a>
+    </div>
+</form>
+
+@if (!isNew)
+{
+    <h6 class="mt-4">Negotiation log</h6>
+    <ul class="list-group mb-3" style="max-width:48rem">
+        @foreach (var n in Model.NegotiationNotes)
+        {
+            <li class="list-group-item @(n.IsSystem ? "text-muted" : "")">
+                <div class="small text-muted">@n.At.ToLocalTime().ToString("yyyy-MM-dd HH:mm") @n.By</div>
+                @n.Text
+            </li>
+        }
+    </ul>
+    @if (!readOnly)
+    {
+        <form method="post" asp-action="Note" asp-route-id="@Model.RfqId" class="d-flex gap-2" style="max-width:48rem">
+            <input type="hidden" name="quotationId" value="@Model.Id" />
+            <input name="text" class="form-control form-control-sm" placeholder="Add a note: counter-offer, discount asked, call outcome" />
+            <button class="btn btn-outline-primary btn-sm text-nowrap">Add note</button>
+        </form>
+    }
+}

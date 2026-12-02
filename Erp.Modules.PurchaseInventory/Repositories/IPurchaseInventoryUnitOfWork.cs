@@ -1,0 +1,18 @@
+using Erp.Core.Interfaces;
+using Erp.Modules.PurchaseInventory.Entities;
+
+namespace Erp.Modules.PurchaseInventory.Repositories
+{
+    public interface IPurchaseInventoryUnitOfWork : IUnitOfWork
+    {
+        IGenericRepository<UnitOfMeasure> UnitsOfMeasure { get; }
+        IGenericRepository<ProductCategory> ProductCategories { get; }
+        IGenericRepository<Product> Products { get; }
+        IGenericRepository<ProductPrice> ProductPrices { get; }
+        IGenericRepository<SupplierProduct> SupplierProducts { get; }
+        IGenericRepository<Rfq> Rfqs { get; }
+        IGenericRepository<PiSequence> PiSequences { get; }
+        IGenericRepository<PurchaseRequisition> Requisitions { get; }
+        IGenericRepository<PurchaseOrder> PurchaseOrders { get; }
+    }
+}

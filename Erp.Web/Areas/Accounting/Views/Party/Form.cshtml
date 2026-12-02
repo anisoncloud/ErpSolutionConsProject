@@ -11,6 +11,10 @@
 <form method="post" asp-action="@(isEdit ? "Edit" : "Create")" class="row g-3" style="max-width:48rem">
     <div asp-validation-summary="All" class="text-danger"></div>
     <input type="hidden" asp-for="Id" /><input type="hidden" asp-for="Kind" />
+    @if (Model.CrmCompanyId is not null)
+    {
+        <div class="col-12"><div class="form-text">Linked to CRM company #@Model.CrmCompanyId. Name and contact details are refreshed from CRM when it changes; credit limit, terms, TIN/BIN and the control account stay here.</div></div>
+    }
     <div class="col-md-4"><label asp-for="Code" class="form-label"></label><input asp-for="Code" class="form-control" /></div>
     <div class="col-md-8"><label asp-for="Name" class="form-label"></label><input asp-for="Name" class="form-control" /></div>
     <div class="col-12">

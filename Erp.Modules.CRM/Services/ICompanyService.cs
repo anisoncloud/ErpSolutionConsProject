@@ -12,5 +12,7 @@ namespace Erp.Modules.CRM.Services
         Task<IEnumerable<CompanyDto>> GetAllCompanys();
         Task<PagedResult<CompanyListItemDto>> GetAllCompanyListAsync(GridQueryParameters parameters);
         Task<IEnumerable<CompanyDto>> GetCompaniesWithContactsAsync();
+        Task<CompanyCreateDto?> GetForEditAsync(int id);
+        Task UpdateCompany(int id, CompanyCreateDto dto);
     }
 }

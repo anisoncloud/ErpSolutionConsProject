@@ -29,6 +29,7 @@
             <sortable-th column="NormalizedName" display-text="NormalizedName"
                          current-sort-column="@Model.SortColumn"
                          current-sort-direction="@Model.SortDirection" />
+            <th></th>
         </tr>
     </thead>
     <tbody>
@@ -43,6 +44,7 @@
                 <td>@emp.CompanyEmail</td>
                 <td>@emp.CompanyPhone</td>
                 <td>@emp.NormalizedName</td>
+                <td><a asp-action="Edit" asp-route-id="@emp.Id">Edit</a></td>
             </tr>
         }
     </tbody>
