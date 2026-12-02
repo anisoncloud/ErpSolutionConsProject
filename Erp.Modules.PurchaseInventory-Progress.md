@@ -12,9 +12,9 @@ Same working rules as Accounting: update this file after every step (what was do
 
 | # | Slice | Status |
 |---|---|---|
-| 1 | Skeleton, product categories, units, products, price history, product-supplier links | Done (migration generated, not applied) |
-| 2 | RFQ, quotation, comparison, negotiation, award | Done (migration generated, not applied) |
-| 3 | Requisition + approval, purchase order, order tracking | Done (migration generated, not applied) |
+| 1 | Skeleton, product categories, units, products, price history, product-supplier links | Done (migration applied 2026-12-02) |
+| 2 | RFQ, quotation, comparison, negotiation, award | Done (migration applied 2026-12-02) |
+| 3 | Requisition + approval, purchase order, order tracking | Done (migration applied 2026-12-02) |
 | 4 | Warehouses, goods receipt, inspection, GRN, stock movements and balances | Not started |
 | 5 | Stock issue, adjustments, stock reports | Not started |
 | 6 | Accounting integration: supplier invoice from receipt, 3-way match, events | Not started |
@@ -43,14 +43,14 @@ Same working rules as Accounting: update this file after every step (what was do
 - **Fix (slice 2):** saving a new RFQ returned the id before the insert, so it redirected to id 0 ("not found"). All three create paths now save first. (Found while writing slice 3.)
 - Permissions: `PI.Requisition.View/Manage/Approve`, `PI.Order.View/Manage/Approve`, `PI.Approval.Self`.
 - UI: requisition list/form/details, order list with "Open" and "Overdue" filters and received-% bar, order form/details/print view, "Create purchase order" on an awarded RFQ and on an approved requisition, dashboard links.
-- Migration `AddPurchasing` (4 tables in `pi`), **not yet applied**. 44 tests pass in `Erp.Modules.PurchaseInventory.Tests` (21 new). Web UI not exercised in a browser. Not committed.
+- Migration `AddPurchasing` (4 tables in `pi`), applied to the local database on 2026-12-02. 44 tests pass in `Erp.Modules.PurchaseInventory.Tests` (21 new). Web UI not exercised in a browser. Not committed.
 
 ### 2026-12-02 (slice 2: RFQ, quotations, comparison, negotiation, award)
 - Aggregate `Rfq` (Draft, Sent, Closed, Awarded, Cancelled) with `RfqLine`, `RfqSupplier`, `SupplierQuotation`, `QuotationLine`, `NegotiationNote`, and `PiSequence` for gap-free numbers. All rules live on the aggregate: draft-only edits, one quotation per invited supplier, prices and quantities positive, quotation lines must belong to the RFQ, price changes written to the negotiation log, award needs a reason, a quotation covering every line and not expired, the others are rejected.
 - `ComparisonBuilder` (pure): per-line lowest price and lowest total (only among complete, unexpired, non-rejected quotations); `ProcurementService` ties it to products and Accounting supplier names via `ISupplierQuery`. Awarding also updates (or creates) the supplier link on each product with the winning price, date and lead time, in the same transaction.
 - Permissions `PI.Rfq.View`, `PI.Rfq.Manage`, `PI.Rfq.Award` (Admin gets them on next start via the seeder).
 - UI: RFQ list, form, details, record/edit quotation with negotiation log, comparison grid with award. Dashboard link added.
-- Migration `AddProcurementRfq` (7 tables in `pi`), **not yet applied**. New project `Erp.Modules.PurchaseInventory.Tests`: 23 tests pass (rules, comparison); Accounting 238 still pass. Web UI not exercised in a browser. Not committed.
+- Migration `AddProcurementRfq` (7 tables in `pi`), applied to the local database on 2026-12-02. New project `Erp.Modules.PurchaseInventory.Tests`: 23 tests pass (rules, comparison); Accounting 238 still pass. Web UI not exercised in a browser. Not committed.
 
 ### 2026-12-02 (slice 1: skeleton and product catalog)
 - New project `Erp.Modules.PurchaseInventory` (added to the solution, Infrastructure and Web references). Entities: `UnitOfMeasure`, `ProductCategory` (tree, max 5 levels, no cycles), `Product`, `ProductPrice` (append-only history, written on create and on every price change), `SupplierProduct` (supplier link with SKU, last price, lead time, minimum quantity, one preferred supplier per product).
@@ -58,4 +58,4 @@ Same working rules as Accounting: update this file after every step (what was do
 - Contract `Erp.Core/Contracts/Accounting/SupplierContracts.cs` (`ISupplierQuery`, `SupplierLookupDto`) implemented by `Erp.Modules.Accounting/Services/SupplierQuery.cs`.
 - Wiring: `IPurchaseInventoryUnitOfWork` implemented by the shared `UnitOfWork` (generic repositories), `ApplyPurchaseInventoryModule` in `AppDbContext`, `AddPurchaseInventoryModule` (one policy per permission), `PurchaseInventorySeeder` (grants Admin, seeds 8 units and a General category on an empty catalog), `WebPurchaseInventoryUserContext`.
 - UI (Area `PurchaseInventory`): Dashboard, Categories (tree, add sub-category, activate/deactivate), Units, Products (search, category filter, details with suppliers and price history), nav link "Purchase & Inventory".
-- Migration `AddPurchaseInventoryCatalog` (5 tables in schema `pi`), **not yet applied**. Build clean. Web UI not yet exercised in a browser. Not committed.
+- Migration `AddPurchaseInventoryCatalog` (5 tables in schema `pi`), applied to the local database on 2026-12-02. Build clean. Web UI not yet exercised in a browser. Not committed.

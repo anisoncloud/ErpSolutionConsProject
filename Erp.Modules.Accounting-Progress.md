@@ -48,7 +48,7 @@ The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The so
 - Edit/Create of a CRM company silently failed when no Mother Company was chosen (non-nullable `int` on the form, validation error not shown). `MotherCompanyId` is now optional on the form (0 maps to null), and the form shows all validation errors. Verified by posting the Edit form with no Mother Company: saved and redirected. The Accounting side (customer created from "Customer" tick) still needs a logged-in check.
 
 ### 2026-12-02 (CRM customer sync, phase 3: CRM side)
-- `Company.IsCustomer` (migration `AddCompanyIsCustomer`, **not yet applied**; existing companies default to false, so tick "Customer" on the ones to sync). Company Edit screen (`GetForEditAsync`/`UpdateCompany`), "Customer" checkbox on Create/Edit.
+- `Company.IsCustomer` (migration `AddCompanyIsCustomer`, applied to the local database on 2026-12-02; existing companies default to false, so tick "Customer" on the ones to sync). Company Edit screen (`GetForEditAsync`/`UpdateCompany`), "Customer" checkbox on Create/Edit.
 - `CrmCustomerQuery` implements `ICrmCustomerQuery` (customers only, primary contact = first contact). `CrmEventPublisher` (scoped, in-process, failures logged): `CompanyWon` on create-as-customer or when flipped to customer, `CompanyUpdated` on later edits of a customer. Registered in `Program.cs`.
 - Build clean. Not exercised in a browser; no CRM tests. Next: phase 4 (apply both migrations, set `Accounting:DefaultReceivableControlAccountCode`, end-to-end check). Not committed.
 
@@ -56,7 +56,7 @@ The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The so
 - `Party.CrmCompanyId` (soft link, no FK) with `LinkCrm` / `ApplyCrmContact` (contact fields only; never credit limit, terms, TIN/BIN, control account). Unique filtered index per company + kind + CRM company.
 - `CustomerPartyService` (`ICustomerPartyService` + `ICrmPartyImportService`), `CustomerPartyMatcher` (Created / Linked by normalized name / AlreadyExisted / NeedsReview when several names match), `AccountingOptions` (`Accounting:DefaultReceivableControlAccountCode`, `DefaultCustomerPaymentTermsDays`), handlers `CompanyWonHandler` / `CompanyUpdatedHandler`.
 - UI: Party/CrmImport screen, "Sync from CRM" action, offered only when `ICrmCustomerQuery` is registered. Registered in `Program.cs`.
-- Migration `AddPartyCrmCompanyId` generated (**not yet applied** to the database). 10 new tests (`CustomerPartyTests`), 238 pass.
+- Migration `AddPartyCrmCompanyId` generated (applied to the local database on 2026-12-02 to the database). 10 new tests (`CustomerPartyTests`), 238 pass.
 - Still open: phase 3 CRM side (implement `ICrmCustomerQuery`, publish the events), phase 4 wiring and end-to-end check; set `Accounting:DefaultReceivableControlAccountCode` in config. Not committed.
 
 ### 2026-12-01 (CRM customer sync, phase 1: contracts)
