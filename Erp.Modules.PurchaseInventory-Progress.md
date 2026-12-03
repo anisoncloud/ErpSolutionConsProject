@@ -50,7 +50,7 @@ Same working rules as Accounting: update this file after every step (what was do
 - Permissions `PI.Issue.View/Manage/Post`, `PI.Adjustment.View/Manage/Approve` (Admin via seeder). Reports use `PI.Stock.View`.
 - UI: issue and adjustment list/form/details, three report screens, dashboard links, stock card links to the right document.
 - Migration `AddStockIssueAndAdjustment` (4 tables in `pi`, one index), **not yet applied**.
-- Build clean; 63 tests pass (9 new). The in-memory flow check was extended (31 checks pass). Not run against SQL Server; web UI not exercised in a browser.
+- Build clean; 63 tests pass (9 new). The in-memory flow check was extended (31 checks pass). Not run against SQL Server; web UI not exercised in a browser. Commit `1e4337c` (branch `purchase-inventory-stock`).
 
 ### 2026-12-03 (slice 4: warehouses, goods receiving, stock)
 - `Warehouse`, `GoodsReceipt` (GRN-numbered; Draft, Inspected, Posted, Cancelled, Reversed) with accepted/rejected quantities, `StockBalance` (weighted average, row version) and `StockMovement` (ledger).
