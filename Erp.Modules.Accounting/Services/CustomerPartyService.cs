@@ -15,6 +15,11 @@ namespace Erp.Modules.Accounting.Services
         /// <summary>Code of the receivable control account every CRM customer posts to. Required for creating customers from CRM.</summary>
         public string? DefaultReceivableControlAccountCode { get; set; }
         public int DefaultCustomerPaymentTermsDays { get; set; } = 30;
+        /// <summary>
+        /// Code of the payable control account suppliers created from purchase orders post to. Optional when the chart has exactly
+        /// one active payable control account (that one is used).
+        /// </summary>
+        public string? DefaultPayableControlAccountCode { get; set; }
     }
 
     public record CrmCompanyChoiceDto(CrmCustomerDto Company, int? PartyId);

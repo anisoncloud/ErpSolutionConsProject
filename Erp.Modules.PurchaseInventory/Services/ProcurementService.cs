@@ -30,24 +30,23 @@ namespace Erp.Modules.PurchaseInventory.Services
     {
         private readonly IPurchaseInventoryUnitOfWork _uow;
         private readonly IPurchaseInventoryUserContext _user;
-        private readonly ISupplierQuery? _suppliers;
+        private readonly SupplierLookup _suppliers;
 
-        public ProcurementService(IPurchaseInventoryUnitOfWork uow, IPurchaseInventoryUserContext user, ISupplierQuery? suppliers = null)
+        public ProcurementService(IPurchaseInventoryUnitOfWork uow, IPurchaseInventoryUserContext user)
         {
             _uow = uow;
             _user = user;
-            _suppliers = suppliers;
+            _suppliers = new SupplierLookup(uow);
         }
 
-        public bool SuppliersAvailable => _suppliers is not null;
+        public bool SuppliersAvailable => true;
 
         private void Require(string permission)
         {
             if (!_user.HasPermission(permission)) throw new PiDomainException("You do not have permission to do this.");
         }
 
-        private ISupplierQuery RequireSuppliers() =>
-            _suppliers ?? throw new PiDomainException("Suppliers come from Accounting, which is not available.");
+        private SupplierLookup RequireSuppliers() => _suppliers;
 
         private IQueryable<Rfq> FullRfqs() =>
             _uow.Rfqs.Query().Include(r => r.Lines).Include(r => r.Suppliers)
@@ -64,24 +63,23 @@ namespace Erp.Modules.PurchaseInventory.Services
                 .Where(p => list.Contains(p.Id)).ToDictionaryAsync(p => p.Id);
         }
 
-        private async Task<Dictionary<int, SupplierLookupDto>> SupplierNamesAsync(IEnumerable<int> ids)
+        private async Task<Dictionary<int, SupplierRef>> SupplierNamesAsync(IEnumerable<int> ids)
         {
-            var map = new Dictionary<int, SupplierLookupDto>();
+            var map = new Dictionary<int, SupplierRef>();
             var list = ids.Distinct().ToList();
-            if (_suppliers is not null && list.Count > 0)
+            if (list.Count > 0)
                 foreach (var s in await _suppliers.GetByIdsAsync(list)) map[s.Id] = s;
             return map;
         }
 
-        private static string SupplierLabel(Dictionary<int, SupplierLookupDto> names, int id) =>
+        private static string SupplierLabel(Dictionary<int, SupplierRef> names, int id) =>
             names.TryGetValue(id, out var s) ? s.Name : $"Supplier #{id}";
 
         // ------------------------------------------------------------------ lists
 
         public async Task<List<SupplierOptionDto>> ListSuppliersAsync()
         {
-            if (_suppliers is null) return new List<SupplierOptionDto>();
-            return (await _suppliers.SearchAsync(null, activeOnly: true, take: 200)).Select(s => new SupplierOptionDto(s.Id, s.Code, s.Name)).ToList();
+            return await _suppliers.OptionsAsync();
         }
 
         public async Task<List<RfqListItemDto>> ListRfqsAsync(RfqStatus? status, string? term)

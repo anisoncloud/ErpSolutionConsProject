@@ -21,5 +21,19 @@ namespace Erp.Modules.PurchaseInventory.Services
             seq.LastNumber++;
             return $"{prefix}-{today.Year}-{seq.LastNumber:0000}";
         }
+
+        /// <summary>A running code for master data, not reset each year (SUP-00001). Kept in the same table with year 0.</summary>
+        public static async Task<string> NextMasterAsync(IPurchaseInventoryUnitOfWork uow, string key, string prefix, string? by)
+        {
+            var seq = await uow.PiSequences.Query().FirstOrDefaultAsync(s => s.Key == key && s.Year == 0);
+            if (seq is null)
+            {
+                seq = new PiSequence { Key = key, Year = 0, CreatedBy = by };
+                await uow.PiSequences.AddAsync(seq);
+            }
+            seq.LastNumber++;
+            await uow.SaveChangesAsync();   // so a second call in the same transaction finds the row
+            return $"{prefix}-{seq.LastNumber:00000}";
+        }
     }
 }

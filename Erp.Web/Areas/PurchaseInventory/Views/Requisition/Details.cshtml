@@ -62,7 +62,7 @@
         <input type="hidden" name="id" value="@Model.Id" />
         <select name="supplierId" class="form-select form-select-sm">
             <option value="">-- choose the supplier for the open quantities --</option>
-            @foreach (var s in suppliers) { <option value="@s.Id">@s.Name</option> }
+            @foreach (var s in suppliers) { <option value="@s.Id">@s.Label</option> }
         </select>
         <button class="btn btn-primary btn-sm text-nowrap">Create purchase order</button>
     </form>

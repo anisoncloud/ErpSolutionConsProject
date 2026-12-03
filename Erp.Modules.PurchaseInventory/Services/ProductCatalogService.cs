@@ -38,17 +38,17 @@ namespace Erp.Modules.PurchaseInventory.Services
         private const int MaxCategoryDepth = 5;
         private readonly IPurchaseInventoryUnitOfWork _uow;
         private readonly IPurchaseInventoryUserContext _user;
-        private readonly ISupplierQuery? _suppliers;
+        private readonly SupplierLookup _suppliers;
 
-        // ISupplierQuery is optional: without Accounting the catalog still works, only the supplier links are unavailable.
-        public ProductCatalogService(IPurchaseInventoryUnitOfWork uow, IPurchaseInventoryUserContext user, ISupplierQuery? suppliers = null)
+        // Suppliers come from this module's supplier directory (prospects included).
+        public ProductCatalogService(IPurchaseInventoryUnitOfWork uow, IPurchaseInventoryUserContext user)
         {
             _uow = uow;
             _user = user;
-            _suppliers = suppliers;
+            _suppliers = new SupplierLookup(uow);
         }
 
-        public bool SuppliersAvailable => _suppliers is not null;
+        public bool SuppliersAvailable => true;
 
         private void RequireManage() => Require(PurchaseInventoryPermissions.ProductManage);
 
@@ -325,9 +325,7 @@ namespace Erp.Modules.PurchaseInventory.Services
 
         public async Task<List<SupplierOptionDto>> SearchSuppliersAsync(string? term)
         {
-            if (_suppliers is null) return new List<SupplierOptionDto>();
-            var found = await _suppliers.SearchAsync(term, activeOnly: true, take: 50);
-            return found.Select(s => new SupplierOptionDto(s.Id, s.Code, s.Name)).ToList();
+            return await _suppliers.OptionsAsync(term, take: 50);
         }
 
         public async Task<List<SupplierProductDto>> ListProductSuppliersAsync(int productId)
@@ -346,12 +344,12 @@ namespace Erp.Modules.PurchaseInventory.Services
 
         private async Task<List<SupplierProductDto>> WithSupplierNamesAsync(List<SupplierProduct> rows)
         {
-            var names = new Dictionary<int, SupplierLookupDto>();
-            if (_suppliers is not null && rows.Count > 0)
+            var names = new Dictionary<int, SupplierRef>();
+            if (rows.Count > 0)
                 foreach (var s in await _suppliers.GetByIdsAsync(rows.Select(r => r.SupplierId))) names[s.Id] = s;
             return rows.Select(r => new SupplierProductDto
             {
-                Id = r.Id, ProductId = r.ProductId, SupplierId = r.SupplierId,
+                Id = r.Id, ProductId = r.ProductId, SupplierId = r.SupplierId, ProductCode = r.Product?.Code, ProductName = r.Product?.Name,
                 SupplierCode = names.GetValueOrDefault(r.SupplierId)?.Code, SupplierName = names.GetValueOrDefault(r.SupplierId)?.Name ?? $"Supplier #{r.SupplierId}",
                 SupplierSku = r.SupplierSku, LastPrice = r.LastPrice, LastPriceDate = r.LastPriceDate,
                 LeadTimeDays = r.LeadTimeDays, MinOrderQuantity = r.MinOrderQuantity, IsPreferred = r.IsPreferred
@@ -361,7 +359,6 @@ namespace Erp.Modules.PurchaseInventory.Services
         public async Task<int> SaveProductSupplierAsync(SupplierProductDto dto)
         {
             RequireManage();
-            if (_suppliers is null) throw new PiDomainException("Suppliers come from Accounting, which is not available.");
             if (dto.LastPrice < 0 || dto.LeadTimeDays < 0 || dto.MinOrderQuantity < 0) throw new PiDomainException("Price, lead time and minimum quantity cannot be negative.");
             if (dto.SupplierSku?.Length > 60) throw new PiDomainException("The supplier SKU can be up to 60 characters.");
             if (await _uow.Products.GetByIdAsync(dto.ProductId) is null) throw new PiDomainException("The product was not found.");

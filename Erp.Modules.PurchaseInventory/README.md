@@ -1,6 +1,6 @@
 # Erp.Modules.PurchaseInventory
 
-Buying and stock for the ERP: product catalog, requests for quotation, requisitions and purchase orders, goods receiving,
+Buying and stock for the ERP: supplier directory, product catalog, requests for quotation, requisitions and purchase orders, goods receiving,
 warehouses and stock, issues and adjustments, stock reports, supplier invoices, and the entries sent to Accounting.
 Progress and known gaps: [`../Erp.Modules.PurchaseInventory-Progress.md`](../Erp.Modules.PurchaseInventory-Progress.md).
 
@@ -13,11 +13,27 @@ Follows the solution's modular-monolith convention (see the repository `CLAUDE.m
 | `Erp.Modules.PurchaseInventory` | Entities (with their rules), DTOs, services, UoW interface, EF configuration, permissions |
 | `Erp.Infrastructure` | `UnitOfWork`, `AppDbContext`, migrations, `PurchaseInventorySeeder` |
 | `Erp.Web/Areas/PurchaseInventory` | Controllers and Razor views |
-| `Erp.Core/Contracts/Accounting` | `ISupplierQuery` and `IPurchaseAccountingGateway`, implemented by Accounting |
+| `Erp.Core/Contracts/Accounting` | `ISupplierPartyService`, `ISupplierQuery` and `IPurchaseAccountingGateway`, implemented by Accounting |
 | `Erp.Modules.PurchaseInventory.Tests` | xUnit tests of the rules and the services |
 
-The module never references Accounting. There is **one supplier master, in Accounting** (parties of kind Supplier); supplier
-ids here are soft links with no foreign key. Both contracts are optional constructor arguments.
+The module never references Accounting; the Accounting contracts are optional constructor arguments.
+
+## Suppliers: prospect first, supplier when we buy
+
+Suppliers are entered in this module's **supplier directory** (`pi.Supplier`, with contacts in `pi.SupplierContact`). A new entry
+is a **prospect**: it can be invited to RFQs, linked to products and put on draft orders. Every document here points to the
+directory with a foreign key.
+
+When the **first purchase order to it is approved**, the prospect becomes a **supplier**: in the same transaction Accounting
+creates a supplier party for it (`ISupplierPartyService.EnsureAsync`, code = directory code, on the payable control account) and
+both sides record the link (`Supplier.AccountingPartyId`, `Party.PurchaseSupplierId`). If Accounting refuses, the order is not
+approved. Later orders reuse the party. Supplier invoices are sent to Accounting with the party id.
+
+- Payable control account: `Accounting:DefaultPayableControlAccountCode`, or the only active payable control account if the chart has one.
+- Name and contact changes to a supplier are copied to its party; payment terms, TIN/BIN and the control account are Accounting's.
+- Accounting can still create suppliers by hand (rent, utilities). **Import suppliers created in Accounting** on the directory
+  screen brings them in as suppliers (linked).
+- Without Accounting, approval works and the supplier stays a prospect; sending its first invoice then creates the party.
 
 ## The flow
 
@@ -76,8 +92,9 @@ draft raises none).
 1. Apply migrations: `dotnet ef database update --project Erp.Infrastructure --startup-project Erp.Web`.
 2. Start the app once: the seeder grants Admin the permissions and adds units, a `GENERAL` category and a `MAIN` warehouse.
 3. In Accounting: load or create the chart of accounts; add a liability account for **goods received not invoiced** (the
-   Bangladesh template has none) and, if wanted, a price-difference account; create a fiscal year, the suppliers, and any
-   input VAT or withholding codes with their ledger accounts.
+   Bangladesh template has none) and, if wanted, a price-difference account; create a fiscal year and any input VAT or withholding
+   codes with their ledger accounts. With more than one payable control account, set `Accounting:DefaultPayableControlAccountCode`.
+   Suppliers are entered in the supplier directory, not in Accounting.
 4. Purchase & Inventory → **Send to Accounting → Posting accounts**: choose the six accounts and the invoice price tolerance.
 5. Create a second user. With one user, nothing that needs approval can be approved.
 
@@ -88,6 +105,7 @@ Claims of type `permission`, one authorization policy each; every writing servic
 | Area | Permissions |
 |---|---|
 | Catalog | `PI.Product.View`, `PI.Product.Manage` |
+| Supplier directory | `PI.Supplier.View`, `PI.Supplier.Manage` |
 | RFQ | `PI.Rfq.View`, `PI.Rfq.Manage`, `PI.Rfq.Award` |
 | Requisitions and orders | `PI.Requisition.View/Manage/Approve`, `PI.Order.View/Manage/Approve`, `PI.Approval.Self` |
 | Receiving and stock | `PI.Warehouse.Manage`, `PI.Receipt.View/Manage/Inspect/Post`, `PI.Stock.View` |

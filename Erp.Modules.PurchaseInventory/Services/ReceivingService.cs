@@ -29,13 +29,13 @@ namespace Erp.Modules.PurchaseInventory.Services
     {
         private readonly IPurchaseInventoryUnitOfWork _uow;
         private readonly IPurchaseInventoryUserContext _user;
-        private readonly ISupplierQuery? _suppliers;
+        private readonly SupplierLookup _suppliers;
 
-        public ReceivingService(IPurchaseInventoryUnitOfWork uow, IPurchaseInventoryUserContext user, ISupplierQuery? suppliers = null)
+        public ReceivingService(IPurchaseInventoryUnitOfWork uow, IPurchaseInventoryUserContext user)
         {
             _uow = uow;
             _user = user;
-            _suppliers = suppliers;
+            _suppliers = new SupplierLookup(uow);
         }
 
         private void Require(string permission)
@@ -61,7 +61,7 @@ namespace Erp.Modules.PurchaseInventory.Services
         {
             var list = ids.Distinct().ToList();
             var map = new Dictionary<int, string>();
-            if (_suppliers is not null && list.Count > 0)
+            if (list.Count > 0)
                 foreach (var s in await _suppliers.GetByIdsAsync(list)) map[s.Id] = s.Name;
             return map;
         }

@@ -55,11 +55,46 @@ namespace Erp.Modules.PurchaseInventory.Tests.Services
         }
 
         [Fact]
-        public async Task Without_accounting_the_catalog_works_and_supplier_links_do_not()
+        public async Task Without_accounting_prospects_can_be_linked_ordered_and_approved()
         {
-            Assert.False(Catalog(suppliers: false).SuppliersAvailable);
-            await Refused(() => Catalog(suppliers: false).SaveProductSupplierAsync(new SupplierProductDto { ProductId = ProductId, SupplierId = SupplierId }), "not available");
-            Assert.True(await Catalog(suppliers: false).SaveProductAsync(NewProduct("B3")) > 0);
+            Assert.True(Catalog().SuppliersAvailable);
+            await Catalog().SaveProductSupplierAsync(new SupplierProductDto { ProductId = ProductId, SupplierId = SupplierId, LastPrice = 4 });
+            Assert.Contains(await Catalog().SearchSuppliersAsync("Seven"), s => s.Id == SupplierId && s.IsProspect);
+
+            var orderId = await ApprovedOrderAsync();
+            Assert.Equal(PurchaseOrderStatus.Approved, (await Purchasing().GetOrderAsync(orderId))!.Status);
+            // No Accounting: the supplier stays a prospect until an order is approved with Accounting present (or an invoice is sent).
+            Assert.Equal(SupplierStage.Prospect, (await Directory().GetAsync(SupplierId))!.Stage);
+        }
+
+        [Fact]
+        public async Task Directory_saves_contacts_gives_codes_and_refuses_duplicates()
+        {
+            var id = await Directory().SaveAsync(new SupplierEditDto
+            {
+                Name = "Nine Metals", PaymentTermsDays = 10,
+                Contacts = { new SupplierContactDto { Name = "Rahim", Phone = "017" }, new SupplierContactDto { Name = "Karim", IsPrimary = true }, new SupplierContactDto { Name = " " } }
+            });
+            var saved = (await Directory().GetAsync(id))!;
+            Assert.Equal("SUP-00001", saved.Code);
+            Assert.Equal(SupplierStage.Prospect, saved.Stage);
+            Assert.Equal(2, saved.Contacts.Count);
+            Assert.Equal("Karim", Assert.Single(saved.Contacts, c => c.IsPrimary).Name);
+            Assert.Equal("SUP-00002", (await Directory().GetAsync(await Directory().SaveAsync(new SupplierEditDto { Name = "Ten" })))!.Code);
+            await Refused(() => Directory().SaveAsync(new SupplierEditDto { Code = "s7", Name = "Copy" }), "already used");
+            await Refused(() => Directory().SaveAsync(new SupplierEditDto { Name = "Two primaries",
+                Contacts = { new SupplierContactDto { Name = "A", IsPrimary = true }, new SupplierContactDto { Name = "B", IsPrimary = true } } }), "primary");
+            await Refused(() => Directory(As("viewer", PurchaseInventoryPermissions.SupplierManage)).SaveAsync(new SupplierEditDto { Name = "X" }), "permission");
+
+            var list = await Directory().ListAsync("Karim", null, includeInactive: false);
+            Assert.Equal(id, Assert.Single(list).Id);
+        }
+
+        [Fact]
+        public async Task An_inactive_supplier_cannot_be_ordered_from()
+        {
+            await Directory().SetActiveAsync(SupplierId, false);
+            await Refused(() => ApprovedOrderAsync(), "active supplier");
         }
 
         [Fact]

@@ -1,0 +1,62 @@
+@model Erp.Modules.PurchaseInventory.DTOs.SupplierEditDto
+@using Erp.Modules.PurchaseInventory.Enums
+@{
+    Layout = "_Layout";
+    var isEdit = Model.Id != 0;
+    ViewData["Title"] = isEdit ? "Edit supplier " + Model.Code : "New supplier";
+}
+<h5>@ViewData["Title"]</h5>
+<hr />
+@if (isEdit && Model.Stage == SupplierStage.Supplier)
+{
+    <div class="alert alert-info py-2">This supplier is in Accounting. A new name and contact details are copied there; payment terms, TIN and BIN are not.</div>
+}
+<form method="post" asp-action="Save" class="row g-3" style="max-width:56rem">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <input type="hidden" asp-for="Id" />
+    <div class="col-md-3"><label asp-for="Code" class="form-label">Code</label><input asp-for="Code" class="form-control" placeholder="@(isEdit ? "" : "Automatic")" /></div>
+    <div class="col-md-9"><label asp-for="Name" class="form-label">Name</label><input asp-for="Name" class="form-control" /></div>
+    <div class="col-12"><label asp-for="Address" class="form-label">Address</label><input asp-for="Address" class="form-control" /></div>
+    <div class="col-md-4"><label asp-for="Phone" class="form-label">Phone</label><input asp-for="Phone" class="form-control" /></div>
+    <div class="col-md-4"><label asp-for="Email" class="form-label">Email</label><input asp-for="Email" class="form-control" /></div>
+    <div class="col-md-4"><label asp-for="Website" class="form-label">Website</label><input asp-for="Website" class="form-control" /></div>
+    <div class="col-md-4"><label asp-for="Tin" class="form-label">TIN</label><input asp-for="Tin" class="form-control" /></div>
+    <div class="col-md-4"><label asp-for="Bin" class="form-label">BIN</label><input asp-for="Bin" class="form-control" /></div>
+    <div class="col-md-4"><label asp-for="PaymentTermsDays" class="form-label">Payment terms (days)</label><input asp-for="PaymentTermsDays" class="form-control" /></div>
+    <div class="col-12"><label asp-for="Notes" class="form-label">Notes</label><textarea asp-for="Notes" class="form-control" rows="2"></textarea></div>
+    @if (isEdit)
+    {
+        <div class="col-12 form-check ms-2">
+            <input type="checkbox" name="IsActive" value="true" class="form-check-input" id="active" checked="@Model.IsActive" />
+            <input type="hidden" name="IsActive" value="false" /><label class="form-check-label" for="active">Active</label>
+        </div>
+    }
+    else { <input type="hidden" name="IsActive" value="true" /> }
+    <div class="col-12">
+        <h6>Contacts</h6>
+        <table class="table table-sm align-middle">
+            <thead><tr><th>Name</th><th>Designation</th><th>Phone</th><th>Email</th><th>Primary</th></tr></thead>
+            <tbody>
+            @for (var i = 0; i < Model.Contacts.Count; i++)
+            {
+                var c = Model.Contacts[i];
+                <tr>
+                    <td><input name="Contacts[@i].Name" value="@c.Name" class="form-control form-control-sm" /></td>
+                    <td><input name="Contacts[@i].Designation" value="@c.Designation" class="form-control form-control-sm" /></td>
+                    <td><input name="Contacts[@i].Phone" value="@c.Phone" class="form-control form-control-sm" /></td>
+                    <td><input name="Contacts[@i].Email" value="@c.Email" class="form-control form-control-sm" /></td>
+                    <td class="text-center">
+                        <input type="checkbox" name="Contacts[@i].IsPrimary" value="true" class="form-check-input" checked="@c.IsPrimary" />
+                        <input type="hidden" name="Contacts[@i].IsPrimary" value="false" />
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+        <div class="form-text">Leave a row's name empty to remove it. Save and edit again for more rows.</div>
+    </div>
+    <div class="col-12">
+        <button class="btn btn-primary">Save</button>
+        <a class="btn btn-outline-secondary" asp-action="@(isEdit ? "Details" : "Index")" asp-route-id="@(isEdit ? Model.Id : null)">Cancel</a>
+    </div>
+</form>

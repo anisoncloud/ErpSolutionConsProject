@@ -30,16 +30,18 @@ namespace Erp.Modules.PurchaseInventory.Services
         private const string Module = AccountingPostingService.Module;
         private readonly IPurchaseInventoryUnitOfWork _uow;
         private readonly IPurchaseInventoryUserContext _user;
-        private readonly ISupplierQuery? _suppliers;
+        private readonly SupplierLookup _suppliers;
         private readonly IPurchaseAccountingGateway? _accounting;
+        private readonly ISupplierPartyService? _supplierParties;
 
         public SupplierInvoiceService(IPurchaseInventoryUnitOfWork uow, IPurchaseInventoryUserContext user,
-            ISupplierQuery? suppliers = null, IPurchaseAccountingGateway? accounting = null)
+            IPurchaseAccountingGateway? accounting = null, ISupplierPartyService? supplierParties = null)
         {
             _uow = uow;
             _user = user;
-            _suppliers = suppliers;
+            _suppliers = new SupplierLookup(uow);
             _accounting = accounting;
+            _supplierParties = supplierParties;
         }
 
         private static string Key(int id) => $"SI:{id}";
@@ -61,7 +63,7 @@ namespace Erp.Modules.PurchaseInventory.Services
         {
             var list = ids.Distinct().ToList();
             var map = new Dictionary<int, string>();
-            if (_suppliers is not null && list.Count > 0)
+            if (list.Count > 0)
                 foreach (var s in await _suppliers.GetByIdsAsync(list)) map[s.Id] = s.Name;
             return map;
         }
@@ -305,10 +307,15 @@ namespace Erp.Modules.PurchaseInventory.Services
                            ?? throw new PiDomainException("Choose the posting accounts first.");
             settings.Validate();
 
+            // The order's approval normally made the supplier an Accounting supplier already; this covers orders approved while
+            // Accounting was not available.
+            var partyId = await _uow.ExecuteInTransactionAsync(() => SupplierPromotion.EnsureAsync(_uow, _supplierParties, invoice.SupplierId, _user.UserName))
+                          ?? throw new PiDomainException("This supplier is not known to Accounting yet.");
+
             try
             {
                 var text = $"Supplier invoice {invoice.SupplierInvoiceNo} ({invoice.Number})";
-                await gateway.CreateDraftPurchaseAsync(new PurchaseVoucherRequest(Module, Key(id), invoice.SupplierId, invoice.InvoiceDate,
+                await gateway.CreateDraftPurchaseAsync(new PurchaseVoucherRequest(Module, Key(id), partyId, invoice.InvoiceDate,
                     invoice.DueDate, invoice.SupplierInvoiceNo, invoice.Notes ?? text,
                     PostingBuilder.Invoice(settings, invoice.Total, invoice.ReceivedTotal), invoice.VatCodeId, invoice.WithholdingCodeId));
                 var difference = PostingBuilder.InvoiceShortfall(settings, invoice.Total, invoice.ReceivedTotal);

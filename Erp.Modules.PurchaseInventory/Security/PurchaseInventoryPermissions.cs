@@ -8,6 +8,10 @@ namespace Erp.Modules.PurchaseInventory.Security
         public const string ProductView = "PI.Product.View";
         public const string ProductManage = "PI.Product.Manage";
 
+        /// <summary>The supplier directory (prospects and suppliers, with their contacts).</summary>
+        public const string SupplierView = "PI.Supplier.View";
+        public const string SupplierManage = "PI.Supplier.Manage";
+
         public const string RfqView = "PI.Rfq.View";
         public const string RfqManage = "PI.Rfq.Manage";
         /// <summary>Selecting the winning quotation. Kept apart from RfqManage so the person who runs the RFQ need not be the one who decides.</summary>
@@ -46,7 +50,7 @@ namespace Erp.Modules.PurchaseInventory.Security
 
         public static readonly IReadOnlyList<string> All = new[]
         {
-            ProductView, ProductManage, RfqView, RfqManage, RfqAward,
+            ProductView, ProductManage, SupplierView, SupplierManage, RfqView, RfqManage, RfqAward,
             PrView, PrManage, PrApprove, PoView, PoManage, PoApprove, SelfApprove,
             WarehouseManage, ReceiptView, ReceiptManage, ReceiptInspect, ReceiptPost, StockView,
             IssueView, IssueManage, IssuePost, AdjustmentView, AdjustmentManage, AdjustmentApprove,

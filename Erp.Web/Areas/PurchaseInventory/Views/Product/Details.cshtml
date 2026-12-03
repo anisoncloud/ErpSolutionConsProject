@@ -80,7 +80,7 @@ else
         </form>
         @if (ViewBag.SupplierTerm != null)
         {
-            if (options.Count == 0) { <div class="text-muted mb-2">No active supplier matches. Add suppliers under Accounting.</div> }
+            if (options.Count == 0) { <div class="text-muted mb-2">No active supplier matches. Add it to the <a asp-controller="Supplier" asp-action="Index">supplier directory</a> first.</div> }
             else
             {
                 <form method="post" asp-action="SaveSupplier" class="row g-2 align-items-end" style="max-width:56rem">
@@ -88,7 +88,7 @@ else
                     <div class="col-md-4">
                         <label class="form-label">Supplier</label>
                         <select name="SupplierId" class="form-select form-select-sm">
-                            @foreach (var o in options) { <option value="@o.Id">@o.Code - @o.Name</option> }
+                            @foreach (var o in options) { <option value="@o.Id">@o.Code - @o.Label</option> }
                         </select>
                     </div>
                     <div class="col-md-2"><label class="form-label">Their SKU</label><input name="SupplierSku" class="form-control form-control-sm" /></div>

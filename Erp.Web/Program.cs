@@ -63,8 +63,10 @@ builder.Services.AddScoped<Erp.Modules.Accounting.Services.IAccountingEventPubli
 builder.Services.AddScoped<Erp.Modules.Accounting.Services.IAuditQueryService, Erp.Modules.Accounting.Services.AuditQueryService>();
 builder.Services.AddScoped<Erp.Core.Contracts.Accounting.IAccountingIntegrationService, Erp.Modules.Accounting.Services.AccountingIntegrationService>();
 builder.Services.AddScoped<Erp.Modules.Accounting.Services.IReportService, Erp.Modules.Accounting.Services.ReportService>();
-// Purchase & Inventory. Suppliers are Accounting parties, reached through the ISupplierQuery contract.
+// Purchase & Inventory. Suppliers live in its directory; approving the first order creates the Accounting party (ISupplierPartyService).
 builder.Services.AddScoped<Erp.Core.Contracts.Accounting.ISupplierQuery, Erp.Modules.Accounting.Services.SupplierQuery>();
+builder.Services.AddScoped<Erp.Core.Contracts.Accounting.ISupplierPartyService, Erp.Modules.Accounting.Services.SupplierPartyService>();
+builder.Services.AddScoped<Erp.Modules.PurchaseInventory.Services.ISupplierDirectoryService, Erp.Modules.PurchaseInventory.Services.SupplierDirectoryService>();
 builder.Services.AddScoped<Erp.Modules.PurchaseInventory.Services.IPurchaseInventoryUserContext, Erp.Web.Services.WebPurchaseInventoryUserContext>();
 builder.Services.AddScoped<Erp.Modules.PurchaseInventory.Services.IProductCatalogService, Erp.Modules.PurchaseInventory.Services.ProductCatalogService>();
 builder.Services.AddScoped<Erp.Modules.PurchaseInventory.Services.IProcurementService, Erp.Modules.PurchaseInventory.Services.ProcurementService>();

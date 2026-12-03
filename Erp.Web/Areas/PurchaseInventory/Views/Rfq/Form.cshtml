@@ -41,14 +41,13 @@
 
     <div class="col-12">
         <h6>Suppliers to invite</h6>
-        @if (!(bool)ViewBag.SuppliersAvailable) { <div class="text-danger">Suppliers come from Accounting, which is not available.</div> }
-        else if (suppliers.Count == 0) { <div class="text-muted">No active supplier. Add suppliers under Accounting first.</div> }
+        @if (suppliers.Count == 0) { <div class="text-muted">No active supplier. Add prospects to the <a asp-controller="Supplier" asp-action="Index">supplier directory</a> first.</div> }
         <div class="row">
         @foreach (var s in suppliers)
         {
             <div class="col-md-4 form-check">
                 <input type="checkbox" class="form-check-input" name="SupplierIds" value="@s.Id" id="s@(s.Id)" checked="@Model.SupplierIds.Contains(s.Id)" />
-                <label class="form-check-label" for="s@(s.Id)">@s.Name</label>
+                <label class="form-check-label" for="s@(s.Id)">@s.Label</label>
             </div>
         }
         </div>

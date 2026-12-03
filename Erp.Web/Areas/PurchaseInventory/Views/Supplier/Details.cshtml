@@ -1,0 +1,84 @@
+@model Erp.Modules.PurchaseInventory.DTOs.SupplierDetailsDto
+@using Erp.Modules.PurchaseInventory.Enums
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = Model.Name;
+    var canManage = (await Auth.AuthorizeAsync(User, Erp.Modules.PurchaseInventory.Security.PurchaseInventoryPermissions.SupplierManage)).Succeeded;
+}
+<h5>
+    @Model.Code - @Model.Name
+    @if (Model.Stage == SupplierStage.Supplier) { <span class="badge text-bg-success">Supplier</span> }
+    else { <span class="badge text-bg-secondary">Prospect</span> }
+    @if (!Model.IsActive) { <span class="badge text-bg-light border">inactive</span> }
+</h5>
+<hr />
+<partial name="_Alerts" />
+@if (Model.Stage == SupplierStage.Prospect)
+{
+    <div class="alert alert-light border py-2">Not bought from yet. It becomes a supplier, and is added to Accounting, when its first purchase order is approved.</div>
+}
+else
+{
+    <div class="alert alert-light border py-2">
+        Supplier since @Model.BecameSupplierAt?.ToLocalTime().ToString("dd MMM yyyy").
+        <a asp-area="Accounting" asp-controller="Party" asp-action="Statement" asp-route-id="@Model.AccountingPartyId">Open in Accounting</a>
+    </div>
+}
+<dl class="row" style="max-width:56rem">
+    <dt class="col-sm-3">Address</dt><dd class="col-sm-9">@Model.Address</dd>
+    <dt class="col-sm-3">Phone / email</dt><dd class="col-sm-9">@Model.Phone @(Model.Email is null ? "" : " / " + Model.Email)</dd>
+    <dt class="col-sm-3">Website</dt><dd class="col-sm-9">@Model.Website</dd>
+    <dt class="col-sm-3">TIN / BIN</dt><dd class="col-sm-9">@Model.Tin @(Model.Bin is null ? "" : " / " + Model.Bin)</dd>
+    <dt class="col-sm-3">Payment terms</dt><dd class="col-sm-9">@Model.PaymentTermsDays days</dd>
+    <dt class="col-sm-3">Notes</dt><dd class="col-sm-9">@Model.Notes</dd>
+    <dt class="col-sm-3">Entered</dt><dd class="col-sm-9">@Model.CreatedAt.ToLocalTime().ToString("dd MMM yyyy") by @Model.CreatedBy</dd>
+</dl>
+@if (canManage)
+{
+    <div class="mb-3">
+        <a class="btn btn-warning btn-sm" asp-action="Edit" asp-route-id="@Model.Id">Edit</a>
+        <form method="post" asp-action="SetActive" asp-route-id="@Model.Id" asp-route-active="@(!Model.IsActive)" class="d-inline">
+            <button class="btn btn-outline-secondary btn-sm">@(Model.IsActive ? "Deactivate" : "Activate")</button>
+        </form>
+    </div>
+}
+
+<h6 class="mt-4">Contacts</h6>
+<table class="table table-sm" style="max-width:56rem">
+    <thead><tr><th>Name</th><th>Designation</th><th>Phone</th><th>Email</th></tr></thead>
+    <tbody>
+    @foreach (var c in Model.Contacts)
+    {
+        <tr><td>@c.Name @if (c.IsPrimary) { <span class="badge text-bg-primary">primary</span> }</td><td>@c.Designation</td><td>@c.Phone</td><td>@c.Email</td></tr>
+    }
+    @if (Model.Contacts.Count == 0) { <tr><td colspan="4" class="text-muted">No contact yet.</td></tr> }
+    </tbody>
+</table>
+
+<h6 class="mt-4">Products supplied</h6>
+<table class="table table-sm" style="max-width:56rem">
+    <thead><tr><th>Product</th><th>Their SKU</th><th class="text-end">Last price</th><th class="text-end">Lead time (days)</th></tr></thead>
+    <tbody>
+    @foreach (var p in Model.Products)
+    {
+        <tr>
+            <td><a asp-controller="Product" asp-action="Details" asp-route-id="@p.ProductId">@p.ProductCode - @p.ProductName</a> @if (p.IsPreferred) { <span class="badge text-bg-success">preferred</span> }</td>
+            <td>@p.SupplierSku</td><td class="text-end">@p.LastPrice.ToString("N2")</td><td class="text-end">@p.LeadTimeDays</td>
+        </tr>
+    }
+    @if (Model.Products.Count == 0) { <tr><td colspan="4" class="text-muted">Link products on the product screen.</td></tr> }
+    </tbody>
+</table>
+
+<h6 class="mt-4">Recent purchase orders</h6>
+<table class="table table-sm" style="max-width:56rem">
+    <thead><tr><th>Number</th><th>Date</th><th>Status</th><th class="text-end">Total</th></tr></thead>
+    <tbody>
+    @foreach (var o in Model.Orders)
+    {
+        <tr><td><a asp-controller="Order" asp-action="Details" asp-route-id="@o.Id">@o.Number</a></td><td>@o.OrderDate.ToString("dd MMM yyyy")</td><td>@o.Status</td><td class="text-end">@o.Total.ToString("N2")</td></tr>
+    }
+    @if (Model.Orders.Count == 0) { <tr><td colspan="4" class="text-muted">No order yet.</td></tr> }
+    </tbody>
+</table>

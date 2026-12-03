@@ -1,4 +1,3 @@
-using Erp.Core.Contracts.Accounting;
 using Erp.Infrastructure.Data;
 using Erp.Modules.PurchaseInventory.DTOs;
 using Erp.Modules.PurchaseInventory.Entities;
@@ -34,7 +33,12 @@ namespace Erp.Modules.PurchaseInventory.Tests.Services
             var goods = new Product { Code = "A", Name = "Goods", Category = category, UnitOfMeasure = unit, IsStocked = true, PurchasePrice = 5 };
             var service = new Product { Code = "S", Name = "Service", Category = category, UnitOfMeasure = unit, IsStocked = false, PurchasePrice = 100 };
             var warehouse = new Warehouse { Code = "MAIN", Name = "Main" };
-            db.AddRange(goods, service, warehouse);
+            // Two prospects in the supplier directory. Approving an order makes its supplier final.
+            var seven = Supplier.Create("S7", "Seven Traders", "test"); seven.Id = SupplierId;
+            seven.SetDetails("S7", "Seven Traders", null, null, null, null, null, null, 30, null, "test");
+            var eight = Supplier.Create("S8", "Eight Supplies", "test"); eight.Id = OtherSupplierId;
+            eight.SetDetails("S8", "Eight Supplies", null, null, null, null, null, null, 15, null, "test");
+            db.AddRange(goods, service, warehouse, seven, eight);
             db.SaveChanges();
             (ProductId, ServiceId, WarehouseId, CategoryId, UnitId) = (goods.Id, service.Id, warehouse.Id, category.Id, unit.Id);
         }
@@ -43,10 +47,11 @@ namespace Erp.Modules.PurchaseInventory.Tests.Services
         protected UnitOfWork Uow() => new(Db());
         protected static TestUser As(string name, params string[] denied) => new(name, denied);
 
-        protected ProductCatalogService Catalog(TestUser? user = null, bool suppliers = true) =>
-            new(Uow(), user ?? As("buyer"), suppliers ? new FakeSuppliers() : null);
-        protected ProcurementService Procurement(TestUser? user = null) => new(Uow(), user ?? As("buyer"), new FakeSuppliers());
-        protected PurchasingService Purchasing(TestUser? user = null) => new(Uow(), user ?? As("buyer"), new FakeSuppliers());
+        protected ProductCatalogService Catalog(TestUser? user = null) => new(Uow(), user ?? As("buyer"));
+        protected ProcurementService Procurement(TestUser? user = null) => new(Uow(), user ?? As("buyer"));
+        /// <summary>Without Accounting, unless the test gives its supplier-party service.</summary>
+        protected virtual PurchasingService Purchasing(TestUser? user = null) => new(Uow(), user ?? As("buyer"));
+        protected SupplierDirectoryService Directory(TestUser? user = null) => new(Uow(), user ?? As("buyer"));
         protected ReceivingService Receiving(TestUser? user = null) => new(Uow(), user ?? As("store"));
         protected InventoryService Inventory() => new(Uow(), As("store"));
         protected StockDocumentService Documents(TestUser? user = null) => new(Uow(), user ?? As("store"));
@@ -116,21 +121,5 @@ namespace Erp.Modules.PurchaseInventory.Tests.Services
         public TestUser(string name, string[] denied) { UserName = name; _denied = denied; }
         public string? UserName { get; }
         public bool HasPermission(string permission) => permission != PurchaseInventoryPermissions.SelfApprove && !_denied.Contains(permission);
-    }
-
-    public class FakeSuppliers : ISupplierQuery
-    {
-        private static readonly SupplierLookupDto[] All =
-        {
-            new(7, "S7", "Seven Traders", null, null, null, 30, true),
-            new(8, "S8", "Eight Supplies", null, null, null, 15, true)
-        };
-
-        public Task<SupplierLookupDto?> GetByIdAsync(int supplierId, CancellationToken ct = default) =>
-            Task.FromResult(All.FirstOrDefault(s => s.Id == supplierId));
-        public Task<IReadOnlyList<SupplierLookupDto>> SearchAsync(string? term, bool activeOnly, int take, CancellationToken ct = default) =>
-            Task.FromResult<IReadOnlyList<SupplierLookupDto>>(All.Take(take).ToList());
-        public Task<IReadOnlyList<SupplierLookupDto>> GetByIdsAsync(IEnumerable<int> ids, CancellationToken ct = default) =>
-            Task.FromResult<IReadOnlyList<SupplierLookupDto>>(All.Where(s => ids.Contains(s.Id)).ToList());
     }
 }

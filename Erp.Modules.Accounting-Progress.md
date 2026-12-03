@@ -29,6 +29,7 @@ The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The so
 - Opening balances are stored on the account only; no opening-balance voucher yet.
 - Services and repositories have no tests (only domain entity tests).
 - The Bangladesh chart template has no goods-received-not-invoiced account (needed by Purchase & Inventory).
+- Suppliers made from purchase orders: a supplier made by hand in Accounting is not matched by name, so buying from it through Purchase & Inventory creates a second party unless it was imported into the directory first. The Party screen does not show the directory link.
 
 ## Planned slices (vertical, compiling and green after each)
 1. **Voucher core**: `Voucher`, `VoucherLine`, `VoucherSequence`, `LedgerEntry`, `ApprovalRecord`; double-entry/balance invariants in the aggregate; Journal voucher type first; sequential gap-free numbering.
@@ -41,6 +42,15 @@ The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The so
 8. **Year-end closing**, audit viewer, integration events/contracts, seed templates, README, remaining tests.
 
 ## Change log (newest first)
+
+### 2026-12-03 (suppliers created from purchase orders)
+- A supplier is now entered in the Purchase & Inventory supplier directory and becomes an Accounting supplier when its first purchase order is approved.
+- `Party.PurchaseSupplierId` (soft link to the directory supplier, unique per company and kind when set), `Party.LinkPurchaseSupplier`, and a generic `Party.ApplyContact` (CRM's `ApplyCrmContact` now calls it).
+- New contract `ISupplierPartyService` in `Erp.Core/Contracts/Accounting/SupplierContracts.cs` (Ensure, Link, UpdateContact), implemented by `Services/SupplierPartyService.cs`. It opens no transaction, so the order approval and the new party commit together; it needs no Accounting permission (a consequence of an approved order); it is audited (`PurchaseCreate`, `PurchaseLink`, `PurchaseUpdate`).
+- Payable control account for those parties: new option `Accounting:DefaultPayableControlAccountCode`, or the only active payable control account when there is one.
+- `SupplierLookupDto` also carries address, TIN, BIN and the link (used by the directory's import of hand-made Accounting suppliers).
+- Migration `AddSupplierDirectory` (shared with Purchase & Inventory) adds the column and index and links every existing supplier party to a directory copy with the same id. **Not yet applied.**
+- 238 Accounting tests pass; the new service is tested through the Purchase & Inventory integration tests.
 
 ### 2026-12-03 (README: purchase gateway)
 - `Erp.Modules.Accounting/README.md` now describes `IPurchaseAccountingGateway`. Documentation only. Commit `ead97a4` (branch `purchase-inventory-stock`).

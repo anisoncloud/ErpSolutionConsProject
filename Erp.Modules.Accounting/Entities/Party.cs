@@ -12,6 +12,11 @@ namespace Erp.Modules.Accounting.Entities
         /// works without CRM. Not the tenant id: that is <see cref="CompanyId"/>.
         /// </summary>
         public int? CrmCompanyId { get; private set; }
+        /// <summary>
+        /// The Purchase &amp; Inventory directory supplier this supplier party was created for (on its first approved purchase order)
+        /// or linked to. A soft link, like <see cref="CrmCompanyId"/>.
+        /// </summary>
+        public int? PurchaseSupplierId { get; private set; }
         public PartyKind Kind { get; private set; }
         public string Code { get; private set; } = string.Empty;
         public string Name { get; private set; } = string.Empty;
@@ -71,11 +76,30 @@ namespace Erp.Modules.Accounting.Entities
             UpdatedAt = DateTime.UtcNow;
         }
 
+        /// <summary>Links this supplier to a Purchase &amp; Inventory directory supplier. Idempotent for the same one; another is refused.</summary>
+        public void LinkPurchaseSupplier(int purchaseSupplierId, string? by)
+        {
+            if (Kind != PartyKind.Supplier) throw new AccountingDomainException("Only a supplier can be linked to a purchase supplier.");
+            if (purchaseSupplierId <= 0) throw new AccountingDomainException("The purchase supplier is not valid.");
+            if (PurchaseSupplierId == purchaseSupplierId) return;
+            if (PurchaseSupplierId is not null) throw new AccountingDomainException("This supplier is already linked to another purchase supplier.");
+            PurchaseSupplierId = purchaseSupplierId;
+            UpdatedBy = by;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
         /// <summary>
         /// Takes contact details from CRM: the name and contact fields only, never credit limit, terms, TIN/BIN or the control account.
         /// A blank CRM value does not wipe what Accounting already has. Returns whether anything changed.
         /// </summary>
-        public bool ApplyCrmContact(string name, string? contactPerson, string? phone, string? email, string? address, string? by)
+        public bool ApplyCrmContact(string name, string? contactPerson, string? phone, string? email, string? address, string? by) =>
+            ApplyContact(name, contactPerson, phone, email, address, by);
+
+        /// <summary>
+        /// Takes contact details from another module (CRM, the purchase supplier directory): the name and contact fields only.
+        /// A blank value does not wipe what Accounting already has. Returns whether anything changed.
+        /// </summary>
+        public bool ApplyContact(string name, string? contactPerson, string? phone, string? email, string? address, string? by)
         {
             if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 150)
                 throw new AccountingDomainException("The party name is required (up to 150 characters).");

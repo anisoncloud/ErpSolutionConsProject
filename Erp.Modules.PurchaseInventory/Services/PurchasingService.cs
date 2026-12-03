@@ -42,24 +42,27 @@ namespace Erp.Modules.PurchaseInventory.Services
     {
         private readonly IPurchaseInventoryUnitOfWork _uow;
         private readonly IPurchaseInventoryUserContext _user;
-        private readonly ISupplierQuery? _suppliers;
+        private readonly SupplierLookup _suppliers;
 
-        public PurchasingService(IPurchaseInventoryUnitOfWork uow, IPurchaseInventoryUserContext user, ISupplierQuery? suppliers = null)
+        private readonly ISupplierPartyService? _supplierParties;
+
+        /// <param name="supplierParties">Accounting's side: approving an order makes its supplier an Accounting supplier. Optional.</param>
+        public PurchasingService(IPurchaseInventoryUnitOfWork uow, IPurchaseInventoryUserContext user, ISupplierPartyService? supplierParties = null)
         {
+            _supplierParties = supplierParties;
             _uow = uow;
             _user = user;
-            _suppliers = suppliers;
+            _suppliers = new SupplierLookup(uow);
         }
 
-        public bool SuppliersAvailable => _suppliers is not null;
+        public bool SuppliersAvailable => true;
 
         private void Require(string permission)
         {
             if (!_user.HasPermission(permission)) throw new PiDomainException("You do not have permission to do this.");
         }
 
-        private ISupplierQuery RequireSuppliers() =>
-            _suppliers ?? throw new PiDomainException("Suppliers come from Accounting, which is not available.");
+        private SupplierLookup RequireSuppliers() => _suppliers;
 
         private bool CanSelfApprove => _user.HasPermission(PurchaseInventoryPermissions.SelfApprove);
 
@@ -69,22 +72,21 @@ namespace Erp.Modules.PurchaseInventory.Services
             return await _uow.Products.Query().AsNoTracking().Include(p => p.UnitOfMeasure).Where(p => list.Contains(p.Id)).ToDictionaryAsync(p => p.Id);
         }
 
-        private async Task<Dictionary<int, SupplierLookupDto>> SupplierNamesAsync(IEnumerable<int> ids)
+        private async Task<Dictionary<int, SupplierRef>> SupplierNamesAsync(IEnumerable<int> ids)
         {
-            var map = new Dictionary<int, SupplierLookupDto>();
+            var map = new Dictionary<int, SupplierRef>();
             var list = ids.Distinct().ToList();
-            if (_suppliers is not null && list.Count > 0)
+            if (list.Count > 0)
                 foreach (var s in await _suppliers.GetByIdsAsync(list)) map[s.Id] = s;
             return map;
         }
 
-        private static string SupplierLabel(Dictionary<int, SupplierLookupDto> names, int id) =>
+        private static string SupplierLabel(Dictionary<int, SupplierRef> names, int id) =>
             names.TryGetValue(id, out var s) ? s.Name : $"Supplier #{id}";
 
         public async Task<List<SupplierOptionDto>> ListSuppliersAsync()
         {
-            if (_suppliers is null) return new List<SupplierOptionDto>();
-            return (await _suppliers.SearchAsync(null, activeOnly: true, take: 200)).Select(s => new SupplierOptionDto(s.Id, s.Code, s.Name)).ToList();
+            return await _suppliers.OptionsAsync();
         }
 
         private async Task CheckProductsAsync(IEnumerable<int> ids)
@@ -433,9 +435,23 @@ namespace Erp.Modules.PurchaseInventory.Services
         public async Task ApproveOrderAsync(int id)
         {
             Require(PurchaseInventoryPermissions.PoApprove);
-            var po = await LoadOrderAsync(id);
-            po.Approve(_user.UserName, CanSelfApprove, DateTime.UtcNow);
-            await _uow.SaveChangesAsync();
+            try
+            {
+                // Approving is when we buy: a prospect becomes a supplier, and Accounting gets its supplier party, in the same transaction.
+                await _uow.ExecuteInTransactionAsync(async () =>
+                {
+                    var po = await LoadOrderAsync(id);
+                    po.Approve(_user.UserName, CanSelfApprove, DateTime.UtcNow);
+                    var supplier = await _suppliers.GetByIdAsync(po.SupplierId) ?? throw new PiDomainException("The supplier of this order was not found.");
+                    if (!supplier.IsActive) throw new PiDomainException($"{supplier.Name} is inactive in the supplier directory.");
+                    // Saved together with the supplier's promotion (or at the end of the transaction).
+                    await SupplierPromotion.EnsureAsync(_uow, _supplierParties, po.SupplierId, _user.UserName);
+                });
+            }
+            catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException || ex.InnerException?.Message.Contains("IX_", StringComparison.OrdinalIgnoreCase) == true)
+            {
+                throw new PiDomainException("Someone else changed this order or its supplier at the same moment. Please try again.");
+            }
         }
 
         public async Task RejectOrderAsync(int id, string reason)

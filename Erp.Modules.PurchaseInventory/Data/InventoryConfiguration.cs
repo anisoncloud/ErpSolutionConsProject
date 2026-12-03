@@ -161,6 +161,7 @@ namespace Erp.Modules.PurchaseInventory.Data
             // One live entry per supplier invoice number (3 = cancelled).
             b.HasIndex(x => new { x.SupplierId, x.SupplierInvoiceNo }).IsUnique().HasFilter("[Status] <> 3 AND [IsDeleted] = 0");
             b.HasOne<PurchaseOrder>().WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Supplier>().WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
             b.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.InvoiceId).OnDelete(DeleteBehavior.Cascade);
             b.Navigation(x => x.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
         }

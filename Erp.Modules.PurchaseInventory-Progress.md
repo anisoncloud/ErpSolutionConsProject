@@ -4,7 +4,7 @@ Same working rules as Accounting: update this file after every step (what was do
 
 ## Decisions (defaults agreed 2026-12-02)
 - Modular monolith, same conventions as the other modules: per-module Entities/DTOs/Repositories/Services, one `AppDbContext` and `UnitOfWork` in Erp.Infrastructure, MVC Area `PurchaseInventory`, manual DI in `Program.cs`, schema `pi`.
-- **One supplier master, in Accounting** (party of kind Supplier). This module reaches it through `Erp.Core/Contracts/Accounting/ISupplierQuery`; it never references Accounting. Supplier links are soft (no foreign key across modules).
+- ~~One supplier master, in Accounting~~ (changed 2026-12-03): suppliers live in this module's **supplier directory**. A new entry is a prospect; approving its first purchase order makes it a supplier and creates its Accounting party through `Erp.Core/Contracts/Accounting/ISupplierPartyService` (soft link both ways). Accounting can still create suppliers by hand; they can be imported into the directory.
 - Quotations are entered by hand (no supplier portal or email). Stock valuation: weighted average cost. Stock is posted to Accounting at GRN (perpetual). Several warehouses from day one.
 - The old empty `Erp.Modules.Inventory` stub is left alone.
 
@@ -19,8 +19,10 @@ Same working rules as Accounting: update this file after every step (what was do
 | 5 | Stock issue, adjustments, stock reports | Done (migration applied 2026-12-03) |
 | 6 | Accounting integration: supplier invoice from receipt, 3-way match, stock entries | Done (migration `AddSupplierInvoiceAndPosting` not applied) |
 | 7 | Tests, README | Done |
+| 8 | Supplier directory: prospects with contacts, supplier on first approved PO | Done (migration `AddSupplierDirectory` not applied; screens not tried in a browser) |
 
 ## Known gaps
+- Supplier directory: no name matching against hand-made Accounting suppliers (import them first, or a second party is created); no duplicate-name warning; contacts are replaced as a whole on save (2 spare rows on the form); no supplier documents/attachments, rating or approval of new suppliers; a supplier is never turned back into a prospect.
 - Service tests run on the EF in-memory database, so transactions (rollback), row-version concurrency, unique indexes and SQL translation are not tested; that needs a SQL Server fixture. Controllers, views and the seeder have no tests.
 - No audit trail on catalog changes (only CreatedBy/UpdatedBy); Accounting's audit service is not shared.
 - No search box on the category tree; no import/export.
@@ -41,6 +43,15 @@ Same working rules as Accounting: update this file after every step (what was do
 - Self-approval: the person who prepared a requisition or order cannot approve it unless their role holds `PI.Approval.Self`, which no role gets by default (so a single Admin cannot approve their own documents; add a second user, or grant it on purpose).
 
 ## Change log (newest first)
+
+### 2026-12-03 (slice 8: supplier directory; prospect becomes supplier on the first approved order)
+- Requirement: suppliers are entered with their contacts as a directory first; one becomes a real supplier, and an Accounting supplier, only when we buy from it. Agreed trigger: **the purchase order is approved**. Accounting keeps its own hand-made suppliers too.
+- `Supplier` and `SupplierContact` (`Entities/Suppliers.cs`, `Data/SupplierConfiguration.cs`, tables `pi.Supplier`, `pi.SupplierContact`). Code given automatically (`SUP-00001`, `DocumentNumbers.NextMasterAsync`) when left blank. RFQ invitations, quotations, orders, invoices and product links now have a foreign key to the directory.
+- `SupplierLookup` replaces `ISupplierQuery` inside every service; dropdowns mark prospects "(prospect)". `SupplierPromotion` creates and links the Accounting party; `PurchasingService.ApproveOrderAsync` calls it in the approval transaction (refused approval if Accounting refuses; an inactive directory supplier cannot be approved). `SupplierInvoiceService.SendAsync` sends the party id, promoting first if needed.
+- `SupplierDirectoryService`: list (prospects/suppliers/inactive), details (contacts, products, recent orders), save (contact changes copied to Accounting for suppliers), activate, import of Accounting suppliers not in the directory.
+- Permissions `PI.Supplier.View`, `PI.Supplier.Manage` (Admin via seeder). `SupplierController` and views (Index, Form, Details); dashboard link "Supplier directory" replaces "Suppliers (Accounting)"; RFQ and product screens point to the directory.
+- Migration `AddSupplierDirectory`: copies every Accounting supplier party into the directory **with the same id**, already linked both ways (contact person as primary contact; duplicate codes get `-<id>`), adds an inactive placeholder for any id documents use that is not a supplier party, then adds the foreign keys. **Not yet applied; the data step has not been run against SQL Server.**
+- Tests: test base seeds directory suppliers 7 and 8 (`FakeSuppliers` removed); new tests for directory save/codes/contacts, inactive supplier, promotion on approval (code clash, terms, control account, no second party), refusal with two payable accounts, invoice to the party after a promotion at send time, import and contact flow-back. 106 PI tests and 238 Accounting tests pass. Web project builds (Release); screens not tried in a browser.
 
 ### 2026-12-03 (slice 7: tests, README; self-approval fix)
 - Service tests in `Erp.Modules.PurchaseInventory.Tests/Services` (catalog, RFQ to order, requisitions, receiving, issues, adjustments, reports, invoices and posting against the real Accounting services). The test project now references Erp.Infrastructure and `Microsoft.EntityFrameworkCore.InMemory`.

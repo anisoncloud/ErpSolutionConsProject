@@ -2,6 +2,9 @@ namespace Erp.Modules.PurchaseInventory.Enums
 {
     public enum PriceKind { Purchase = 1, Sale = 2 }
 
+    /// <summary>Prospect = in the directory only; Supplier = we have bought from it (an approved order), so Accounting knows it.</summary>
+    public enum SupplierStage { Prospect = 1, Supplier = 2 }
+
     public enum RfqStatus { Draft = 1, Sent = 2, Closed = 3, Awarded = 4, Cancelled = 5 }
 
     public enum QuotationStatus { Received = 1, Awarded = 2, Rejected = 3 }

@@ -10,6 +10,7 @@ namespace Erp.Modules.PurchaseInventory.Repositories
         IGenericRepository<Product> Products { get; }
         IGenericRepository<ProductPrice> ProductPrices { get; }
         IGenericRepository<SupplierProduct> SupplierProducts { get; }
+        IGenericRepository<Supplier> Suppliers { get; }
         IGenericRepository<Rfq> Rfqs { get; }
         IGenericRepository<PiSequence> PiSequences { get; }
         IGenericRepository<PurchaseRequisition> Requisitions { get; }
