@@ -116,7 +116,9 @@ namespace Erp.Web.Areas.PurchaseInventory.Controllers
         }
 
         [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = PurchaseInventoryPermissions.RfqManage)]
-        public async Task<IActionResult> Quotation(int id, QuotationEditDto dto)
+        // [FromRoute]: the form posts the quotation's own "Id" (0 for a new one), and form values win over route values, so a plain
+        // "int id" would get the quotation id instead of the RFQ id.
+        public async Task<IActionResult> Quotation([FromRoute] int id, QuotationEditDto dto)
         {
             dto.RfqId = id;
             try
@@ -129,7 +131,11 @@ namespace Erp.Web.Areas.PurchaseInventory.Controllers
             {
                 // Show the form again with what was typed; labels and the log are not posted, so reload them.
                 var fresh = await _procurement.GetQuotationAsync(id, dto.Id == 0 ? null : dto.Id, dto.SupplierId);
-                if (fresh is null) return NotFound();
+                if (fresh is null)
+                {
+                    TempData["Error"] = ex.Message;
+                    return RedirectToAction(nameof(Details), new { id });
+                }
                 for (var i = 0; i < fresh.Lines.Count && i < dto.Lines.Count; i++)
                 {
                     fresh.Lines[i].UnitPrice = dto.Lines[i].UnitPrice;
