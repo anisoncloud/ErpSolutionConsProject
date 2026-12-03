@@ -14,5 +14,10 @@ namespace Erp.Modules.PurchaseInventory.Enums
     /// <summary>Draft = delivered quantities recorded; Inspected = accepted and rejected decided; Posted = in stock and on the order.</summary>
     public enum GoodsReceiptStatus { Draft = 1, Inspected = 2, Posted = 3, Cancelled = 4, Reversed = 5 }
 
-    public enum StockMovementType { Receipt = 1, ReceiptReversal = 2 }
+    public enum StockMovementType { Receipt = 1, ReceiptReversal = 2, Issue = 3, IssueReversal = 4, AdjustmentIn = 5, AdjustmentOut = 6 }
+
+    public enum StockIssueStatus { Draft = 1, Posted = 2, Cancelled = 3, Reversed = 4 }
+
+    /// <summary>Approving a submitted adjustment posts it.</summary>
+    public enum StockAdjustmentStatus { Draft = 1, Submitted = 2, Posted = 3, Cancelled = 4 }
 }

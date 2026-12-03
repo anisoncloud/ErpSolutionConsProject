@@ -9,7 +9,11 @@ namespace Erp.Modules.PurchaseInventory.Data
         IEntityTypeConfiguration<GoodsReceipt>,
         IEntityTypeConfiguration<GoodsReceiptLine>,
         IEntityTypeConfiguration<StockBalance>,
-        IEntityTypeConfiguration<StockMovement>
+        IEntityTypeConfiguration<StockMovement>,
+        IEntityTypeConfiguration<StockIssue>,
+        IEntityTypeConfiguration<StockIssueLine>,
+        IEntityTypeConfiguration<StockAdjustment>,
+        IEntityTypeConfiguration<StockAdjustmentLine>
     {
         private const string Schema = PurchaseInventoryConfiguration.Schema;
 
@@ -79,8 +83,62 @@ namespace Erp.Modules.PurchaseInventory.Data
             b.Property(x => x.BalanceValue).HasPrecision(18, 2);
             b.Property(x => x.ReferenceNumber).HasMaxLength(30).IsRequired();
             b.HasIndex(x => new { x.ProductId, x.WarehouseId, x.Id });
+            b.HasIndex(x => x.Date);
             b.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);
+        }
+
+        public void Configure(EntityTypeBuilder<StockIssue> b)
+        {
+            b.ToTable("StockIssue", Schema);
+            b.Property(x => x.Number).HasMaxLength(30).IsRequired();
+            b.Property(x => x.IssuedTo).HasMaxLength(100).IsRequired();
+            b.Property(x => x.Purpose).HasMaxLength(500);
+            b.Property(x => x.PostedBy).HasMaxLength(256);
+            b.Property(x => x.CancelReason).HasMaxLength(300);
+            b.Property(x => x.ReversalReason).HasMaxLength(300);
+            b.Property(x => x.Status).HasConversion<int>();
+            b.Property(x => x.RowVersion).IsRowVersion();
+            b.HasIndex(x => x.Number).IsUnique();
+            b.HasIndex(x => x.Status);
+            b.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);
+            b.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.IssueId).OnDelete(DeleteBehavior.Cascade);
+            b.Navigation(x => x.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
+        }
+
+        public void Configure(EntityTypeBuilder<StockIssueLine> b)
+        {
+            b.ToTable("StockIssueLine", Schema);
+            b.Property(x => x.Quantity).HasPrecision(18, 4);
+            b.Property(x => x.UnitCost).HasPrecision(18, 4);
+            b.Property(x => x.Value).HasPrecision(18, 2);
+            b.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+        }
+
+        public void Configure(EntityTypeBuilder<StockAdjustment> b)
+        {
+            b.ToTable("StockAdjustment", Schema);
+            b.Property(x => x.Number).HasMaxLength(30).IsRequired();
+            b.Property(x => x.Reason).HasMaxLength(300).IsRequired();
+            b.Property(x => x.ApprovedBy).HasMaxLength(256);
+            b.Property(x => x.RejectionReason).HasMaxLength(300);
+            b.Property(x => x.CancelReason).HasMaxLength(300);
+            b.Property(x => x.Status).HasConversion<int>();
+            b.Property(x => x.RowVersion).IsRowVersion();
+            b.HasIndex(x => x.Number).IsUnique();
+            b.HasIndex(x => x.Status);
+            b.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);
+            b.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.AdjustmentId).OnDelete(DeleteBehavior.Cascade);
+            b.Navigation(x => x.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
+        }
+
+        public void Configure(EntityTypeBuilder<StockAdjustmentLine> b)
+        {
+            b.ToTable("StockAdjustmentLine", Schema);
+            b.Property(x => x.Quantity).HasPrecision(18, 4);
+            b.Property(x => x.UnitCost).HasPrecision(18, 4);
+            b.Property(x => x.Value).HasPrecision(18, 2);
+            b.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
         }
     }
 }

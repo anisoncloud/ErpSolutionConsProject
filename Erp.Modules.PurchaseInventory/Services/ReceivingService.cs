@@ -246,14 +246,10 @@ namespace Erp.Modules.PurchaseInventory.Services
                     if (!products[line.ProductId].IsStocked) continue;
 
                     // One order line per product, so each balance is touched once per receipt.
-                    var balance = await _uow.StockBalances.Query().FirstOrDefaultAsync(b => b.ProductId == line.ProductId && b.WarehouseId == grn.WarehouseId);
-                    if (balance is null)
-                    {
-                        balance = new StockBalance { ProductId = line.ProductId, WarehouseId = grn.WarehouseId, CreatedBy = by };
-                        await _uow.StockBalances.AddAsync(balance);
-                    }
+                    var balance = await StockLedger.BalanceAsync(_uow, line.ProductId, grn.WarehouseId, by);
                     var value = balance.Receive(line.AcceptedQuantity, line.UnitCost);
-                    await AddMovementAsync(grn, balance, StockMovementType.Receipt, grn.ReceiptDate, line.AcceptedQuantity, line.UnitCost, value);
+                    await StockLedger.RecordAsync(_uow, balance, StockMovementType.Receipt, grn.ReceiptDate,
+                        line.AcceptedQuantity, line.UnitCost, value, grn.Id, grn.Number, by);
                 }
                 return grn.Id;
             });
@@ -288,34 +284,13 @@ namespace Erp.Modules.PurchaseInventory.Services
                 {
                     var balance = await _uow.StockBalances.Query().FirstAsync(b => b.ProductId == m.ProductId && b.WarehouseId == m.WarehouseId);
                     var value = balance.TakeBack(m.Quantity, m.UnitCost);
-                    await AddMovementAsync(grn, balance, StockMovementType.ReceiptReversal, DateTime.Today, -m.Quantity, m.UnitCost, -value);
+                    await StockLedger.RecordAsync(_uow, balance, StockMovementType.ReceiptReversal, DateTime.Today,
+                        -m.Quantity, m.UnitCost, -value, grn.Id, grn.Number, _user.UserName);
                 }
                 return grn.Id;
             });
         }
 
-        private Task AddMovementAsync(GoodsReceipt grn, StockBalance balance, StockMovementType type, DateTime date, decimal quantity, decimal unitCost, decimal value) =>
-            _uow.StockMovements.AddAsync(new StockMovement
-            {
-                ProductId = balance.ProductId, WarehouseId = balance.WarehouseId, Date = date, Type = type,
-                Quantity = quantity, UnitCost = unitCost, Value = value,
-                BalanceQuantity = balance.Quantity, BalanceValue = balance.Value,
-                ReferenceId = grn.Id, ReferenceNumber = grn.Number, CreatedBy = _user.UserName
-            });
-
-        /// <summary>One transaction per operation (it saves at the end); a clash with another user becomes a message to try again.</summary>
-        private async Task<int> InTransactionAsync(Func<Task<int>> operation)
-        {
-            try
-            {
-                return await _uow.ExecuteInTransactionAsync(operation);
-            }
-            catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException
-                || ex.InnerException?.Message.Contains("IX_Sequence", StringComparison.OrdinalIgnoreCase) == true
-                || ex.InnerException?.Message.Contains("IX_StockBalance", StringComparison.OrdinalIgnoreCase) == true)
-            {
-                throw new PiDomainException("Someone else saved at the same moment. Please try again.");
-            }
-        }
+        private Task<int> InTransactionAsync(Func<Task<int>> operation) => StockLedger.InTransactionAsync(_uow, operation);
     }
 }

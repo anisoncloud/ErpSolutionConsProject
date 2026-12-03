@@ -1,0 +1,53 @@
+@model List<Erp.Modules.PurchaseInventory.Services.StockSummaryRowDto>
+@using Erp.Modules.PurchaseInventory.DTOs
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Stock movement summary";
+    var warehouses = (List<WarehouseDto>)ViewBag.Warehouses;
+    var warehouseId = (int?)ViewBag.WarehouseId;
+    var from = (DateTime)ViewBag.From;
+    var to = (DateTime)ViewBag.To;
+}
+<h5>Stock movement from @from.ToString("yyyy-MM-dd") to @to.ToString("yyyy-MM-dd")</h5>
+<hr />
+<form method="get" class="row g-2 mb-3 d-print-none">
+    <div class="col-md-2"><input name="from" type="date" value="@from.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
+    <div class="col-md-2"><input name="to" type="date" value="@to.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
+    <div class="col-md-3">
+        <select name="warehouseId" class="form-select form-select-sm">
+            <option value="">All warehouses</option>
+            @foreach (var w in warehouses) { <option value="@w.Id" selected="@(w.Id == warehouseId)">@w.Code - @w.Name</option> }
+        </select>
+    </div>
+    <div class="col-auto">
+        <button class="btn btn-outline-primary btn-sm">Show</button>
+        <a class="btn btn-outline-secondary btn-sm" asp-action="Summary" asp-route-from="@from.ToString("yyyy-MM-dd")" asp-route-to="@to.ToString("yyyy-MM-dd")" asp-route-warehouseId="@warehouseId" asp-route-csv="true">CSV</a>
+    </div>
+</form>
+<div class="table-responsive">
+<table class="table table-sm table-hover align-middle">
+    <thead>
+        <tr><th rowspan="2">Product</th><th rowspan="2">Warehouse</th><th colspan="2" class="text-center">Opening</th><th colspan="2" class="text-center">In</th><th colspan="2" class="text-center">Out</th><th colspan="2" class="text-center">Closing</th></tr>
+        <tr>@for (var i = 0; i < 4; i++) { <th class="text-end">Qty</th><th class="text-end">Value</th> }</tr>
+    </thead>
+    <tbody>
+    @foreach (var r in Model)
+    {
+        <tr>
+            <td><a asp-controller="Stock" asp-action="Card" asp-route-productId="@r.ProductId">@r.ProductCode - @r.ProductName</a></td>
+            <td>@r.WarehouseName</td>
+            <td class="text-end">@r.OpeningQuantity.ToString("N2")</td><td class="text-end">@r.OpeningValue.ToString("N2")</td>
+            <td class="text-end">@r.InQuantity.ToString("N2")</td><td class="text-end">@r.InValue.ToString("N2")</td>
+            <td class="text-end">@r.OutQuantity.ToString("N2")</td><td class="text-end">@r.OutValue.ToString("N2")</td>
+            <td class="text-end">@r.ClosingQuantity.ToString("N2")</td><td class="text-end">@r.ClosingValue.ToString("N2")</td>
+        </tr>
+    }
+    @if (Model.Count == 0) { <tr><td colspan="10" class="text-muted">Nothing held or moved in this period.</td></tr> }
+    </tbody>
+    @if (Model.Count > 0)
+    {
+        <tfoot><tr class="fw-semibold"><td colspan="3" class="text-end">Total value</td><td class="text-end">@Model.Sum(r => r.OpeningValue).ToString("N2")</td><td></td><td class="text-end">@Model.Sum(r => r.InValue).ToString("N2")</td><td></td><td class="text-end">@Model.Sum(r => r.OutValue).ToString("N2")</td><td></td><td class="text-end">@Model.Sum(r => r.ClosingValue).ToString("N2")</td></tr></tfoot>
+    }
+</table>
+</div>
+<div class="form-text">Reversals count on the side they move stock: a reversed receipt is "out", a reversed issue is "in".</div>

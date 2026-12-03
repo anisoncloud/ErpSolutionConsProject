@@ -86,6 +86,10 @@ namespace Erp.Infrastructure.Data
         public IGenericRepository<Erp.Modules.PurchaseInventory.Entities.StockBalance> StockBalances => _piBalances ??= new GenericRepository<Erp.Modules.PurchaseInventory.Entities.StockBalance>(_context);
         private IGenericRepository<Erp.Modules.PurchaseInventory.Entities.StockMovement>? _piMovements;
         public IGenericRepository<Erp.Modules.PurchaseInventory.Entities.StockMovement> StockMovements => _piMovements ??= new GenericRepository<Erp.Modules.PurchaseInventory.Entities.StockMovement>(_context);
+        private IGenericRepository<Erp.Modules.PurchaseInventory.Entities.StockIssue>? _piIssues;
+        public IGenericRepository<Erp.Modules.PurchaseInventory.Entities.StockIssue> StockIssues => _piIssues ??= new GenericRepository<Erp.Modules.PurchaseInventory.Entities.StockIssue>(_context);
+        private IGenericRepository<Erp.Modules.PurchaseInventory.Entities.StockAdjustment>? _piAdjustments;
+        public IGenericRepository<Erp.Modules.PurchaseInventory.Entities.StockAdjustment> StockAdjustments => _piAdjustments ??= new GenericRepository<Erp.Modules.PurchaseInventory.Entities.StockAdjustment>(_context);
         private IPartyRepository? _parties;
         private IOpenItemRepository? _openItems;
         private IGenericRepository<Allocation>? _allocations;

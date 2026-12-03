@@ -53,6 +53,29 @@ namespace Erp.Modules.PurchaseInventory.Entities
             return value;
         }
 
+        /// <summary>Takes goods out at the average cost and returns the value removed. Stock never goes below zero.</summary>
+        public decimal Issue(decimal quantity, string productCode = "this product")
+        {
+            if (quantity <= 0) throw new PiDomainException("The quantity must be greater than zero.");
+            if (quantity > Quantity) throw new PiDomainException($"Only {Quantity:N2} of {productCode} is in stock here; {quantity:N2} is needed.");
+            // From the exact ratio, not the rounded average, so that emptying the stock leaves no value behind.
+            var value = quantity == Quantity ? Value : Money(Value * quantity / Quantity);
+            Quantity -= quantity;
+            Value -= value;
+            UpdatedAt = DateTime.UtcNow;
+            return value;
+        }
+
+        /// <summary>Returns issued goods with exactly the value they left with.</summary>
+        public void PutBack(decimal quantity, decimal value)
+        {
+            if (quantity <= 0) throw new PiDomainException("The quantity must be greater than zero.");
+            if (value < 0) throw new PiDomainException("The value cannot be negative.");
+            Quantity += quantity;
+            Value += value;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
         private static decimal Money(decimal amount) => Math.Round(amount, 2, MidpointRounding.AwayFromZero);
     }
 
@@ -68,7 +91,7 @@ namespace Erp.Modules.PurchaseInventory.Entities
         public decimal Value { get; set; }
         public decimal BalanceQuantity { get; set; }
         public decimal BalanceValue { get; set; }
-        /// <summary>The id of the document that caused it (a goods receipt for both movement types so far).</summary>
+        /// <summary>The id of the document that caused it: a goods receipt, issue or adjustment, as <see cref="Type"/> says.</summary>
         public int ReferenceId { get; set; }
         public string ReferenceNumber { get; set; } = string.Empty;
     }

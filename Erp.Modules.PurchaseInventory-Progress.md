@@ -15,8 +15,8 @@ Same working rules as Accounting: update this file after every step (what was do
 | 1 | Skeleton, product categories, units, products, price history, product-supplier links | Done (migration applied 2026-12-02) |
 | 2 | RFQ, quotation, comparison, negotiation, award | Done (migration applied 2026-12-02) |
 | 3 | Requisition + approval, purchase order, order tracking | Done (migration applied 2026-12-02) |
-| 4 | Warehouses, goods receipt, inspection, GRN, stock movements and balances | Done (migration **not yet applied**) |
-| 5 | Stock issue, adjustments, stock reports | Not started |
+| 4 | Warehouses, goods receipt, inspection, GRN, stock movements and balances | Done (migration applied 2026-12-03) |
+| 5 | Stock issue, adjustments, stock reports | Done (migration applied 2026-12-03) |
 | 6 | Accounting integration: supplier invoice from receipt, 3-way match, events | Not started |
 | 7 | Tests, README | Not started |
 
@@ -32,10 +32,25 @@ Same working rules as Accounting: update this file after every step (what was do
 
 - Purchasing: prices on orders are before tax (VAT is handled on the supplier invoice in Accounting). No approval limits by amount: any holder of `PI.Order.Approve` can approve any order. No amendment of an approved order (cancel and recreate). No over-receipt tolerance: receiving more than ordered is refused. A requisition is ordered with one supplier per click (the open quantities); split a requisition by editing the draft order and ordering the rest again.
 - Receiving: nothing is posted to Accounting yet (slice 6), so stock value and the ledger are not in step. Weighted average is per product **per warehouse**. No transfer between warehouses. No separate return-to-supplier document: rejected goods are only recorded on the receipt, and a posted receipt can only be reversed whole. Inspection can be done by the person who recorded the delivery (separate permission, no maker-checker). Slice 6 must block reversing a receipt that already has a supplier invoice. Stock movements are append-only by convention only (no database trigger).
+- Issues and adjustments: an issue needs no approval (anyone with `PI.Issue.Post` can post one). Adjustments need a second person, so a single Admin cannot post opening stock. Adjustments are entered as differences, not counted totals (no stock-count sheet), and are corrected by another adjustment, not reversed. Stock cannot leave on a date before the product's latest movement in that warehouse; a backdated receipt is still allowed, and values in "as of" reports for dates around it can differ slightly from what the averages were at the time. No transfers, no export to Excel (CSV only), reports are not paged.
 - Requisition lines have no concurrency guard: two orders raised from one requisition at the same instant could both take the same open quantity (the order side of receiving is guarded; this is not).
 - Self-approval: the person who prepared a requisition or order cannot approve it unless their role holds `PI.Approval.Self`, which no role gets by default (so a single Admin cannot approve their own documents; add a second user, or grant it on purpose).
 
 ## Change log (newest first)
+
+### 2026-12-03 (checks after the migrations were applied)
+- Migrations applied to the local database (reported by the user); the "not yet applied" notes below are out of date.
+- The app started against it with no errors; the new pages answer and redirect anonymous visitors to the login page. The new read queries translate to SQL Server SQL (checked with a throwaway harness that intercepts the connection; later queries on the detail screens and stock card were not reached).
+- **Signed-in browser walkthrough still not done** (no browser available to Claude in that session).
+
+### 2026-12-03 (slice 5: stock issue, adjustments, stock reports)
+- `StockIssue` (ISS-; Draft, Posted, Cancelled, Reversed), valued at the average cost when posted; reversal puts back exactly that value. `StockAdjustment` (ADJ-; Draft, Submitted, Posted, Cancelled), maker-checker: approving posts it. Only the preparer can edit a draft adjustment. Negative stock is refused.
+- `StockBalance.Issue` / `PutBack`; new movement types; shared `StockLedger` steps now also used by `ReceivingService`.
+- `StockReportService`: movement summary (opening, in, out, closing), valuation as of a date, reorder list (on hand and on order against the reorder level); CSV export with formula defusing.
+- Permissions `PI.Issue.View/Manage/Post`, `PI.Adjustment.View/Manage/Approve` (Admin via seeder). Reports use `PI.Stock.View`.
+- UI: issue and adjustment list/form/details, three report screens, dashboard links, stock card links to the right document.
+- Migration `AddStockIssueAndAdjustment` (4 tables in `pi`, one index), **not yet applied**.
+- Build clean; 63 tests pass (9 new). The in-memory flow check was extended (31 checks pass). Not run against SQL Server; web UI not exercised in a browser.
 
 ### 2026-12-03 (slice 4: warehouses, goods receiving, stock)
 - `Warehouse`, `GoodsReceipt` (GRN-numbered; Draft, Inspected, Posted, Cancelled, Reversed) with accepted/rejected quantities, `StockBalance` (weighted average, row version) and `StockMovement` (ledger).
@@ -44,7 +59,7 @@ Same working rules as Accounting: update this file after every step (what was do
 - Permissions `PI.Warehouse.Manage`, `PI.Receipt.View/Manage/Inspect/Post`, `PI.Stock.View` (Admin via seeder; the seeder also adds a `MAIN` warehouse).
 - UI: receipt list/form/details with inspection/GRN print, "Receive goods" and receipt list on the order, warehouses, stock on hand, stock card, dashboard links.
 - Migration `AddReceivingAndStock` (5 tables in `pi`), **not yet applied**; apply it before starting the app, because the seeder reads the new warehouse table.
-- Build clean; 54 tests pass (10 new). The receive, inspect, post and reverse flow was also run once through the services on an EF in-memory database (throwaway, not in the repository): 16 checks passed. Not run against SQL Server; web UI not exercised in a browser. Not committed.
+- Build clean; 54 tests pass (10 new). The receive, inspect, post and reverse flow was also run once through the services on an EF in-memory database (throwaway, not in the repository): 16 checks passed. Not run against SQL Server; web UI not exercised in a browser. Commit `3088f44` (branch `purchase-inventory-stock`).
 - Slices 1 to 3 below say "Not committed"; they were committed in `0c05fe9`.
 
 ### 2026-12-02 (slice 3: requisitions, purchase orders, tracking)

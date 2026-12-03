@@ -30,11 +30,20 @@ namespace Erp.Modules.PurchaseInventory.Security
         public const string ReceiptPost = "PI.Receipt.Post";
         public const string StockView = "PI.Stock.View";
 
+        public const string IssueView = "PI.Issue.View";
+        public const string IssueManage = "PI.Issue.Manage";
+        /// <summary>Posting an issue out of stock, and reversing one.</summary>
+        public const string IssuePost = "PI.Issue.Post";
+        public const string AdjustmentView = "PI.Adjustment.View";
+        public const string AdjustmentManage = "PI.Adjustment.Manage";
+        public const string AdjustmentApprove = "PI.Adjustment.Approve";
+
         public static readonly IReadOnlyList<string> All = new[]
         {
             ProductView, ProductManage, RfqView, RfqManage, RfqAward,
             PrView, PrManage, PrApprove, PoView, PoManage, PoApprove, SelfApprove,
-            WarehouseManage, ReceiptView, ReceiptManage, ReceiptInspect, ReceiptPost, StockView
+            WarehouseManage, ReceiptView, ReceiptManage, ReceiptInspect, ReceiptPost, StockView,
+            IssueView, IssueManage, IssuePost, AdjustmentView, AdjustmentManage, AdjustmentApprove
         };
     }
 }

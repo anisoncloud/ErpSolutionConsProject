@@ -1,0 +1,50 @@
+@model Erp.Modules.PurchaseInventory.DTOs.IssueEditDto
+@using Erp.Modules.PurchaseInventory.DTOs
+@{
+    Layout = "_Layout";
+    var isEdit = Model.Id != 0;
+    ViewData["Title"] = isEdit ? "Edit issue " + Model.Number : "New stock issue";
+    var warehouses = (List<WarehouseDto>)ViewBag.Warehouses;
+    var products = (List<ProductDto>)ViewBag.Products;
+}
+<h5>@ViewData["Title"]</h5>
+<hr />
+<form method="post" asp-action="@(isEdit ? "Edit" : "Create")" asp-route-id="@(isEdit ? Model.Id : null)" class="row g-3" style="max-width:56rem">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <input type="hidden" name="Number" value="@Model.Number" />
+    <div class="col-md-4">
+        <label class="form-label">Warehouse</label>
+        <select name="WarehouseId" class="form-select">
+            @if (warehouses.Count != 1) { <option value="0">-- choose --</option> }
+            @foreach (var w in warehouses) { <option value="@w.Id" selected="@(w.Id == Model.WarehouseId)">@w.Code - @w.Name</option> }
+        </select>
+    </div>
+    <div class="col-md-3"><label class="form-label">Date</label><input name="IssueDate" type="date" value="@Model.IssueDate.ToString("yyyy-MM-dd")" class="form-control" /></div>
+    <div class="col-md-5"><label class="form-label">Issued to</label><input name="IssuedTo" value="@Model.IssuedTo" class="form-control" maxlength="100" placeholder="Department, project or person" /></div>
+    <div class="col-12"><label class="form-label">Purpose</label><input name="Purpose" value="@Model.Purpose" class="form-control" maxlength="500" /></div>
+    <div class="col-12">
+        <table class="table table-sm align-middle">
+            <thead><tr><th>Product</th><th style="width:10rem">Quantity</th></tr></thead>
+            <tbody>
+            @for (var i = 0; i < Model.Lines.Count; i++)
+            {
+                var line = Model.Lines[i];
+                <tr>
+                    <td>
+                        <select name="Lines[@i].ProductId" class="form-select form-select-sm">
+                            <option value="0">-- none --</option>
+                            @foreach (var p in products) { <option value="@p.Id" selected="@(p.Id == line.ProductId)">@p.Code - @p.Name (@p.UnitCode)</option> }
+                        </select>
+                    </td>
+                    <td><input name="Lines[@i].Quantity" value="@line.Quantity.ToString("0.####")" class="form-control form-control-sm" /></td>
+                </tr>
+            }
+            </tbody>
+        </table>
+        <div class="form-text">Leave unused rows on "none". Save to get more empty rows. Stock on hand is shown on the saved issue.</div>
+    </div>
+    <div class="col-12 d-flex gap-2">
+        <button class="btn btn-primary">Save draft</button>
+        <a class="btn btn-outline-secondary" asp-action="@(isEdit ? "Details" : "Index")" asp-route-id="@(isEdit ? Model.Id : null)">Cancel</a>
+    </div>
+</form>

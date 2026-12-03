@@ -71,6 +71,8 @@ builder.Services.AddScoped<Erp.Modules.PurchaseInventory.Services.IProcurementSe
 builder.Services.AddScoped<Erp.Modules.PurchaseInventory.Services.IPurchasingService, Erp.Modules.PurchaseInventory.Services.PurchasingService>();
 builder.Services.AddScoped<Erp.Modules.PurchaseInventory.Services.IReceivingService, Erp.Modules.PurchaseInventory.Services.ReceivingService>();
 builder.Services.AddScoped<Erp.Modules.PurchaseInventory.Services.IInventoryService, Erp.Modules.PurchaseInventory.Services.InventoryService>();
+builder.Services.AddScoped<Erp.Modules.PurchaseInventory.Services.IStockDocumentService, Erp.Modules.PurchaseInventory.Services.StockDocumentService>();
+builder.Services.AddScoped<Erp.Modules.PurchaseInventory.Services.IStockReportService, Erp.Modules.PurchaseInventory.Services.StockReportService>();
 // CRM customers -> Accounting parties. Accounting only sees CRM through Erp.Core contracts; ICrmCustomerQuery is optional.
 builder.Services.AddSingleton(builder.Configuration.GetSection("Accounting").Get<Erp.Modules.Accounting.Services.AccountingOptions>()
                               ?? new Erp.Modules.Accounting.Services.AccountingOptions());
