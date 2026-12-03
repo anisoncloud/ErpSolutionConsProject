@@ -7,6 +7,8 @@
     ViewData["Title"] = Model.Number;
     var canManage = (await Auth.AuthorizeAsync(User, PurchaseInventoryPermissions.PoManage)).Succeeded;
     var canApprove = (await Auth.AuthorizeAsync(User, PurchaseInventoryPermissions.PoApprove)).Succeeded;
+    var canReceive = (await Auth.AuthorizeAsync(User, PurchaseInventoryPermissions.ReceiptManage)).Succeeded;
+    var canSeeReceipts = (await Auth.AuthorizeAsync(User, PurchaseInventoryPermissions.ReceiptView)).Succeeded;
     var s = Model.Status;
 }
 <div class="d-flex align-items-center mb-2">
@@ -25,6 +27,10 @@
         @if (canApprove && s == PurchaseOrderStatus.Submitted)
         {
             <form asp-action="Approve" method="post" class="d-inline"><input type="hidden" name="id" value="@Model.Id" /><button class="btn btn-success btn-sm">Approve</button></form>
+        }
+        @if (canReceive && s is PurchaseOrderStatus.Approved or PurchaseOrderStatus.Sent or PurchaseOrderStatus.PartiallyReceived)
+        {
+            <a class="btn btn-success btn-sm" asp-controller="Receipt" asp-action="Create" asp-route-orderId="@Model.Id">Receive goods</a>
         }
         @if (canManage && s == PurchaseOrderStatus.Approved)
         {
@@ -69,7 +75,21 @@
     </tbody>
     <tfoot><tr class="fw-semibold"><td colspan="3" class="text-end">Total</td><td class="text-end">@Model.Total.ToString("N2")</td><td colspan="2"></td></tr></tfoot>
 </table>
-<div class="form-text mb-3">Received quantities are filled in by goods receiving (next step of the module). Prices are before tax.</div>
+<div class="form-text mb-3">Received counts accepted goods on posted receipts. Prices are before tax.</div>
+
+@if (Model.Receipts.Count > 0)
+{
+    <h6>Goods receipts</h6>
+    <ul class="list-unstyled">
+        @foreach (var r in Model.Receipts)
+        {
+            <li>
+                @if (canSeeReceipts) { <a asp-controller="Receipt" asp-action="Details" asp-route-id="@r.Id">@r.Number</a> } else { @r.Number }
+                <span class="text-muted">@r.ReceiptDate.ToString("yyyy-MM-dd")</span> <span class="badge text-bg-light border">@r.Status</span>
+            </li>
+        }
+    </ul>
+}
 
 @if (canApprove && s == PurchaseOrderStatus.Submitted)
 {

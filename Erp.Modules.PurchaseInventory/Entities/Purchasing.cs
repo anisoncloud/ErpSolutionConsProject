@@ -341,6 +341,7 @@ namespace Erp.Modules.PurchaseInventory.Entities
             if (quantity <= 0) throw new PiDomainException("The received quantity must be greater than zero.");
             if (quantity > line.OpenQuantity) throw new PiDomainException($"Only {line.OpenQuantity:N2} of this product is still expected on {Number}.");
             line.ReceivedQuantity += quantity;
+            UpdatedAt = DateTime.UtcNow;   // the order row must change so its row version guards against two receipts at once
             Settle();
         }
 
@@ -352,6 +353,7 @@ namespace Erp.Modules.PurchaseInventory.Entities
             if (Status is PurchaseOrderStatus.Closed or PurchaseOrderStatus.Cancelled or PurchaseOrderStatus.Draft or PurchaseOrderStatus.Submitted)
                 throw new PiDomainException("This order does not accept receipt changes.");
             line.ReceivedQuantity -= quantity;
+            UpdatedAt = DateTime.UtcNow;
             Settle();
         }
 

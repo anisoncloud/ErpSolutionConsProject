@@ -15,15 +15,14 @@ Same working rules as Accounting: update this file after every step (what was do
 | 1 | Skeleton, product categories, units, products, price history, product-supplier links | Done (migration applied 2026-12-02) |
 | 2 | RFQ, quotation, comparison, negotiation, award | Done (migration applied 2026-12-02) |
 | 3 | Requisition + approval, purchase order, order tracking | Done (migration applied 2026-12-02) |
-| 4 | Warehouses, goods receipt, inspection, GRN, stock movements and balances | Not started |
+| 4 | Warehouses, goods receipt, inspection, GRN, stock movements and balances | Done (migration **not yet applied**) |
 | 5 | Stock issue, adjustments, stock reports | Not started |
 | 6 | Accounting integration: supplier invoice from receipt, 3-way match, events | Not started |
 | 7 | Tests, README | Not started |
 
 ## Known gaps
-- Tests cover the domain rules and the comparison (slice 2); the services and controllers are not tested (they need a database).
+- Tests cover the domain rules and the comparison (slice 2); the services and controllers have no tests in the repository (they need a database).
 - No audit trail on catalog changes (only CreatedBy/UpdatedBy); Accounting's audit service is not shared.
-- The "stocked" flag can still be changed after stock exists; that guard comes with the stock ledger (slice 4).
 - No search box on the category tree; no import/export.
 - Roles: only `Admin` receives the `PI.*` permissions. Other roles must be granted `PI.Product.View` / `PI.Product.Manage` by hand.
 
@@ -31,10 +30,22 @@ Same working rules as Accounting: update this file after every step (what was do
 - Award is one permission (`PI.Rfq.Award`); nothing stops the person who ran the RFQ from also awarding it if they hold both.
 - Document numbers (`RFQ-2026-0001`) come from `pi.Sequence`, taken inside the saving transaction; two users saving the first document of a year at the same instant get a "try again" message.
 
-- Purchasing: prices on orders are before tax (VAT is handled on the supplier invoice in Accounting). No approval limits by amount: any holder of `PI.Order.Approve` can approve any order. No amendment of an approved order (cancel and recreate). No over-receipt tolerance: receiving more than ordered is refused. A requisition is ordered with one supplier per click (the open quantities); split a requisition by editing the draft order and ordering the rest again. Receiving (slice 4) must call `PurchaseOrder.RegisterReceipt` / `ReverseReceipt`; nothing does yet, so received quantities stay 0.
+- Purchasing: prices on orders are before tax (VAT is handled on the supplier invoice in Accounting). No approval limits by amount: any holder of `PI.Order.Approve` can approve any order. No amendment of an approved order (cancel and recreate). No over-receipt tolerance: receiving more than ordered is refused. A requisition is ordered with one supplier per click (the open quantities); split a requisition by editing the draft order and ordering the rest again.
+- Receiving: nothing is posted to Accounting yet (slice 6), so stock value and the ledger are not in step. Weighted average is per product **per warehouse**. No transfer between warehouses. No separate return-to-supplier document: rejected goods are only recorded on the receipt, and a posted receipt can only be reversed whole. Inspection can be done by the person who recorded the delivery (separate permission, no maker-checker). Slice 6 must block reversing a receipt that already has a supplier invoice. Stock movements are append-only by convention only (no database trigger).
+- Requisition lines have no concurrency guard: two orders raised from one requisition at the same instant could both take the same open quantity (the order side of receiving is guarded; this is not).
 - Self-approval: the person who prepared a requisition or order cannot approve it unless their role holds `PI.Approval.Self`, which no role gets by default (so a single Admin cannot approve their own documents; add a second user, or grant it on purpose).
 
 ## Change log (newest first)
+
+### 2026-12-03 (slice 4: warehouses, goods receiving, stock)
+- `Warehouse`, `GoodsReceipt` (GRN-numbered; Draft, Inspected, Posted, Cancelled, Reversed) with accepted/rejected quantities, `StockBalance` (weighted average, row version) and `StockMovement` (ledger).
+- `ReceivingService`: posting updates the order (accepted quantities only), the balances and the movements in one transaction; reversal undoes exactly what was posted. Services (non-stocked) count on the order but make no stock. `InventoryService`: warehouses, stock on hand, stock card.
+- Guards: no order cancel / close short while a receipt is open; unit and "stocked" flag frozen once a product has stock history; a warehouse holding stock cannot be deactivated. `RegisterReceipt`/`ReverseReceipt` now always change the order row, so its row version catches two receipts at once.
+- Permissions `PI.Warehouse.Manage`, `PI.Receipt.View/Manage/Inspect/Post`, `PI.Stock.View` (Admin via seeder; the seeder also adds a `MAIN` warehouse).
+- UI: receipt list/form/details with inspection/GRN print, "Receive goods" and receipt list on the order, warehouses, stock on hand, stock card, dashboard links.
+- Migration `AddReceivingAndStock` (5 tables in `pi`), **not yet applied**; apply it before starting the app, because the seeder reads the new warehouse table.
+- Build clean; 54 tests pass (10 new). The receive, inspect, post and reverse flow was also run once through the services on an EF in-memory database (throwaway, not in the repository): 16 checks passed. Not run against SQL Server; web UI not exercised in a browser. Not committed.
+- Slices 1 to 3 below say "Not committed"; they were committed in `0c05fe9`.
 
 ### 2026-12-02 (slice 3: requisitions, purchase orders, tracking)
 - `PurchaseRequisition` (Draft, Submitted, Approved, Ordered, Cancelled) with lines that track how much is on orders; `PurchaseOrder` (Draft, Submitted, Approved, Sent, PartiallyReceived, Received, Closed, Cancelled) with `RegisterReceipt`/`ReverseReceipt` ready for goods receiving, overdue rule, close-short, cancel. Maker-checker on both (`Rules.CheckApprover`); "send back" returns the document to draft with the reason.

@@ -10,4 +10,9 @@ namespace Erp.Modules.PurchaseInventory.Enums
     public enum RequisitionStatus { Draft = 1, Submitted = 2, Approved = 3, Ordered = 4, Cancelled = 5 }
 
     public enum PurchaseOrderStatus { Draft = 1, Submitted = 2, Approved = 3, Sent = 4, PartiallyReceived = 5, Received = 6, Closed = 7, Cancelled = 8 }
+
+    /// <summary>Draft = delivered quantities recorded; Inspected = accepted and rejected decided; Posted = in stock and on the order.</summary>
+    public enum GoodsReceiptStatus { Draft = 1, Inspected = 2, Posted = 3, Cancelled = 4, Reversed = 5 }
+
+    public enum StockMovementType { Receipt = 1, ReceiptReversal = 2 }
 }

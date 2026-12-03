@@ -14,5 +14,9 @@ namespace Erp.Modules.PurchaseInventory.Repositories
         IGenericRepository<PiSequence> PiSequences { get; }
         IGenericRepository<PurchaseRequisition> Requisitions { get; }
         IGenericRepository<PurchaseOrder> PurchaseOrders { get; }
+        IGenericRepository<Warehouse> Warehouses { get; }
+        IGenericRepository<GoodsReceipt> GoodsReceipts { get; }
+        IGenericRepository<StockBalance> StockBalances { get; }
+        IGenericRepository<StockMovement> StockMovements { get; }
     }
 }

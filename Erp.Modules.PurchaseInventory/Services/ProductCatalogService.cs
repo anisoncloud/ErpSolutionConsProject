@@ -280,7 +280,10 @@ namespace Erp.Modules.PurchaseInventory.Services
             else
             {
                 product = await _uow.Products.GetByIdAsync(dto.Id) ?? throw new PiDomainException("The product was not found.");
-                // The stocked flag cannot change once stock exists; that check arrives with the stock ledger (slice 4).
+                // Stock already recorded would be meaningless if these changed under it.
+                if ((product.IsStocked != dto.IsStocked || product.UnitOfMeasureId != dto.UnitOfMeasureId)
+                    && await _uow.StockMovements.ExistsAsync(m => m.ProductId == dto.Id))
+                    throw new PiDomainException("This product has stock history, so its unit and its stocked setting cannot change.");
                 product.UpdatedBy = _user.UserName;
                 product.UpdatedAt = DateTime.UtcNow;
                 if (product.PurchasePrice != dto.PurchasePrice)

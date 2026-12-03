@@ -1,0 +1,40 @@
+@model List<Erp.Modules.PurchaseInventory.DTOs.WarehouseDto>
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Warehouses";
+    var canManage = (await Auth.AuthorizeAsync(User, Erp.Modules.PurchaseInventory.Security.PurchaseInventoryPermissions.WarehouseManage)).Succeeded;
+    var editing = (Erp.Modules.PurchaseInventory.DTOs.WarehouseDto)ViewBag.Editing;
+}
+<h5>Warehouses</h5>
+<hr />
+<partial name="_Alerts" />
+@if (canManage)
+{
+    <form method="post" asp-action="Save" class="row g-2 mb-3" style="max-width:56rem">
+        <input type="hidden" name="Id" value="@editing.Id" />
+        <div class="col-md-2"><input name="Code" class="form-control" placeholder="Code" value="@editing.Code" /></div>
+        <div class="col-md-3"><input name="Name" class="form-control" placeholder="Name" value="@editing.Name" /></div>
+        <div class="col-md-4"><input name="Address" class="form-control" placeholder="Address" value="@editing.Address" /></div>
+        <div class="col-md-1 form-check pt-2 ms-2">
+            <input type="checkbox" name="IsActive" value="true" class="form-check-input" checked="@editing.IsActive" />
+            <input type="hidden" name="IsActive" value="false" /><label class="form-check-label">Active</label>
+        </div>
+        <div class="col-auto"><button class="btn btn-primary">@(editing.Id == 0 ? "Add" : "Save")</button></div>
+    </form>
+}
+<table class="table table-sm table-hover align-middle" style="max-width:56rem">
+    <thead><tr><th>Code</th><th>Name</th><th>Address</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var w in Model)
+    {
+        <tr class="@(w.IsActive ? "" : "text-muted")">
+            <td>@w.Code</td><td>@w.Name</td><td>@w.Address</td><td>@(w.IsActive ? "Active" : "Inactive")</td>
+            <td class="text-end">
+                <a class="btn btn-outline-secondary btn-sm p-1" asp-controller="Stock" asp-action="Index" asp-route-warehouseId="@w.Id">Stock</a>
+                @if (canManage) { <a class="btn btn-warning btn-sm p-1" asp-action="Index" asp-route-edit="@w.Id">Edit</a> }
+            </td>
+        </tr>
+    }
+    </tbody>
+</table>

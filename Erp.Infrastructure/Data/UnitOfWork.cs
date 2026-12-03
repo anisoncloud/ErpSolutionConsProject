@@ -78,6 +78,14 @@ namespace Erp.Infrastructure.Data
         private IGenericRepository<Erp.Modules.PurchaseInventory.Entities.PurchaseOrder>? _piOrders;
         public IGenericRepository<Erp.Modules.PurchaseInventory.Entities.PurchaseRequisition> Requisitions => _piRequisitions ??= new GenericRepository<Erp.Modules.PurchaseInventory.Entities.PurchaseRequisition>(_context);
         public IGenericRepository<Erp.Modules.PurchaseInventory.Entities.PurchaseOrder> PurchaseOrders => _piOrders ??= new GenericRepository<Erp.Modules.PurchaseInventory.Entities.PurchaseOrder>(_context);
+        private IGenericRepository<Erp.Modules.PurchaseInventory.Entities.Warehouse>? _piWarehouses;
+        public IGenericRepository<Erp.Modules.PurchaseInventory.Entities.Warehouse> Warehouses => _piWarehouses ??= new GenericRepository<Erp.Modules.PurchaseInventory.Entities.Warehouse>(_context);
+        private IGenericRepository<Erp.Modules.PurchaseInventory.Entities.GoodsReceipt>? _piReceipts;
+        public IGenericRepository<Erp.Modules.PurchaseInventory.Entities.GoodsReceipt> GoodsReceipts => _piReceipts ??= new GenericRepository<Erp.Modules.PurchaseInventory.Entities.GoodsReceipt>(_context);
+        private IGenericRepository<Erp.Modules.PurchaseInventory.Entities.StockBalance>? _piBalances;
+        public IGenericRepository<Erp.Modules.PurchaseInventory.Entities.StockBalance> StockBalances => _piBalances ??= new GenericRepository<Erp.Modules.PurchaseInventory.Entities.StockBalance>(_context);
+        private IGenericRepository<Erp.Modules.PurchaseInventory.Entities.StockMovement>? _piMovements;
+        public IGenericRepository<Erp.Modules.PurchaseInventory.Entities.StockMovement> StockMovements => _piMovements ??= new GenericRepository<Erp.Modules.PurchaseInventory.Entities.StockMovement>(_context);
         private IPartyRepository? _parties;
         private IOpenItemRepository? _openItems;
         private IGenericRepository<Allocation>? _allocations;

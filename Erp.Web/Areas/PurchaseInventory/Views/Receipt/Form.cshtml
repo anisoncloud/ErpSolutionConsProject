@@ -1,0 +1,49 @@
+@model Erp.Modules.PurchaseInventory.DTOs.ReceiptEditDto
+@using Erp.Modules.PurchaseInventory.DTOs
+@{
+    Layout = "_Layout";
+    var isEdit = Model.Id != 0;
+    ViewData["Title"] = isEdit ? "Edit receipt " + Model.Number : "Receive goods";
+    var warehouses = (List<WarehouseDto>)ViewBag.Warehouses;
+}
+<h5>@ViewData["Title"]</h5>
+<div class="text-muted">@Model.OrderNumber, @Model.SupplierName</div>
+<hr />
+<form method="post" asp-action="@(isEdit ? "Edit" : "Create")" asp-route-id="@(isEdit ? Model.Id : null)" class="row g-3" style="max-width:56rem">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <input type="hidden" name="OrderId" value="@Model.OrderId" />
+    <input type="hidden" name="Number" value="@Model.Number" />
+    <div class="col-md-4">
+        <label class="form-label">Warehouse</label>
+        <select name="WarehouseId" class="form-select">
+            @if (warehouses.Count != 1) { <option value="0">-- choose --</option> }
+            @foreach (var w in warehouses) { <option value="@w.Id" selected="@(w.Id == Model.WarehouseId)">@w.Code - @w.Name</option> }
+        </select>
+    </div>
+    <div class="col-md-3"><label class="form-label">Received on</label><input name="ReceiptDate" type="date" value="@Model.ReceiptDate.ToString("yyyy-MM-dd")" class="form-control" /></div>
+    <div class="col-md-5"><label class="form-label">Supplier delivery note / challan</label><input name="DeliveryNote" value="@Model.DeliveryNote" class="form-control" /></div>
+    <div class="col-12"><label class="form-label">Notes</label><input name="Notes" value="@Model.Notes" class="form-control" /></div>
+    <div class="col-12">
+        <table class="table table-sm align-middle">
+            <thead><tr><th>Product</th><th class="text-end">Ordered</th><th class="text-end">Still expected</th><th style="width:10rem">Delivered now</th></tr></thead>
+            <tbody>
+            @for (var i = 0; i < Model.Lines.Count; i++)
+            {
+                var line = Model.Lines[i];
+                <tr>
+                    <td><input type="hidden" name="Lines[@i].OrderLineId" value="@line.OrderLineId" />@line.ProductLabel</td>
+                    <td class="text-end">@line.OrderedQuantity.ToString("N2") @line.UnitCode</td>
+                    <td class="text-end">@line.OpenQuantity.ToString("N2")</td>
+                    <td><input name="Lines[@i].DeliveredQuantity" value="@line.DeliveredQuantity.ToString("0.####")" class="form-control form-control-sm" /></td>
+                </tr>
+            }
+            </tbody>
+        </table>
+        <div class="form-text">Enter what arrived, including anything damaged or extra; you reject it at inspection. Use 0 for lines that did not come.</div>
+    </div>
+    <div class="col-12 d-flex gap-2">
+        <button class="btn btn-primary">Save draft</button>
+        @if (isEdit) { <a class="btn btn-outline-secondary" asp-action="Details" asp-route-id="@Model.Id">Cancel</a> }
+        else { <a class="btn btn-outline-secondary" asp-controller="Order" asp-action="Details" asp-route-id="@Model.OrderId">Cancel</a> }
+    </div>
+</form>

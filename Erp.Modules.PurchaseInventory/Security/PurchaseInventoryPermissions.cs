@@ -22,10 +22,19 @@ namespace Erp.Modules.PurchaseInventory.Security
         /// <summary>Lets a person approve a requisition or order they prepared themselves. Not granted to anyone by default.</summary>
         public const string SelfApprove = "PI.Approval.Self";
 
+        public const string WarehouseManage = "PI.Warehouse.Manage";
+        public const string ReceiptView = "PI.Receipt.View";
+        public const string ReceiptManage = "PI.Receipt.Manage";
+        public const string ReceiptInspect = "PI.Receipt.Inspect";
+        /// <summary>Posting a receipt into stock, and reversing one.</summary>
+        public const string ReceiptPost = "PI.Receipt.Post";
+        public const string StockView = "PI.Stock.View";
+
         public static readonly IReadOnlyList<string> All = new[]
         {
             ProductView, ProductManage, RfqView, RfqManage, RfqAward,
-            PrView, PrManage, PrApprove, PoView, PoManage, PoApprove, SelfApprove
+            PrView, PrManage, PrApprove, PoView, PoManage, PoApprove, SelfApprove,
+            WarehouseManage, ReceiptView, ReceiptManage, ReceiptInspect, ReceiptPost, StockView
         };
     }
 }

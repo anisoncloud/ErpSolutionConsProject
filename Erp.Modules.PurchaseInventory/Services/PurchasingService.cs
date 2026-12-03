@@ -222,6 +222,13 @@ namespace Erp.Modules.PurchaseInventory.Services
 
         // ================================================================== orders
 
+        private async Task RequireNoPendingReceiptAsync(int orderId)
+        {
+            if (await _uow.GoodsReceipts.ExistsAsync(r => r.OrderId == orderId && !r.IsDeleted
+                    && (r.Status == GoodsReceiptStatus.Draft || r.Status == GoodsReceiptStatus.Inspected)))
+                throw new PiDomainException("A goods receipt for this order is still open. Post or cancel it first.");
+        }
+
         private async Task<PurchaseOrder> LoadOrderAsync(int id) =>
             await _uow.PurchaseOrders.Query().Include(o => o.Lines).FirstOrDefaultAsync(o => o.Id == id && !o.IsDeleted)
             ?? throw new PiDomainException("The purchase order was not found.");
@@ -255,6 +262,7 @@ namespace Erp.Modules.PurchaseInventory.Services
             string? prNumber = o.RequisitionId is int prId ? await _uow.Requisitions.Query().AsNoTracking().Where(r => r.Id == prId).Select(r => r.Number).FirstOrDefaultAsync() : null;
             string? rfqNumber = o.RfqId is int rfqId ? await _uow.Rfqs.Query().AsNoTracking().Where(r => r.Id == rfqId).Select(r => r.Number).FirstOrDefaultAsync() : null;
             var sup = names.GetValueOrDefault(o.SupplierId);
+            var receipts = await _uow.GoodsReceipts.Query().AsNoTracking().Where(r => r.OrderId == id && !r.IsDeleted).OrderBy(r => r.Id).ToListAsync();
             return new OrderDetailsDto
             {
                 Id = o.Id, Number = o.Number, SupplierId = o.SupplierId, SupplierName = SupplierLabel(names, o.SupplierId),
@@ -263,6 +271,7 @@ namespace Erp.Modules.PurchaseInventory.Services
                 CreatedBy = o.CreatedBy, ApprovedBy = o.ApprovedBy, ApprovedAt = o.ApprovedAt, SentAt = o.SentAt,
                 RejectionReason = o.RejectionReason, CancelReason = o.CancelReason, CloseReason = o.CloseReason,
                 RequisitionId = o.RequisitionId, RequisitionNumber = prNumber, RfqId = o.RfqId, RfqNumber = rfqNumber,
+                Receipts = receipts.Select(r => new ReceiptRefDto(r.Id, r.Number, r.ReceiptDate, r.Status)).ToList(),
                 Lines = o.Lines.OrderBy(l => l.Id).Select(l => new OrderLineViewDto
                 {
                     Id = l.Id, ProductId = l.ProductId, Quantity = l.Quantity, UnitPrice = l.UnitPrice, Total = l.Total,
@@ -451,6 +460,7 @@ namespace Erp.Modules.PurchaseInventory.Services
             await _uow.ExecuteInTransactionAsync(async () =>
             {
                 var po = await LoadOrderAsync(id);
+                await RequireNoPendingReceiptAsync(id);
                 po.Cancel(reason, _user.UserName);
                 // Give the quantities back to the requisition so it can be ordered again.
                 var linked = po.Lines.Where(l => l.RequisitionLineId != null).ToDictionary(l => l.RequisitionLineId!.Value, l => l.Quantity);
@@ -463,6 +473,7 @@ namespace Erp.Modules.PurchaseInventory.Services
         {
             Require(PurchaseInventoryPermissions.PoManage);
             var po = await LoadOrderAsync(id);
+            await RequireNoPendingReceiptAsync(id);
             po.Close(reason, _user.UserName);
             await _uow.SaveChangesAsync();
         }
