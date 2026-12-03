@@ -50,7 +50,7 @@ The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The so
 - Payable control account for those parties: new option `Accounting:DefaultPayableControlAccountCode`, or the only active payable control account when there is one.
 - `SupplierLookupDto` also carries address, TIN, BIN and the link (used by the directory's import of hand-made Accounting suppliers).
 - Migration `AddSupplierDirectory` (shared with Purchase & Inventory) adds the column and index and links every existing supplier party to a directory copy with the same id. **Not yet applied.**
-- 238 Accounting tests pass; the new service is tested through the Purchase & Inventory integration tests.
+- 238 Accounting tests pass; the new service is tested through the Purchase & Inventory integration tests. Commit `a16502a` (branch `purchase-inventory-stock`).
 
 ### 2026-12-03 (README: purchase gateway)
 - `Erp.Modules.Accounting/README.md` now describes `IPurchaseAccountingGateway`. Documentation only. Commit `ead97a4` (branch `purchase-inventory-stock`).
