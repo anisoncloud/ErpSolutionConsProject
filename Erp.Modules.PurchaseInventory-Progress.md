@@ -17,7 +17,7 @@ Same working rules as Accounting: update this file after every step (what was do
 | 3 | Requisition + approval, purchase order, order tracking | Done (migration applied 2026-12-02) |
 | 4 | Warehouses, goods receipt, inspection, GRN, stock movements and balances | Done (migration applied 2026-12-03) |
 | 5 | Stock issue, adjustments, stock reports | Done (migration applied 2026-12-03) |
-| 6 | Accounting integration: supplier invoice from receipt, 3-way match, stock entries | Done, uncommitted (migration `AddSupplierInvoiceAndPosting` not applied) |
+| 6 | Accounting integration: supplier invoice from receipt, 3-way match, stock entries | Done (migration `AddSupplierInvoiceAndPosting` not applied) |
 | 7 | Tests, README | Not started |
 
 ## Known gaps
@@ -50,7 +50,7 @@ Same working rules as Accounting: update this file after every step (what was do
 - Design choice: no event handlers. Events are not durable and deleting a draft raises none, so the status is read from Accounting each time.
 - Permissions `PI.Invoice.View/Manage/ApproveMismatch`, `PI.Posting.Manage` (Admin via seeder). Controllers `Invoice`, `Posting` and views, dashboard links, "Enter supplier invoice" on the order.
 - Migration `AddSupplierInvoiceAndPosting` (3 tables in `pi`), **not yet applied**.
-- Build clean; 74 PI tests (11 new) and 238 Accounting tests pass. A throwaway in-memory run through the real Accounting services passed (stock entries balance and the inventory account equals stock value; received-not-invoiced clears; sending twice makes no duplicate). New read queries translate to SQL Server SQL. Not run against SQL Server; web UI not exercised in a browser. Not committed.
+- Build clean; 74 PI tests (11 new) and 238 Accounting tests pass. A throwaway in-memory run through the real Accounting services passed (stock entries balance and the inventory account equals stock value; received-not-invoiced clears; sending twice makes no duplicate). New read queries translate to SQL Server SQL. Not run against SQL Server; web UI not exercised in a browser. Commit `20f218a` (branch `purchase-inventory-stock`).
 - Setup before use: apply the migration; in Accounting create a liability account for goods received not invoiced (the Bangladesh template has none), a price-difference account if wanted, the supplier parties, fiscal year and tax codes with ledger accounts; then choose the posting accounts.
 
 ### 2026-12-03 (checks after the migrations were applied)
