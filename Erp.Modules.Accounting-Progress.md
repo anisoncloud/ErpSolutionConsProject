@@ -43,7 +43,7 @@ The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The so
 ## Change log (newest first)
 
 ### 2026-12-03 (README: purchase gateway)
-- `Erp.Modules.Accounting/README.md` now describes `IPurchaseAccountingGateway`. Documentation only. Not committed.
+- `Erp.Modules.Accounting/README.md` now describes `IPurchaseAccountingGateway`. Documentation only. Commit `ead97a4` (branch `purchase-inventory-stock`).
 
 ### 2026-12-03 (purchase gateway for Purchase & Inventory, slice 6)
 - `PurchaseAccountingGateway` implements `Erp.Core/Contracts/Accounting/IPurchaseAccountingGateway`: lists postable accounts and purchase tax codes, creates draft journals (via `AccountingIntegrationService`) and draft **Purchase** vouchers for a supplier (via `VoucherService.SaveDraftAsync` plus source key, in one transaction), and looks vouchers up by source. Drafts only; Accounting's approval and posting still apply, and the acting user needs voucher-create permission. Registered in `Program.cs`.

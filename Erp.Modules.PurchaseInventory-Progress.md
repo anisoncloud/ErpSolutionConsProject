@@ -18,7 +18,7 @@ Same working rules as Accounting: update this file after every step (what was do
 | 4 | Warehouses, goods receipt, inspection, GRN, stock movements and balances | Done (migration applied 2026-12-03) |
 | 5 | Stock issue, adjustments, stock reports | Done (migration applied 2026-12-03) |
 | 6 | Accounting integration: supplier invoice from receipt, 3-way match, stock entries | Done (migration `AddSupplierInvoiceAndPosting` not applied) |
-| 7 | Tests, README | Done, uncommitted |
+| 7 | Tests, README | Done |
 
 ## Known gaps
 - Service tests run on the EF in-memory database, so transactions (rollback), row-version concurrency, unique indexes and SQL translation are not tested; that needs a SQL Server fixture. Controllers, views and the seeder have no tests.
@@ -46,7 +46,7 @@ Same working rules as Accounting: update this file after every step (what was do
 - Service tests in `Erp.Modules.PurchaseInventory.Tests/Services` (catalog, RFQ to order, requisitions, receiving, issues, adjustments, reports, invoices and posting against the real Accounting services). The test project now references Erp.Infrastructure and `Microsoft.EntityFrameworkCore.InMemory`.
 - `Erp.Modules.PurchaseInventory/README.md`.
 - **Fix:** the seeder granted Admin every permission including `PI.Approval.Self`, so an Admin could approve their own documents, contrary to what this log said. It now grants `AdminDefaults`. **A database already seeded keeps the claim**; remove it once if maker-checker should apply to Admin: `DELETE FROM [identity].[RoleClaims] WHERE ClaimType = 'permission' AND ClaimValue = 'PI.Approval.Self';` then sign in again.
-- Build clean; 100 PI tests (26 new) and 238 Accounting tests pass. Not committed.
+- Build clean; 100 PI tests (26 new) and 238 Accounting tests pass. Commit `ead97a4` (branch `purchase-inventory-stock`).
 
 ### 2026-12-03 (slice 6: supplier invoices and Accounting)
 - `SupplierInvoice` (SI-; Draft, Approved, Cancelled) billing posted receipt lines of one order, never more than accepted and not yet billed. Three-way match screen (ordered, received, billed). A price beyond the tolerance needs `PI.Invoice.ApproveMismatch`, another person and a reason. Only the preparer edits a draft. A billed receipt cannot be reversed.
