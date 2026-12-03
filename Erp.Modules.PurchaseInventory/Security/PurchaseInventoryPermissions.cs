@@ -38,12 +38,19 @@ namespace Erp.Modules.PurchaseInventory.Security
         public const string AdjustmentManage = "PI.Adjustment.Manage";
         public const string AdjustmentApprove = "PI.Adjustment.Approve";
 
+        public const string InvoiceView = "PI.Invoice.View";
+        public const string InvoiceManage = "PI.Invoice.Manage";
+        public const string InvoiceApproveMismatch = "PI.Invoice.ApproveMismatch";
+        /// <summary>Choosing the posting accounts and sending entries to Accounting (Accounting's own permissions apply too).</summary>
+        public const string PostingManage = "PI.Posting.Manage";
+
         public static readonly IReadOnlyList<string> All = new[]
         {
             ProductView, ProductManage, RfqView, RfqManage, RfqAward,
             PrView, PrManage, PrApprove, PoView, PoManage, PoApprove, SelfApprove,
             WarehouseManage, ReceiptView, ReceiptManage, ReceiptInspect, ReceiptPost, StockView,
-            IssueView, IssueManage, IssuePost, AdjustmentView, AdjustmentManage, AdjustmentApprove
+            IssueView, IssueManage, IssuePost, AdjustmentView, AdjustmentManage, AdjustmentApprove,
+            InvoiceView, InvoiceManage, InvoiceApproveMismatch, PostingManage
         };
     }
 }

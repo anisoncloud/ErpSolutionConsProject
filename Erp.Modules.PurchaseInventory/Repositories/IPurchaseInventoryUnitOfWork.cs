@@ -20,5 +20,7 @@ namespace Erp.Modules.PurchaseInventory.Repositories
         IGenericRepository<StockMovement> StockMovements { get; }
         IGenericRepository<StockIssue> StockIssues { get; }
         IGenericRepository<StockAdjustment> StockAdjustments { get; }
+        IGenericRepository<SupplierInvoice> SupplierInvoices { get; }
+        IGenericRepository<PostingSettings> PostingSettings { get; }
     }
 }

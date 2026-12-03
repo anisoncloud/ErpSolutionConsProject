@@ -1,0 +1,63 @@
+@model Erp.Modules.PurchaseInventory.DTOs.InvoiceEditDto
+@using Erp.Core.Contracts.Accounting
+@{
+    Layout = "_Layout";
+    var isEdit = Model.Id != 0;
+    ViewData["Title"] = isEdit ? "Edit invoice " + Model.Number : "Enter supplier invoice";
+    var codes = (IReadOnlyList<PurchaseTaxCodeDto>)ViewBag.TaxCodes;
+}
+<h5>@ViewData["Title"]</h5>
+<div class="text-muted">@Model.OrderNumber, @Model.SupplierName</div>
+<hr />
+<form method="post" asp-action="@(isEdit ? "Edit" : "Create")" asp-route-id="@(isEdit ? Model.Id : null)" class="row g-3" style="max-width:60rem">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <input type="hidden" name="OrderId" value="@Model.OrderId" />
+    <input type="hidden" name="Number" value="@Model.Number" />
+    <div class="col-md-4"><label class="form-label">Supplier's invoice number</label><input name="SupplierInvoiceNo" value="@Model.SupplierInvoiceNo" class="form-control" maxlength="50" required /></div>
+    <div class="col-md-4"><label class="form-label">Invoice date</label><input name="InvoiceDate" type="date" value="@Model.InvoiceDate.ToString("yyyy-MM-dd")" class="form-control" /></div>
+    <div class="col-md-4">
+        <label class="form-label">Due date</label><input name="DueDate" type="date" value="@Model.DueDate?.ToString("yyyy-MM-dd")" class="form-control" />
+        <div class="form-text">Empty uses the supplier's payment terms.</div>
+    </div>
+    <div class="col-md-4">
+        <label class="form-label">VAT</label>
+        <select name="VatCodeId" class="form-select">
+            <option value="">No VAT</option>
+            @foreach (var c in codes.Where(c => !c.IsWithholding)) { <option value="@c.Id" selected="@(c.Id == Model.VatCodeId)">@c.Code - @c.Name (@c.RatePercent.ToString("0.##")%)</option> }
+        </select>
+    </div>
+    <div class="col-md-4">
+        <label class="form-label">Deducted at source</label>
+        <select name="WithholdingCodeId" class="form-select">
+            <option value="">Nothing</option>
+            @foreach (var c in codes.Where(c => c.IsWithholding)) { <option value="@c.Id" selected="@(c.Id == Model.WithholdingCodeId)">@c.Code - @c.Name (@c.RatePercent.ToString("0.##")%)</option> }
+        </select>
+    </div>
+    <div class="col-12"><label class="form-label">Notes</label><input name="Notes" value="@Model.Notes" class="form-control" maxlength="300" /></div>
+    <div class="col-12">
+        <table class="table table-sm align-middle">
+            <thead><tr><th>Receipt</th><th>Product</th><th class="text-end">Accepted</th><th class="text-end">Not yet billed</th><th class="text-end">Order price</th><th style="width:9rem">Billed quantity</th><th style="width:9rem">Billed price</th></tr></thead>
+            <tbody>
+            @for (var i = 0; i < Model.Lines.Count; i++)
+            {
+                var line = Model.Lines[i];
+                <tr>
+                    <td><input type="hidden" name="Lines[@i].ReceiptLineId" value="@line.ReceiptLineId" />@line.ReceiptNumber</td>
+                    <td>@line.ProductLabel</td>
+                    <td class="text-end">@line.AcceptedQuantity.ToString("N2")</td>
+                    <td class="text-end">@line.UninvoicedQuantity.ToString("N2")</td>
+                    <td class="text-end">@line.OrderPrice.ToString("N2")</td>
+                    <td><input name="Lines[@i].Quantity" value="@line.Quantity.ToString("0.####")" class="form-control form-control-sm" /></td>
+                    <td><input name="Lines[@i].UnitPrice" value="@line.UnitPrice.ToString("0.####")" class="form-control form-control-sm" /></td>
+                </tr>
+            }
+            </tbody>
+        </table>
+        <div class="form-text">Enter quantities and prices before tax, as they are on the supplier's bill. Use quantity 0 for lines it does not include.</div>
+    </div>
+    <div class="col-12 d-flex gap-2">
+        <button class="btn btn-primary">Save draft</button>
+        @if (isEdit) { <a class="btn btn-outline-secondary" asp-action="Details" asp-route-id="@Model.Id">Cancel</a> }
+        else { <a class="btn btn-outline-secondary" asp-controller="Order" asp-action="Details" asp-route-id="@Model.OrderId">Cancel</a> }
+    </div>
+</form>

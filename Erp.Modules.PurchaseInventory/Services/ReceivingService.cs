@@ -273,6 +273,10 @@ namespace Erp.Modules.PurchaseInventory.Services
             {
                 var grn = await LoadAsync(id);
                 grn.MarkReversed(reason, _user.UserName);
+                var lineIds = grn.Lines.Select(l => l.Id).ToList();
+                if (await _uow.SupplierInvoices.Query().AnyAsync(i => !i.IsDeleted && i.Status != SupplierInvoiceStatus.Cancelled
+                        && i.Lines.Any(l => lineIds.Contains(l.ReceiptLineId))))
+                    throw new PiDomainException("A supplier invoice bills this receipt. Cancel the invoice first.");
                 var order = await LoadOrderAsync(grn.OrderId);
                 foreach (var line in grn.Lines.Where(l => l.AcceptedQuantity > 0))
                     order.ReverseReceipt(line.OrderLineId, line.AcceptedQuantity);

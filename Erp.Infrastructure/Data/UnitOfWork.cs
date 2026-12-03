@@ -90,6 +90,10 @@ namespace Erp.Infrastructure.Data
         public IGenericRepository<Erp.Modules.PurchaseInventory.Entities.StockIssue> StockIssues => _piIssues ??= new GenericRepository<Erp.Modules.PurchaseInventory.Entities.StockIssue>(_context);
         private IGenericRepository<Erp.Modules.PurchaseInventory.Entities.StockAdjustment>? _piAdjustments;
         public IGenericRepository<Erp.Modules.PurchaseInventory.Entities.StockAdjustment> StockAdjustments => _piAdjustments ??= new GenericRepository<Erp.Modules.PurchaseInventory.Entities.StockAdjustment>(_context);
+        private IGenericRepository<Erp.Modules.PurchaseInventory.Entities.SupplierInvoice>? _piInvoices;
+        public IGenericRepository<Erp.Modules.PurchaseInventory.Entities.SupplierInvoice> SupplierInvoices => _piInvoices ??= new GenericRepository<Erp.Modules.PurchaseInventory.Entities.SupplierInvoice>(_context);
+        private IGenericRepository<Erp.Modules.PurchaseInventory.Entities.PostingSettings>? _piSettings;
+        public IGenericRepository<Erp.Modules.PurchaseInventory.Entities.PostingSettings> PostingSettings => _piSettings ??= new GenericRepository<Erp.Modules.PurchaseInventory.Entities.PostingSettings>(_context);
         private IPartyRepository? _parties;
         private IOpenItemRepository? _openItems;
         private IGenericRepository<Allocation>? _allocations;

@@ -9,6 +9,7 @@
     var canApprove = (await Auth.AuthorizeAsync(User, PurchaseInventoryPermissions.PoApprove)).Succeeded;
     var canReceive = (await Auth.AuthorizeAsync(User, PurchaseInventoryPermissions.ReceiptManage)).Succeeded;
     var canSeeReceipts = (await Auth.AuthorizeAsync(User, PurchaseInventoryPermissions.ReceiptView)).Succeeded;
+    var canInvoice = (await Auth.AuthorizeAsync(User, PurchaseInventoryPermissions.InvoiceManage)).Succeeded;
     var s = Model.Status;
 }
 <div class="d-flex align-items-center mb-2">
@@ -31,6 +32,10 @@
         @if (canReceive && s is PurchaseOrderStatus.Approved or PurchaseOrderStatus.Sent or PurchaseOrderStatus.PartiallyReceived)
         {
             <a class="btn btn-success btn-sm" asp-controller="Receipt" asp-action="Create" asp-route-orderId="@Model.Id">Receive goods</a>
+        }
+        @if (canInvoice && Model.Receipts.Any(r => r.Status == GoodsReceiptStatus.Posted))
+        {
+            <a class="btn btn-outline-success btn-sm" asp-controller="Invoice" asp-action="Create" asp-route-orderId="@Model.Id">Enter supplier invoice</a>
         }
         @if (canManage && s == PurchaseOrderStatus.Approved)
         {

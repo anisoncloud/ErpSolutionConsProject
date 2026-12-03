@@ -18,6 +18,9 @@ namespace Erp.Modules.PurchaseInventory.Enums
 
     public enum StockIssueStatus { Draft = 1, Posted = 2, Cancelled = 3, Reversed = 4 }
 
+    /// <summary>Approved invoices can be sent to Accounting.</summary>
+    public enum SupplierInvoiceStatus { Draft = 1, Approved = 2, Cancelled = 3 }
+
     /// <summary>Approving a submitted adjustment posts it.</summary>
     public enum StockAdjustmentStatus { Draft = 1, Submitted = 2, Posted = 3, Cancelled = 4 }
 }

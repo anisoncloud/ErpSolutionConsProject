@@ -28,6 +28,7 @@ The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The so
 - Audit: no hash chain (viewer, CSV export, DB append-only trigger and correlation id are done).
 - Opening balances are stored on the account only; no opening-balance voucher yet.
 - Services and repositories have no tests (only domain entity tests).
+- The Bangladesh chart template has no goods-received-not-invoiced account (needed by Purchase & Inventory).
 
 ## Planned slices (vertical, compiling and green after each)
 1. **Voucher core**: `Voucher`, `VoucherLine`, `VoucherSequence`, `LedgerEntry`, `ApprovalRecord`; double-entry/balance invariants in the aggregate; Journal voucher type first; sequential gap-free numbering.
@@ -40,6 +41,10 @@ The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The so
 8. **Year-end closing**, audit viewer, integration events/contracts, seed templates, README, remaining tests.
 
 ## Change log (newest first)
+
+### 2026-12-03 (purchase gateway for Purchase & Inventory, slice 6)
+- `PurchaseAccountingGateway` implements `Erp.Core/Contracts/Accounting/IPurchaseAccountingGateway`: lists postable accounts and purchase tax codes, creates draft journals (via `AccountingIntegrationService`) and draft **Purchase** vouchers for a supplier (via `VoucherService.SaveDraftAsync` plus source key, in one transaction), and looks vouchers up by source. Drafts only; Accounting's approval and posting still apply, and the acting user needs voucher-create permission. Registered in `Program.cs`.
+- No Accounting entity or migration change. 238 tests pass; exercised only by a throwaway in-memory run (see `Erp.Modules.PurchaseInventory-Progress.md`), no repository test of the gateway. Gap: the standard chart template has no goods-received-not-invoiced account. Not committed.
 
 ### 2026-12-02 (supplier lookup contract for Purchase & Inventory)
 - `Erp.Core/Contracts/Accounting/SupplierContracts.cs` (`ISupplierQuery`, `SupplierLookupDto`) and `SupplierQuery` (read-only, parties of kind Supplier), registered in `Program.cs`. No entity or migration change. See `Erp.Modules.PurchaseInventory-Progress.md`. Not committed.

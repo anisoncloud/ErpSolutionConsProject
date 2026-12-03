@@ -1,0 +1,119 @@
+@model Erp.Modules.PurchaseInventory.DTOs.InvoiceDetailsDto
+@using Erp.Modules.PurchaseInventory.Enums
+@using Erp.Modules.PurchaseInventory.Security
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = Model.Number;
+    var canManage = (await Auth.AuthorizeAsync(User, PurchaseInventoryPermissions.InvoiceManage)).Succeeded;
+    var canSend = (await Auth.AuthorizeAsync(User, PurchaseInventoryPermissions.PostingManage)).Succeeded;
+    var s = Model.Status;
+    var sent = Model.VoucherId != null && (!Model.NeedsDifferenceJournal || Model.DifferenceVoucherId != null);
+}
+<div class="d-flex align-items-center mb-2">
+    <h5 class="mb-0">@Model.Number <span class="badge text-bg-secondary">@s</span></h5>
+    <div class="ms-auto d-flex gap-2">
+        <a class="btn btn-outline-secondary btn-sm" asp-action="Index">Back</a>
+        @if (canManage && s == SupplierInvoiceStatus.Draft)
+        {
+            <a class="btn btn-warning btn-sm" asp-action="Edit" asp-route-id="@Model.Id">Edit</a>
+        }
+        @if (canSend && s == SupplierInvoiceStatus.Approved && Model.AccountingAvailable && !sent)
+        {
+            <form asp-action="Send" method="post" class="d-inline"><input type="hidden" name="id" value="@Model.Id" /><button class="btn btn-success btn-sm">Send to Accounting</button></form>
+        }
+    </div>
+</div>
+<hr />
+<partial name="_Alerts" />
+
+<dl class="row" style="max-width:52rem">
+    <dt class="col-sm-3">Supplier invoice</dt><dd class="col-sm-9">@Model.SupplierInvoiceNo, @Model.InvoiceDate.ToString("yyyy-MM-dd")</dd>
+    <dt class="col-sm-3">Supplier</dt><dd class="col-sm-9">@Model.SupplierName</dd>
+    <dt class="col-sm-3">Purchase order</dt><dd class="col-sm-9"><a asp-controller="Order" asp-action="Details" asp-route-id="@Model.OrderId">@Model.OrderNumber</a></dd>
+    @if (Model.DueDate != null) { <dt class="col-sm-3">Due</dt><dd class="col-sm-9">@Model.DueDate.Value.ToString("yyyy-MM-dd")</dd> }
+    <dt class="col-sm-3">VAT</dt><dd class="col-sm-9">@(Model.VatCode ?? "None")</dd>
+    <dt class="col-sm-3">Deducted at source</dt><dd class="col-sm-9">@(Model.WithholdingCode ?? "Nothing")</dd>
+    @if (Model.Notes != null) { <dt class="col-sm-3">Notes</dt><dd class="col-sm-9">@Model.Notes</dd> }
+    <dt class="col-sm-3">Entered by</dt><dd class="col-sm-9">@Model.CreatedBy</dd>
+    @if (Model.ApprovedBy != null) { <dt class="col-sm-3">Approved by</dt><dd class="col-sm-9">@Model.ApprovedBy (@Model.ApprovedAt?.ToLocalTime().ToString("yyyy-MM-dd"))</dd> }
+    @if (Model.MismatchReason != null) { <dt class="col-sm-3">Price difference accepted</dt><dd class="col-sm-9">@Model.MismatchReason</dd> }
+    @if (s == SupplierInvoiceStatus.Cancelled) { <dt class="col-sm-3">Cancelled because</dt><dd class="col-sm-9">@Model.CancelReason</dd> }
+    @if (s == SupplierInvoiceStatus.Approved)
+    {
+        <dt class="col-sm-3">In Accounting</dt>
+        <dd class="col-sm-9">
+            @if (Model.VoucherId == null)
+            {
+                <span class="text-danger">Not sent</span>
+            }
+            else
+            {
+                <a asp-area="Accounting" asp-controller="Voucher" asp-action="Details" asp-route-id="@Model.VoucherId">Purchase voucher @(Model.VoucherNo ?? "(no number yet)")</a> <span class="badge text-bg-secondary">@Model.VoucherStatus</span>
+            }
+            @if (Model.NeedsDifferenceJournal)
+            {
+                <div>
+                    @if (Model.DifferenceVoucherId == null)
+                    {
+                        <span class="text-danger">Price difference journal not sent</span>
+                    }
+                    else
+                    {
+                        <a asp-area="Accounting" asp-controller="Voucher" asp-action="Details" asp-route-id="@Model.DifferenceVoucherId">Price difference journal</a> <span class="badge text-bg-secondary">@Model.DifferenceVoucherStatus</span>
+                    }
+                </div>
+            }
+        </dd>
+    }
+</dl>
+
+<table class="table table-sm align-middle">
+    <thead>
+        <tr><th>Product</th><th>Receipt</th><th class="text-end">Ordered</th><th class="text-end">Accepted</th><th class="text-end">Billed elsewhere</th><th class="text-end">Billed here</th><th class="text-end">Order price</th><th class="text-end">Billed price</th><th class="text-end">Amount</th></tr>
+    </thead>
+    <tbody>
+    @foreach (var l in Model.Lines)
+    {
+        <tr>
+            <td>@l.ProductCode - @l.ProductName</td>
+            <td><a asp-controller="Receipt" asp-action="Details" asp-route-id="@l.ReceiptId">@l.ReceiptNumber</a></td>
+            <td class="text-end">@l.OrderedQuantity.ToString("N2")</td>
+            <td class="text-end">@l.AcceptedQuantity.ToString("N2")</td>
+            <td class="text-end">@l.InvoicedElsewhere.ToString("N2")</td>
+            <td class="text-end">@l.Quantity.ToString("N2")</td>
+            <td class="text-end">@l.OrderPrice.ToString("N2")</td>
+            <td class="text-end @(l.PriceMatches ? "" : "table-warning")">@l.UnitPrice.ToString("N2")</td>
+            <td class="text-end">@l.Total.ToString("N2")</td>
+        </tr>
+    }
+    </tbody>
+    <tfoot>
+        <tr><th colspan="8" class="text-end">Billed, before tax</th><th class="text-end">@Model.Total.ToString("N2")</th></tr>
+        <tr><td colspan="8" class="text-end">The same goods at order prices</td><td class="text-end">@Model.ReceivedTotal.ToString("N2")</td></tr>
+    </tfoot>
+</table>
+
+@if (s == SupplierInvoiceStatus.Draft)
+{
+    if (Model.HasPriceMismatch)
+    {
+        <div class="alert alert-warning">A price differs from the order by more than @Model.PriceTolerancePercent.ToString("0.##")%. Someone other than @Model.CreatedBy, allowed to accept price differences, must approve it with a reason.</div>
+    }
+    if (canManage)
+    {
+        <form asp-action="Approve" method="post" class="d-flex gap-2" style="max-width:36rem">
+            <input type="hidden" name="id" value="@Model.Id" />
+            @if (Model.HasPriceMismatch) { <input name="reason" class="form-control form-control-sm" placeholder="Why the price difference is accepted" maxlength="300" /> }
+            <button class="btn btn-success btn-sm text-nowrap">Approve invoice</button>
+        </form>
+    }
+}
+@if (canManage && s != SupplierInvoiceStatus.Cancelled)
+{
+    <form asp-action="Cancel" method="post" class="d-flex gap-2 mt-3" style="max-width:36rem" onsubmit="return confirm('Cancel this invoice?')">
+        <input type="hidden" name="id" value="@Model.Id" />
+        <input name="reason" class="form-control form-control-sm" placeholder="Reason for cancelling" />
+        <button class="btn btn-outline-danger btn-sm text-nowrap">Cancel invoice</button>
+    </form>
+}

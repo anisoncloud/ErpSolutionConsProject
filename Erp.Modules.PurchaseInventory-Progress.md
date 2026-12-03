@@ -17,7 +17,7 @@ Same working rules as Accounting: update this file after every step (what was do
 | 3 | Requisition + approval, purchase order, order tracking | Done (migration applied 2026-12-02) |
 | 4 | Warehouses, goods receipt, inspection, GRN, stock movements and balances | Done (migration applied 2026-12-03) |
 | 5 | Stock issue, adjustments, stock reports | Done (migration applied 2026-12-03) |
-| 6 | Accounting integration: supplier invoice from receipt, 3-way match, events | Not started |
+| 6 | Accounting integration: supplier invoice from receipt, 3-way match, stock entries | Done, uncommitted (migration `AddSupplierInvoiceAndPosting` not applied) |
 | 7 | Tests, README | Not started |
 
 ## Known gaps
@@ -31,12 +31,27 @@ Same working rules as Accounting: update this file after every step (what was do
 - Document numbers (`RFQ-2026-0001`) come from `pi.Sequence`, taken inside the saving transaction; two users saving the first document of a year at the same instant get a "try again" message.
 
 - Purchasing: prices on orders are before tax (VAT is handled on the supplier invoice in Accounting). No approval limits by amount: any holder of `PI.Order.Approve` can approve any order. No amendment of an approved order (cancel and recreate). No over-receipt tolerance: receiving more than ordered is refused. A requisition is ordered with one supplier per click (the open quantities); split a requisition by editing the draft order and ordering the rest again.
-- Receiving: nothing is posted to Accounting yet (slice 6), so stock value and the ledger are not in step. Weighted average is per product **per warehouse**. No transfer between warehouses. No separate return-to-supplier document: rejected goods are only recorded on the receipt, and a posted receipt can only be reversed whole. Inspection can be done by the person who recorded the delivery (separate permission, no maker-checker). Slice 6 must block reversing a receipt that already has a supplier invoice. Stock movements are append-only by convention only (no database trigger).
+- Receiving: Weighted average is per product **per warehouse**. No transfer between warehouses. No separate return-to-supplier document: rejected goods are only recorded on the receipt, and a posted receipt can only be reversed whole. Inspection can be done by the person who recorded the delivery (separate permission, no maker-checker). Stock movements are append-only by convention only (no database trigger).
 - Issues and adjustments: an issue needs no approval (anyone with `PI.Issue.Post` can post one). Adjustments need a second person, so a single Admin cannot post opening stock. Adjustments are entered as differences, not counted totals (no stock-count sheet), and are corrected by another adjustment, not reversed. Stock cannot leave on a date before the product's latest movement in that warehouse; a backdated receipt is still allowed, and values in "as of" reports for dates around it can differ slightly from what the averages were at the time. No transfers, no export to Excel (CSV only), reports are not paged.
+- Accounting: entries are sent by hand ("Send to Accounting"), as drafts, so stock value and the ledger agree only once everything is sent, approved and posted. Anything posted before slice 6 shows as not sent. The sender needs Accounting's voucher-create permission as well as `PI.Posting.Manage`. The list looks at the newest 500 documents of each kind.
+- Accounting: a voucher that is reversed in Accounting cannot be sent again (it keeps its source key). For an invoice, cancel it and enter it again; for a stock entry, enter a journal by hand. Nothing stops editing a draft voucher in Accounting so that it no longer matches its source.
+- Accounting: events are not used; voucher status is read live. Cancelling an invoice at the same instant someone sends it could leave a draft voucher behind.
+- Invoices: one purchase order per invoice; no bill without a receipt (freight, services not received through a GRN: enter those in Accounting); one VAT code for the whole invoice; no return or debit note from this module. Within the price tolerance no second person is needed. A price difference goes to the variance account, not into stock cost. An invoice above the order price is posted in one voucher, below it in a voucher plus a journal.
 - Requisition lines have no concurrency guard: two orders raised from one requisition at the same instant could both take the same open quantity (the order side of receiving is guarded; this is not).
 - Self-approval: the person who prepared a requisition or order cannot approve it unless their role holds `PI.Approval.Self`, which no role gets by default (so a single Admin cannot approve their own documents; add a second user, or grant it on purpose).
 
 ## Change log (newest first)
+
+### 2026-12-03 (slice 6: supplier invoices and Accounting)
+- `SupplierInvoice` (SI-; Draft, Approved, Cancelled) billing posted receipt lines of one order, never more than accepted and not yet billed. Three-way match screen (ordered, received, billed). A price beyond the tolerance needs `PI.Invoice.ApproveMismatch`, another person and a reason. Only the preparer edits a draft. A billed receipt cannot be reversed.
+- `PostingSettings` (six accounts, price tolerance), chosen on screen; `PostingBuilder` (pure) decides the debits and credits; `AccountingPostingService` lists receipts, issues, adjustments and reversals and sends them as draft journals (idempotent by source key).
+- Invoice goes to Accounting as a draft Purchase voucher (VAT and withholding computed by Accounting), plus a difference journal when billed below the received value.
+- New contract `Erp.Core/Contracts/Accounting/PurchaseAccountingContracts.cs` (`IPurchaseAccountingGateway`), implemented by `Erp.Modules.Accounting/Services/PurchaseAccountingGateway.cs`.
+- Design choice: no event handlers. Events are not durable and deleting a draft raises none, so the status is read from Accounting each time.
+- Permissions `PI.Invoice.View/Manage/ApproveMismatch`, `PI.Posting.Manage` (Admin via seeder). Controllers `Invoice`, `Posting` and views, dashboard links, "Enter supplier invoice" on the order.
+- Migration `AddSupplierInvoiceAndPosting` (3 tables in `pi`), **not yet applied**.
+- Build clean; 74 PI tests (11 new) and 238 Accounting tests pass. A throwaway in-memory run through the real Accounting services passed (stock entries balance and the inventory account equals stock value; received-not-invoiced clears; sending twice makes no duplicate). New read queries translate to SQL Server SQL. Not run against SQL Server; web UI not exercised in a browser. Not committed.
+- Setup before use: apply the migration; in Accounting create a liability account for goods received not invoiced (the Bangladesh template has none), a price-difference account if wanted, the supplier parties, fiscal year and tax codes with ledger accounts; then choose the posting accounts.
 
 ### 2026-12-03 (checks after the migrations were applied)
 - Migrations applied to the local database (reported by the user); the "not yet applied" notes below are out of date.

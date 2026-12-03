@@ -13,7 +13,10 @@ namespace Erp.Modules.PurchaseInventory.Data
         IEntityTypeConfiguration<StockIssue>,
         IEntityTypeConfiguration<StockIssueLine>,
         IEntityTypeConfiguration<StockAdjustment>,
-        IEntityTypeConfiguration<StockAdjustmentLine>
+        IEntityTypeConfiguration<StockAdjustmentLine>,
+        IEntityTypeConfiguration<SupplierInvoice>,
+        IEntityTypeConfiguration<SupplierInvoiceLine>,
+        IEntityTypeConfiguration<PostingSettings>
     {
         private const string Schema = PurchaseInventoryConfiguration.Schema;
 
@@ -139,6 +142,52 @@ namespace Erp.Modules.PurchaseInventory.Data
             b.Property(x => x.UnitCost).HasPrecision(18, 4);
             b.Property(x => x.Value).HasPrecision(18, 2);
             b.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+        }
+
+        public void Configure(EntityTypeBuilder<SupplierInvoice> b)
+        {
+            b.ToTable("SupplierInvoice", Schema);
+            b.Property(x => x.Number).HasMaxLength(30).IsRequired();
+            b.Property(x => x.SupplierInvoiceNo).HasMaxLength(50).IsRequired();
+            b.Property(x => x.Notes).HasMaxLength(300);
+            b.Property(x => x.ApprovedBy).HasMaxLength(256);
+            b.Property(x => x.MismatchReason).HasMaxLength(300);
+            b.Property(x => x.CancelReason).HasMaxLength(300);
+            b.Property(x => x.Status).HasConversion<int>();
+            b.Property(x => x.RowVersion).IsRowVersion();
+            b.Ignore(x => x.Total);
+            b.Ignore(x => x.ReceivedTotal);
+            b.HasIndex(x => x.Number).IsUnique();
+            // One live entry per supplier invoice number (3 = cancelled).
+            b.HasIndex(x => new { x.SupplierId, x.SupplierInvoiceNo }).IsUnique().HasFilter("[Status] <> 3 AND [IsDeleted] = 0");
+            b.HasOne<PurchaseOrder>().WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Restrict);
+            b.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.InvoiceId).OnDelete(DeleteBehavior.Cascade);
+            b.Navigation(x => x.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
+        }
+
+        public void Configure(EntityTypeBuilder<SupplierInvoiceLine> b)
+        {
+            b.ToTable("SupplierInvoiceLine", Schema);
+            b.Property(x => x.Quantity).HasPrecision(18, 4);
+            b.Property(x => x.UnitPrice).HasPrecision(18, 4);
+            b.Property(x => x.OrderPrice).HasPrecision(18, 4);
+            b.Ignore(x => x.Total);
+            b.Ignore(x => x.ReceivedValue);
+            b.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+            // No foreign key to the receipt line: posted receipt lines never change, and a billed receipt cannot be reversed.
+            b.HasIndex(x => x.ReceiptLineId);
+        }
+
+        public void Configure(EntityTypeBuilder<PostingSettings> b)
+        {
+            b.ToTable("PostingSettings", Schema);
+            b.Property(x => x.InventoryAccount).HasMaxLength(30).IsRequired();
+            b.Property(x => x.GrniAccount).HasMaxLength(30).IsRequired();
+            b.Property(x => x.NonStockAccount).HasMaxLength(30).IsRequired();
+            b.Property(x => x.ConsumptionAccount).HasMaxLength(30).IsRequired();
+            b.Property(x => x.AdjustmentAccount).HasMaxLength(30).IsRequired();
+            b.Property(x => x.PriceVarianceAccount).HasMaxLength(30).IsRequired();
+            b.Property(x => x.PriceTolerancePercent).HasPrecision(5, 2);
         }
     }
 }
