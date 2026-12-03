@@ -17,7 +17,7 @@ namespace Erp.Infrastructure.Seed
             var roles = services.GetRequiredService<RoleManager<ApplicationRole>>();
             var db = services.GetRequiredService<AppDbContext>();
 
-            await GrantAsync(roles, "Admin", PurchaseInventoryPermissions.All);
+            await GrantAsync(roles, "Admin", PurchaseInventoryPermissions.AdminDefaults);
 
             if (!await db.Set<UnitOfMeasure>().AnyAsync())
             {

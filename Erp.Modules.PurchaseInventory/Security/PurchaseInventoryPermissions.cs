@@ -52,5 +52,8 @@ namespace Erp.Modules.PurchaseInventory.Security
             IssueView, IssueManage, IssuePost, AdjustmentView, AdjustmentManage, AdjustmentApprove,
             InvoiceView, InvoiceManage, InvoiceApproveMismatch, PostingManage
         };
+
+        /// <summary>What the seeder grants Admin: everything except self-approval, which would switch maker-checker off.</summary>
+        public static IEnumerable<string> AdminDefaults => All.Where(p => p != SelfApprove);
     }
 }
