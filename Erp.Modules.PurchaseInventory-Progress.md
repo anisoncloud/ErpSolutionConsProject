@@ -45,7 +45,7 @@ Same working rules as Accounting: update this file after every step (what was do
 ## Change log (newest first)
 
 ### 2026-12-03 (fix: saving a quotation gave "page not found")
-- `RfqController.Quotation` (POST) bound its `id` (the RFQ) from the form's hidden quotation `Id` (0 for a new quotation), because form values win over route values. Saving then failed with "RFQ not found" and the error path answered 404, so no quotation could be recorded. Fixed with `[FromRoute] int id`; the error path now goes back to the RFQ with the message instead of a 404. Bug dated from slice 2. Web project builds; not tried in a browser.
+- `RfqController.Quotation` (POST) bound its `id` (the RFQ) from the form's hidden quotation `Id` (0 for a new quotation), because form values win over route values. Saving then failed with "RFQ not found" and the error path answered 404, so no quotation could be recorded. Fixed with `[FromRoute] int id`; the error path now goes back to the RFQ with the message instead of a 404. Bug dated from slice 2. Web project builds; not tried in a browser. Commit `544d5dc` (branch `purchase-inventory-stock`).
 
 ### 2026-12-03 (slice 8: supplier directory; prospect becomes supplier on the first approved order)
 - Requirement: suppliers are entered with their contacts as a directory first; one becomes a real supplier, and an Accounting supplier, only when we buy from it. Agreed trigger: **the purchase order is approved**. Accounting keeps its own hand-made suppliers too.
