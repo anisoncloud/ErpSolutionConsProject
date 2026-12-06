@@ -17,9 +17,9 @@ Same working rules as Accounting: update this file after every step (what was do
 | 3 | Requisition + approval, purchase order, order tracking | Done (migration applied 2026-12-02) |
 | 4 | Warehouses, goods receipt, inspection, GRN, stock movements and balances | Done (migration applied 2026-12-03) |
 | 5 | Stock issue, adjustments, stock reports | Done (migration applied 2026-12-03) |
-| 6 | Accounting integration: supplier invoice from receipt, 3-way match, stock entries | Done (migration `AddSupplierInvoiceAndPosting` not applied) |
+| 6 | Accounting integration: supplier invoice from receipt, 3-way match, stock entries | Done (migration applied, confirmed 2026-12-06) |
 | 7 | Tests, README | Done |
-| 8 | Supplier directory: prospects with contacts, supplier on first approved PO | Done (migration `AddSupplierDirectory` not applied; screens not tried in a browser) |
+| 8 | Supplier directory: prospects with contacts, supplier on first approved PO | Done (migration applied, confirmed 2026-12-06; directory data not checked; screens not tried in a browser) |
 
 ## Known gaps
 - Supplier directory: no name matching against hand-made Accounting suppliers (import them first, or a second party is created); no duplicate-name warning; contacts are replaced as a whole on save (2 spare rows on the form); no supplier documents/attachments, rating or approval of new suppliers; a supplier is never turned back into a prospect.
@@ -43,6 +43,9 @@ Same working rules as Accounting: update this file after every step (what was do
 - Self-approval: the person who prepared a requisition or order cannot approve it unless their role holds `PI.Approval.Self`, which no role gets by default (so a single Admin cannot approve their own documents; add a second user, or grant it on purpose).
 
 ## Change log (newest first)
+
+### 2026-12-06 (migrations confirmed applied)
+- `dotnet ef migrations list` against the local database shows no pending migrations: `AddSupplierInvoiceAndPosting` and `AddSupplierDirectory` are applied (by the user, outside a Claude session; `database update` was not run). The directory rows copied from Accounting supplier parties have not been checked; open the supplier directory to confirm. Signed-in browser walkthrough still not done.
 
 ### 2026-12-03 (fix: saving a quotation gave "page not found")
 - `RfqController.Quotation` (POST) bound its `id` (the RFQ) from the form's hidden quotation `Id` (0 for a new quotation), because form values win over route values. Saving then failed with "RFQ not found" and the error path answered 404, so no quotation could be recorded. Fixed with `[FromRoute] int id`; the error path now goes back to the RFQ with the message instead of a 404. Bug dated from slice 2. Web project builds; not tried in a browser. Commit `544d5dc` (branch `purchase-inventory-stock`).
