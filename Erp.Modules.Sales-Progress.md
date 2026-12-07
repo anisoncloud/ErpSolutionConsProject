@@ -95,7 +95,7 @@ Built against `Erp.Modules.Sales-Development-Prompt.md` (read-only spec). After 
 - Seed: a first terminal `T01` "Counter 1" in the first active warehouse when there is none.
 - Purchase & Inventory stock card: sale movements link to the POS sale, return or delivery by number (see `Erp.Modules.PurchaseInventory-Progress.md`; fixes the slice 6 return link too).
 - Migration `20261207100303_AddPosFoundation` (tables `sales.PosTerminal`, `sales.PosSession`, `sales.PosSessionCount`, `sales.PosSale`, `sales.PosSaleLine`, `sales.PosSalePayment`; `sales.Settings.PosPriceTolerance`). Applied (confirmed with `dotnet ef migrations list`).
-- Tests: `PosTests.cs` (7: device link, session with blind count, same sale twice, kept-as-charged and flags and refusals, payments and credit with promotion, quick-add, changed-since downloads). 106 Sales, 121 PI and 242 Accounting tests pass.
+- Tests: `PosTests.cs` (7: device link, session with blind count, same sale twice, kept-as-charged and flags and refusals, payments and credit with promotion, quick-add, changed-since downloads). 106 Sales, 121 PI and 242 Accounting tests pass. Commit `94f31da` (branch `sales-pos-spec`).
 
 ### 2026-12-07 (slice 6: returns and credit notes)
 - Decisions recorded above (the return makes its credit note; extra credit kept as customer credit; maker-checker).

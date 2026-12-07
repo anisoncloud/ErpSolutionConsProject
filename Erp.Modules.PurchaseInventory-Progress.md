@@ -45,7 +45,7 @@ Same working rules as Accounting: update this file after every step (what was do
 ## Change log (newest first)
 
 ### 2026-12-07 (for Sales slice 7: stock card links)
-- Stock card (`Views/Stock/Card.cshtml`): a sale movement links to its Sales document by number: `POS-` to the POS sale, `SR-` to the sales return, others to the delivery. Before, POS sales and returns (slice 6) linked to the delivery with the same id. No other Purchase & Inventory change; POS sales use `IStockService.IssueForSaleAsync` as deliveries do.
+- Stock card (`Views/Stock/Card.cshtml`): a sale movement links to its Sales document by number: `POS-` to the POS sale, `SR-` to the sales return, others to the delivery. Before, POS sales and returns (slice 6) linked to the delivery with the same id. No other Purchase & Inventory change; POS sales use `IStockService.IssueForSaleAsync` as deliveries do. Commit `94f31da` (branch `sales-pos-spec`).
 
 ### 2026-12-07 (for the Sales module: selling fields, catalog query, stock contract, negative stock)
 Catch-up entry: these Purchase & Inventory changes were made with Sales slices 3 and 5a (branch `sales-pos-spec`) and are described in full in `Erp.Modules.Sales-Progress.md`.
