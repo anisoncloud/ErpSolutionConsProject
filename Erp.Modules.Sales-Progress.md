@@ -9,7 +9,7 @@ Built against `Erp.Modules.Sales-Development-Prompt.md` (read-only spec). After 
 | 1 | Skeleton, permissions, settings | Done (migration `AddSalesModule` not yet applied; screens not tried in a browser) |
 | 2 | Customer directory, CRM link, promotion to Accounting customer | Done (migration `AddSalesCustomerDirectory` not yet applied; screens not tried in a browser) |
 | 3 | Item type, selling price, VAT code/inclusive flag, customer service prices, VAT calculator (stock contract moved to slice 5) | Done (migration `AddSalesPricing` not yet applied; screens not tried in a browser) |
-| 4 | Quotations and sales orders | Not started |
+| 4 | Quotations and sales orders | Done (migration `AddSalesQuotationsOrders` not yet applied; screens not tried in a browser) |
 | 5 | Stock contract with negative stock, deliveries, invoices, receipts, Accounting posting, negative-stock cost correction | Not started |
 | 6 | Returns and credit notes | Not started |
 | 7 | POS foundation: terminals, sessions, versioned API, master-data download, client sale id, customer quick-add | Not started |
@@ -19,17 +19,36 @@ Built against `Erp.Modules.Sales-Development-Prompt.md` (read-only spec). After 
 ## Known gaps
 - Offline POS (local storage and sync) is deliberately not built; the online POS follows the offline-ready rules in spec section 5.
 - Open in the plan: how sales issues get around PI's "no stock leaving before the latest movement" rule (spec section 4).
-- Customer directory: nothing promotes a prospect yet. `CustomerPromotion.EnsureAsync` is ready and tested, and is called by confirmed orders (slice 4), credit invoices (slice 5) and POS credit sales (slice 8).
+- Customer promotion: approving a sales order promotes a prospect (slice 4). Credit invoices (slice 5) and POS credit sales (slice 8) will call `CustomerPromotion.EnsureAsync` too.
 - Customer directory: CRM changes to a company (name, contact) are not copied to the directory entry after it is added (Accounting's party does get them through its own CRM handler). A deleted Accounting party leaves the directory entry pointing at it (same as suppliers). No name matching against hand-made Accounting customers (import them first, or a second party is created). Contacts are replaced as a whole on save (2 spare rows on the form). Balance, prices and documents on the details screen come with later slices. No merge tool for duplicate customers yet (planned with offline POS).
 - POS quick-add is not built yet (slice 7); `Customer.Create` already takes a client-made `ClientId` and `FindByPhoneAsync` is the duplicate check it will use.
 - Settings hold no inventory account on purpose: the inventory side of cost of goods sold will come from Purchase & Inventory's posting settings through the stock contract (slice 5), so the two modules cannot disagree.
 - Roles: only `Admin` receives the `Sales.*` / `POS.*` permissions (all but `Sales.Approval.Self`). Other roles must be granted by hand.
 - `SalesAccountingGateway` (the real Accounting side) has no test of its own yet; the settings and pricing tests use a fake gateway.
-- Pricing: one selling price per product (no price lists, no quantity breaks, no promotions). Customer prices are for services only. Product price changes apply at once (no future-dated product price); customer prices can start on a future date. Ending or replacing a price needs `Sales.Price.Manage`; no approval of price changes. Nothing yet uses `PricingService.PriceAsync` or `VatCalculator` on a document (slices 4, 5, 8).
+- Pricing: one selling price per product (no price lists, no quantity breaks, no promotions). Customer prices are for services only. Product price changes apply at once (no future-dated product price); customer prices can start on a future date. Ending or replacing a price needs `Sales.Price.Manage`; no approval of price changes. Quotations and orders use `PricingService.PriceAsync` and `VatCalculator` (per-rate rounding); invoices (slice 5) and the POS (slice 8) will too.
 - VAT: a typed VAT amount (custom VAT) keeps every line's net and changes the total, also for VAT-inclusive lines. The rate comes from Accounting's tax code as it is today; a document will store the rate it used.
+- Quotations and orders (slice 4):
+  - The credit check counts approved, not-cancelled orders plus the one being approved; unpaid invoices are added when invoices exist (slice 5). It runs at approval only, not on save or submit.
+  - "Expired" is worked out from the valid-until date, not stored; the list filters it in memory (500 newest quotations).
+  - The item picker is a plain drop-down of up to 1000 active items (no search-as-you-type), with 3 blank rows per save, as in PI.
+  - An order is changed only as a draft (sending it back returns it to draft). No order amendment after approval, no printing, no PDF or email of a quotation yet.
+  - An order from a quotation keeps the quoted prices, VAT and custom VAT (who and why carry over); the quotation is not re-checked for VAT permission at acceptance.
+  - No closing of an order short: comes with deliveries (slice 5), where `DeliveredQuantity`/`InvoicedQuantity` get filled.
+  - In-memory tests cannot check transactions, row versions, check constraints or the unique `Number` index.
 - `IProductCatalogQuery.ListChangedSinceAsync` loads all matching products and sorts in memory (fine for a back-office catalog; revisit for POS sync in slice 7).
 
 ## Change log (newest first)
+
+### 2026-12-07 (slice 4: quotations and sales orders)
+- Entities (`Erp.Modules.Sales/Entities/Documents.cs`): shared `SalesDocument` header (customer, date, notes, net, calculated VAT, VAT, total, custom VAT rate or amount with reason, who and when, row version) and `SalesLine` (item code/name/unit/kind and price, VAT-inclusive flag, discount, VAT code and rate, customer price id, net/VAT/total, all stored as sold). `Quotation` (`SQ-`; Draft → Sent → Accepted / Rejected / Cancelled; Expired from the valid-until date) and `SalesOrder` (`SO-`; Draft → Submitted → Approved; sent back to draft with a reason; cancelled with a reason; delivered/invoiced quantities on the lines, guarded by a row version, for slice 5).
+- `DocumentPricer`: lines are never typed with a price. A saved line keeps its price unless "re-price" is ticked, its item changed, or the customer changed; a new line is priced by `PricingService`. A line discount above the settings limit needs `Sales.Discount`; a new or changed custom VAT needs `Sales.Vat.Override` and a reason. VAT rounded per rate. The walk-in customer is refused (POS only).
+- `QuotationService` (`IQuotationService`): list, details, save, send, accept (makes a draft order at the quoted prices and VAT, in one transaction), reject, cancel. Needs `Sales.Quotation.Manage` (accept also `Sales.Order.Manage`).
+- `SalesOrderService` (`ISalesOrderService`): list, details, save, submit, approve (maker-checker; credit limit check; promotes a prospect to an Accounting customer through `CustomerPromotion`, all in one transaction), send back, cancel.
+- Settings: `DiscountLimitPercent` (5), `CreditLimitAction` (Block or Warn), `QuotationValidDays` (30), on the settings screen.
+- `PricingService.ListSellableItemsAsync` for the item picker; `LinePrice` gained the unit code.
+- Web: `QuotationController` and `OrderController` in the Sales area with Index/Form/Details views, shared `_DocumentLines` (customer, items, custom VAT) and `_DocumentTotals` (lines, VAT by rate, net/VAT/total, custom VAT note) partials, a warning alert, dashboard links. Viewing needs `Sales.Order.View`.
+- Migration `20261207071643_AddSalesQuotationsOrders` (settings columns, with 5% / Block / 30 days for the existing settings row; tables `sales.Quotation`, `QuotationLine`, `SalesOrder`, `SalesOrderLine`). **Not yet applied.**
+- Tests: `DocumentTests.cs` (13): pricing and totals, kept vs refreshed prices, re-pricing on a customer change, service price required, walk-in/duplicate/empty lines refused, discount limit, custom VAT (permission, reason, who, rate and removal), maker-checker and promotion, send back, credit limit block/warn/cancelled orders, quotation accepted into an order at quoted prices, expiry, cancel and permissions. 63 Sales and 110 PI tests pass. Not committed.
 
 ### 2026-12-07 (slice 3: selling prices, service prices, VAT calculator)
 - **Scope change:** the stock contract with negative stock moved to slice 5. Allowing a sale to take stock below zero changes how Purchase & Inventory values the next receipt (the cost correction), which only makes sense built and tested together with deliveries.

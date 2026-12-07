@@ -21,9 +21,18 @@ namespace Erp.Modules.Sales.Entities
         public string CashOverShortAccount { get; set; } = string.Empty;
         /// <summary>Accounting tax code (output VAT) used for a line whose product has no VAT code of its own.</summary>
         public int? DefaultVatCodeId { get; set; }
+        /// <summary>A line discount above this percentage of the line needs <c>Sales.Discount</c>.</summary>
+        public decimal DiscountLimitPercent { get; set; } = 5;
+        /// <summary>What approving an order beyond the customer's credit limit does.</summary>
+        public CreditLimitAction CreditLimitAction { get; set; } = CreditLimitAction.Block;
+        /// <summary>Default validity of a new quotation, in days.</summary>
+        public int QuotationValidDays { get; set; } = 30;
 
         public void Validate()
         {
+            if (DiscountLimitPercent is < 0 or > 100) throw new SalesDomainException("The discount limit must be between 0 and 100 percent.");
+            if (QuotationValidDays is < 1 or > 365) throw new SalesDomainException("A quotation must be valid for 1 to 365 days.");
+            if (!Enum.IsDefined(CreditLimitAction)) throw new SalesDomainException("Choose what happens beyond the credit limit.");
             var required = new[] { ProductIncomeAccount, ServiceIncomeAccount, CostOfSalesAccount, CashOverShortAccount };
             if (required.Any(string.IsNullOrWhiteSpace)) throw new SalesDomainException("Choose every account (the discount account is optional).");
             if (DefaultVatCodeId is null) throw new SalesDomainException("Choose the default VAT code.");
@@ -37,6 +46,14 @@ namespace Erp.Modules.Sales.Entities
                 && new[] { CostOfSalesAccount, CashOverShortAccount }.Contains(SalesDiscountAccount, StringComparer.OrdinalIgnoreCase))
                 throw new SalesDomainException("The discount account cannot be the cost of goods sold or the cash over/short account.");
         }
+    }
+
+    public enum CreditLimitAction
+    {
+        /// <summary>The order is approved and the approver is told it is over the limit.</summary>
+        Warn = 1,
+        /// <summary>The order is not approved.</summary>
+        Block = 2
     }
 
     /// <summary>Gap-free numbers per document type and year (year 0 for running master-data codes), as in Purchase &amp; Inventory.</summary>

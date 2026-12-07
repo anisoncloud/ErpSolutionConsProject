@@ -1,0 +1,55 @@
+@model Erp.Modules.Sales.DTOs.DocumentViewDto
+@using Erp.Modules.Sales.Security
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = Model.Number;
+    var canManage = (await Auth.AuthorizeAsync(User, SalesPermissions.QuotationManage)).Succeeded;
+    var canOrder = (await Auth.AuthorizeAsync(User, SalesPermissions.OrderManage)).Succeeded;
+    var s = Model.Status;
+}
+<div class="d-flex align-items-center mb-2">
+    <h5 class="mb-0">Quotation @Model.Number <span class="badge text-bg-secondary">@s</span></h5>
+    <div class="ms-auto d-flex gap-2">
+        <a class="btn btn-outline-secondary btn-sm" asp-action="Index">Back</a>
+        @if (canManage && s == "Draft")
+        {
+            <a class="btn btn-warning btn-sm" asp-action="Edit" asp-route-id="@Model.Id">Edit</a>
+            <form asp-action="Send" method="post" class="d-inline"><input type="hidden" name="id" value="@Model.Id" /><button class="btn btn-primary btn-sm">Mark as sent</button></form>
+        }
+        @if (canManage && canOrder && s == "Sent")
+        {
+            <form asp-action="Accept" method="post" class="d-inline"><input type="hidden" name="id" value="@Model.Id" /><button class="btn btn-success btn-sm">Customer accepted: make order</button></form>
+        }
+    </div>
+</div>
+<hr />
+<partial name="_Alerts" />
+<dl class="row" style="max-width:52rem">
+    <dt class="col-sm-3">Customer</dt>
+    <dd class="col-sm-9"><a asp-controller="Customer" asp-action="Details" asp-route-id="@Model.CustomerId">@Model.CustomerCode - @Model.CustomerName</a> @if (Model.CustomerIsProspect) { <span class="badge text-bg-light border">prospect</span> }</dd>
+    <dt class="col-sm-3">Date</dt><dd class="col-sm-9">@Model.DocumentDate.ToString("yyyy-MM-dd")</dd>
+    <dt class="col-sm-3">Valid until</dt><dd class="col-sm-9">@Model.ValidUntil?.ToString("yyyy-MM-dd") @if (Model.IsExpired) { <span class="badge text-bg-danger">expired</span> }</dd>
+    @if (!string.IsNullOrEmpty(Model.Notes)) { <dt class="col-sm-3">Notes</dt><dd class="col-sm-9">@Model.Notes</dd> }
+    <dt class="col-sm-3">Prepared by</dt><dd class="col-sm-9">@Model.CreatedBy</dd>
+    @if (Model.SalesOrderId != null) { <dt class="col-sm-3">Sales order</dt><dd class="col-sm-9"><a asp-controller="Order" asp-action="Details" asp-route-id="@Model.SalesOrderId">open the order</a></dd> }
+    @if (s == "Rejected") { <dt class="col-sm-3">Rejected because</dt><dd class="col-sm-9">@Model.RejectReason</dd> }
+    @if (s == "Cancelled") { <dt class="col-sm-3">Cancelled because</dt><dd class="col-sm-9">@Model.CancelReason</dd> }
+</dl>
+<partial name="_DocumentTotals" model="Model" />
+@if (canManage && s == "Sent")
+{
+    <form asp-action="Reject" method="post" class="d-flex gap-2 mt-3" style="max-width:36rem">
+        <input type="hidden" name="id" value="@Model.Id" />
+        <input name="reason" class="form-control form-control-sm" placeholder="Why the customer declined" />
+        <button class="btn btn-outline-danger btn-sm text-nowrap">Customer rejected</button>
+    </form>
+}
+@if (canManage && s is "Draft" or "Sent" or "Expired")
+{
+    <form asp-action="Cancel" method="post" class="d-flex gap-2 mt-3" style="max-width:36rem" onsubmit="return confirm('Cancel this quotation?')">
+        <input type="hidden" name="id" value="@Model.Id" />
+        <input name="reason" class="form-control form-control-sm" placeholder="Reason for cancelling" />
+        <button class="btn btn-outline-danger btn-sm text-nowrap">Cancel quotation</button>
+    </form>
+}

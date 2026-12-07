@@ -1,0 +1,61 @@
+@model Erp.Modules.Sales.DTOs.DocumentViewDto
+@using Erp.Modules.Sales.Security
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = Model.Number;
+    var canManage = (await Auth.AuthorizeAsync(User, SalesPermissions.OrderManage)).Succeeded;
+    var canApprove = (await Auth.AuthorizeAsync(User, SalesPermissions.OrderApprove)).Succeeded;
+    var s = Model.Status;
+    ViewData["IsOrder"] = true;
+}
+<div class="d-flex align-items-center mb-2">
+    <h5 class="mb-0">Sales order @Model.Number <span class="badge text-bg-secondary">@s</span></h5>
+    <div class="ms-auto d-flex gap-2">
+        <a class="btn btn-outline-secondary btn-sm" asp-action="Index">Back</a>
+        @if (canManage && s == "Draft")
+        {
+            <a class="btn btn-warning btn-sm" asp-action="Edit" asp-route-id="@Model.Id">Edit</a>
+            <form asp-action="Submit" method="post" class="d-inline"><input type="hidden" name="id" value="@Model.Id" /><button class="btn btn-primary btn-sm">Submit for approval</button></form>
+        }
+        @if (canApprove && s == "Submitted")
+        {
+            <form asp-action="Approve" method="post" class="d-inline"><input type="hidden" name="id" value="@Model.Id" /><button class="btn btn-success btn-sm">Approve</button></form>
+        }
+    </div>
+</div>
+<hr />
+<partial name="_Alerts" />
+<dl class="row" style="max-width:52rem">
+    <dt class="col-sm-3">Customer</dt>
+    <dd class="col-sm-9"><a asp-controller="Customer" asp-action="Details" asp-route-id="@Model.CustomerId">@Model.CustomerCode - @Model.CustomerName</a> @if (Model.CustomerIsProspect) { <span class="badge text-bg-light border">prospect: becomes a customer on approval</span> }</dd>
+    <dt class="col-sm-3">Order date</dt><dd class="col-sm-9">@Model.DocumentDate.ToString("yyyy-MM-dd")</dd>
+    @if (!string.IsNullOrEmpty(Model.CustomerReference)) { <dt class="col-sm-3">Customer's reference</dt><dd class="col-sm-9">@Model.CustomerReference</dd> }
+    @if (Model.ExpectedDate != null) { <dt class="col-sm-3">Deliver by</dt><dd class="col-sm-9">@Model.ExpectedDate.Value.ToString("yyyy-MM-dd")</dd> }
+    <dt class="col-sm-3">Payment terms</dt><dd class="col-sm-9">@Model.PaymentTermsDays days</dd>
+    @if (!string.IsNullOrEmpty(Model.DeliveryAddress)) { <dt class="col-sm-3">Deliver to</dt><dd class="col-sm-9">@Model.DeliveryAddress</dd> }
+    @if (!string.IsNullOrEmpty(Model.Notes)) { <dt class="col-sm-3">Notes</dt><dd class="col-sm-9">@Model.Notes</dd> }
+    <dt class="col-sm-3">Prepared by</dt><dd class="col-sm-9">@Model.CreatedBy</dd>
+    @if (Model.ApprovedBy != null) { <dt class="col-sm-3">Approved by</dt><dd class="col-sm-9">@Model.ApprovedBy (@Model.ApprovedAt?.ToLocalTime().ToString("yyyy-MM-dd"))</dd> }
+    @if (Model.QuotationId != null) { <dt class="col-sm-3">Quotation</dt><dd class="col-sm-9"><a asp-controller="Quotation" asp-action="Details" asp-route-id="@Model.QuotationId">@Model.QuotationNumber</a></dd> }
+    @if (!string.IsNullOrEmpty(Model.RejectionReason) && s == "Draft") { <dt class="col-sm-3">Sent back</dt><dd class="col-sm-9 text-danger">@Model.RejectionReason</dd> }
+    @if (s == "Cancelled") { <dt class="col-sm-3">Cancelled because</dt><dd class="col-sm-9">@Model.CancelReason</dd> }
+</dl>
+<partial name="_DocumentTotals" model="Model" view-data="ViewData" />
+<div class="form-text mb-3">Deliveries and invoices come in a later version.</div>
+@if (canApprove && s == "Submitted")
+{
+    <form asp-action="Reject" method="post" class="d-flex gap-2 mt-3" style="max-width:36rem">
+        <input type="hidden" name="id" value="@Model.Id" />
+        <input name="reason" class="form-control form-control-sm" placeholder="Reason for sending it back" />
+        <button class="btn btn-outline-danger btn-sm text-nowrap">Send back</button>
+    </form>
+}
+@if (canManage && s is "Draft" or "Submitted" or "Approved")
+{
+    <form asp-action="Cancel" method="post" class="d-flex gap-2 mt-3" style="max-width:36rem" onsubmit="return confirm('Cancel this order?')">
+        <input type="hidden" name="id" value="@Model.Id" />
+        <input name="reason" class="form-control form-control-sm" placeholder="Reason for cancelling" />
+        <button class="btn btn-outline-danger btn-sm text-nowrap">Cancel order</button>
+    </form>
+}

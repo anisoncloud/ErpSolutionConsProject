@@ -1,0 +1,39 @@
+@model List<Erp.Modules.Sales.DTOs.DocumentListItemDto>
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Quotations";
+    var canManage = (await Auth.AuthorizeAsync(User, Erp.Modules.Sales.Security.SalesPermissions.QuotationManage)).Succeeded;
+    var status = (string?)ViewBag.Status;
+}
+<h5>Quotations</h5>
+<hr />
+<partial name="_Alerts" />
+<form method="get" class="row g-2 mb-3" style="max-width:60rem">
+    <div class="col-md-4"><input name="term" value="@ViewBag.Term" class="form-control" placeholder="Number or customer" /></div>
+    <div class="col-md-3">
+        <select name="status" class="form-select">
+            <option value="">Any status</option>
+            @foreach (var s in new[] { "Draft", "Sent", "Expired", "Accepted", "Rejected", "Cancelled" }) { <option selected="@(s == status)">@s</option> }
+        </select>
+    </div>
+    <div class="col-auto"><button class="btn btn-outline-primary">Search</button></div>
+    @if (canManage) { <div class="col-auto ms-auto"><a class="btn btn-primary" asp-action="Create">New quotation</a></div> }
+</form>
+<table class="table table-sm table-hover align-middle">
+    <thead><tr><th>Number</th><th>Date</th><th>Customer</th><th>Valid until</th><th>Status</th><th class="text-end">Total</th></tr></thead>
+    <tbody>
+    @foreach (var q in Model)
+    {
+        <tr>
+            <td><a asp-action="Details" asp-route-id="@q.Id">@q.Number</a></td>
+            <td>@q.DocumentDate.ToString("yyyy-MM-dd")</td>
+            <td>@q.CustomerName</td>
+            <td>@q.DueOrValidDate?.ToString("yyyy-MM-dd")</td>
+            <td><span class="badge text-bg-light border">@q.Status</span></td>
+            <td class="text-end">@q.Total.ToString("N2")</td>
+        </tr>
+    }
+    @if (Model.Count == 0) { <tr><td colspan="6" class="text-muted">No quotations.</td></tr> }
+    </tbody>
+</table>

@@ -1,0 +1,203 @@
+using Erp.Core.Contracts.Accounting;
+using Erp.Modules.Sales.DTOs;
+using Erp.Modules.Sales.Entities;
+using Erp.Modules.Sales.Repositories;
+using Erp.Modules.Sales.Security;
+using Microsoft.EntityFrameworkCore;
+
+namespace Erp.Modules.Sales.Services
+{
+    /// <summary>
+    /// Sales orders (SO-): draft, submitted, approved by someone else. Approving checks the credit limit and makes a prospect an
+    /// Accounting customer, in one transaction.
+    /// </summary>
+    public interface ISalesOrderService
+    {
+        Task<List<DocumentListItemDto>> ListAsync(string? term, string? status);
+        Task<DocumentViewDto?> GetAsync(int id);
+        Task<SalesOrderEditDto?> GetForEditAsync(int id);
+        Task<int> SaveAsync(SalesOrderEditDto dto);
+        Task SubmitAsync(int id);
+        Task<ApprovalResult> ApproveAsync(int id);
+        Task RejectAsync(int id, string reason);
+        Task CancelAsync(int id, string reason);
+        Task<List<CustomerOptionDto>> ListCustomersAsync();
+    }
+
+    public class SalesOrderService : ISalesOrderService
+    {
+        private readonly ISalesUnitOfWork _uow;
+        private readonly ISalesUserContext _user;
+        private readonly DocumentPricer _pricer;
+        private readonly ISalesCustomerPartyService? _parties;
+
+        public SalesOrderService(ISalesUnitOfWork uow, ISalesUserContext user, IPricingService pricing, ISalesCustomerPartyService? parties = null)
+        {
+            _uow = uow;
+            _user = user;
+            _pricer = new DocumentPricer(uow, user, pricing);
+            _parties = parties;
+        }
+
+        private void Require(string permission)
+        {
+            if (!_user.HasPermission(permission)) throw new SalesDomainException("You do not have permission to do this.");
+        }
+
+        private async Task<SalesOrder> LoadAsync(int id) =>
+            await _uow.SalesOrders.Query().Include(o => o.Lines).FirstOrDefaultAsync(o => o.Id == id && !o.IsDeleted)
+            ?? throw new SalesDomainException("The order was not found.");
+
+        public async Task<List<CustomerOptionDto>> ListCustomersAsync() =>
+            await _uow.Customers.Query().AsNoTracking().Where(c => !c.IsDeleted && c.IsActive && !c.IsWalkIn).OrderBy(c => c.Name)
+                .Select(c => new CustomerOptionDto(c.Id, c.Code, c.Name, c.AccountingPartyId == null, c.PaymentTermsDays)).ToListAsync();
+
+        public async Task<List<DocumentListItemDto>> ListAsync(string? term, string? status)
+        {
+            var q = _uow.SalesOrders.Query().AsNoTracking().Where(x => !x.IsDeleted);
+            if (!string.IsNullOrWhiteSpace(term))
+            {
+                var t = term.Trim();
+                var customers = _uow.Customers.Query().Where(c => c.Name.Contains(t) || c.Code.Contains(t)).Select(c => c.Id);
+                q = q.Where(x => x.Number.Contains(t) || (x.CustomerReference != null && x.CustomerReference.Contains(t)) || customers.Contains(x.CustomerId));
+            }
+            if (Enum.TryParse<SalesOrderStatus>(status, out var s)) q = q.Where(x => x.Status == s);
+            var rows = await q.OrderByDescending(x => x.Id).Take(500).ToListAsync();
+            var names = await DocumentViews.CustomerNamesAsync(_uow, rows.Select(r => r.CustomerId));
+            return rows.Select(x => new DocumentListItemDto
+            {
+                Id = x.Id, Number = x.Number, DocumentDate = x.DocumentDate, CustomerName = names.GetValueOrDefault(x.CustomerId)?.Name ?? "",
+                Status = StatusText.Of(x), Total = x.Total, DueOrValidDate = x.ExpectedDate
+            }).ToList();
+        }
+
+        public async Task<DocumentViewDto?> GetAsync(int id)
+        {
+            var o = await _uow.SalesOrders.Query().AsNoTracking().Include(x => x.Lines).FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted);
+            if (o is null) return null;
+            var dto = await DocumentViews.MapAsync(_uow, o, o.Lines, StatusText.Of(o));
+            dto.ExpectedDate = o.ExpectedDate; dto.PaymentTermsDays = o.PaymentTermsDays; dto.DeliveryAddress = o.DeliveryAddress;
+            dto.CustomerReference = o.CustomerReference; dto.QuotationId = o.QuotationId; dto.ApprovedBy = o.ApprovedBy; dto.ApprovedAt = o.ApprovedAt;
+            dto.RejectionReason = o.RejectionReason; dto.CancelReason = o.CancelReason;
+            if (o.QuotationId is int qid)
+                dto.QuotationNumber = await _uow.Quotations.Query().AsNoTracking().Where(q => q.Id == qid).Select(q => q.Number).FirstOrDefaultAsync();
+            return dto;
+        }
+
+        public async Task<SalesOrderEditDto?> GetForEditAsync(int id)
+        {
+            var o = await _uow.SalesOrders.Query().AsNoTracking().Include(x => x.Lines).FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted);
+            if (o is null) return null;
+            var dto = new SalesOrderEditDto
+            {
+                ExpectedDate = o.ExpectedDate, PaymentTermsDays = o.PaymentTermsDays, DeliveryAddress = o.DeliveryAddress, CustomerReference = o.CustomerReference
+            };
+            DocumentViews.FillEdit(dto, o, o.Lines);
+            return dto;
+        }
+
+        public async Task<int> SaveAsync(SalesOrderEditDto dto)
+        {
+            Require(SalesPermissions.OrderManage);
+            var by = _user.UserName;
+            var today = DateTime.Today;
+            var customer = await _pricer.CustomerAsync(dto.CustomerId);
+            var terms = dto.PaymentTermsDays ?? customer.PaymentTermsDays;
+            try
+            {
+                return await _uow.ExecuteInTransactionAsync(async () =>
+                {
+                    SalesOrder o;
+                    if (dto.Id == 0)
+                    {
+                        o = SalesOrder.Create(await DocumentNumbers.NextAsync(_uow, "SO", "SO", today, by), customer.Id, today, dto.ExpectedDate, terms,
+                            dto.DeliveryAddress ?? customer.Address, dto.CustomerReference, dto.Notes, by);
+                        await _uow.SalesOrders.AddAsync(o);
+                    }
+                    else
+                    {
+                        o = await LoadAsync(dto.Id);
+                        // Service prices belong to the customer: another customer means new prices.
+                        if (o.CustomerId != customer.Id) dto.RefreshPrices = true;
+                        o.SetHeader(customer.Id, dto.ExpectedDate, terms, dto.DeliveryAddress, dto.CustomerReference, dto.Notes, by);
+                    }
+                    var saved = o.Lines.ToDictionary(l => l.Id, l => l.ToPriced());
+                    var (lines, totals, custom) = await _pricer.PriceAsync(dto, customer.Id, o.DocumentDate, saved, o.CurrentOverride);
+                    o.SetLines(lines, totals, custom, dto.VatOverrideReason, by, DateTime.UtcNow);
+                    await _uow.SaveChangesAsync();
+                    return o.Id;
+                });
+            }
+            catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException || ex.InnerException?.Message.Contains("IX_", StringComparison.OrdinalIgnoreCase) == true)
+            {
+                throw new SalesDomainException("Someone else saved at the same moment. Please try again.");
+            }
+        }
+
+        public async Task SubmitAsync(int id)
+        {
+            Require(SalesPermissions.OrderManage);
+            var o = await LoadAsync(id);
+            o.Submit(_user.UserName, DateTime.UtcNow);
+            await _uow.SaveChangesAsync();
+        }
+
+        public async Task<ApprovalResult> ApproveAsync(int id)
+        {
+            Require(SalesPermissions.OrderApprove);
+            try
+            {
+                // Approving is when the customer has bought: the credit limit is checked, and a prospect becomes an Accounting customer.
+                return await _uow.ExecuteInTransactionAsync(async () =>
+                {
+                    var o = await LoadAsync(id);
+                    o.Approve(_user.UserName, _user.HasPermission(SalesPermissions.SelfApprove), DateTime.UtcNow);
+                    var customer = await _pricer.CustomerAsync(o.CustomerId);
+                    var warning = await CheckCreditAsync(o, customer);
+                    await CustomerPromotion.EnsureAsync(_uow, _parties, o.CustomerId, _user.UserName);
+                    return new ApprovalResult(warning);
+                });
+            }
+            catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException || ex.InnerException?.Message.Contains("IX_", StringComparison.OrdinalIgnoreCase) == true)
+            {
+                throw new SalesDomainException("Someone else changed this order or its customer at the same moment. Please try again.");
+            }
+        }
+
+        /// <summary>
+        /// Open approved orders plus this one, against the customer's credit limit (0 = no limit). Refused or a warning, by the setting.
+        /// The customer's unpaid invoices are added when invoices exist (slice 5).
+        /// </summary>
+        private async Task<string?> CheckCreditAsync(SalesOrder order, Customer customer)
+        {
+            if (customer.CreditLimit <= 0) return null;
+            var open = new[] { SalesOrderStatus.Approved, SalesOrderStatus.PartiallyDelivered, SalesOrderStatus.Delivered };
+            var committed = await _uow.SalesOrders.Query().AsNoTracking()
+                .Where(x => x.CustomerId == customer.Id && x.Id != order.Id && !x.IsDeleted && open.Contains(x.Status))
+                .SumAsync(x => x.Total);
+            var exposure = committed + order.Total;
+            if (exposure <= customer.CreditLimit) return null;
+
+            var message = $"{customer.Name}'s credit limit is {customer.CreditLimit:N2}; open orders are {committed:N2} and this order is {order.Total:N2}.";
+            var settings = await _uow.SalesSettings.Query().AsNoTracking().FirstOrDefaultAsync() ?? new SalesSettings();
+            if (settings.CreditLimitAction == CreditLimitAction.Block) throw new SalesDomainException(message + " The order is over the limit and was not approved.");
+            return message + " Approved over the limit.";
+        }
+
+        public async Task RejectAsync(int id, string reason)
+        {
+            Require(SalesPermissions.OrderApprove);
+            var o = await LoadAsync(id);
+            o.Reject(reason, _user.UserName);
+            await _uow.SaveChangesAsync();
+        }
+
+        public async Task CancelAsync(int id, string reason)
+        {
+            Require(SalesPermissions.OrderManage);
+            var o = await LoadAsync(id);
+            o.Cancel(reason, _user.UserName);
+            await _uow.SaveChangesAsync();
+        }
+    }
+}

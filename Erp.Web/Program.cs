@@ -90,6 +90,8 @@ builder.Services.AddScoped<Erp.Modules.Sales.Services.ICustomerDirectoryService,
 // Prices: products come from Purchase & Inventory's catalog (IProductCatalogQuery); services sell only at customer prices.
 builder.Services.AddScoped<Erp.Core.Contracts.Inventory.IProductCatalogQuery, Erp.Modules.PurchaseInventory.Services.ProductCatalogQuery>();
 builder.Services.AddScoped<Erp.Modules.Sales.Services.IPricingService, Erp.Modules.Sales.Services.PricingService>();
+builder.Services.AddScoped<Erp.Modules.Sales.Services.IQuotationService, Erp.Modules.Sales.Services.QuotationService>();
+builder.Services.AddScoped<Erp.Modules.Sales.Services.ISalesOrderService, Erp.Modules.Sales.Services.SalesOrderService>();
 // CRM customers -> Accounting parties. Accounting only sees CRM through Erp.Core contracts; ICrmCustomerQuery is optional.
 builder.Services.AddSingleton(builder.Configuration.GetSection("Accounting").Get<Erp.Modules.Accounting.Services.AccountingOptions>()
                               ?? new Erp.Modules.Accounting.Services.AccountingOptions());

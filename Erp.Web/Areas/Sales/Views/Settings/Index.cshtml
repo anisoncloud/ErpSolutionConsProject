@@ -42,6 +42,23 @@
         </select>
         <div class="form-text">Used for a sale line whose product has no VAT code of its own. Only output VAT codes with a ledger account are listed; set them up in Accounting.</div>
     </div>
+    <div class="col-12"><h6 class="mb-0 mt-2">Orders and quotations</h6></div>
+    <div class="col-md-4">
+        <label class="form-label">Discount limit (%)</label>
+        <input name="DiscountLimitPercent" value="@Model.DiscountLimitPercent.ToString("0.##")" class="form-control" />
+        <div class="form-text">A larger line discount needs the "Sales.Discount" permission.</div>
+    </div>
+    <div class="col-md-4">
+        <label class="form-label">Beyond the credit limit</label>
+        <select name="CreditLimitAction" class="form-select">
+            <option value="Block" selected="@(Model.CreditLimitAction == Erp.Modules.Sales.Entities.CreditLimitAction.Block)">Do not approve the order</option>
+            <option value="Warn" selected="@(Model.CreditLimitAction == Erp.Modules.Sales.Entities.CreditLimitAction.Warn)">Approve, with a warning</option>
+        </select>
+    </div>
+    <div class="col-md-4">
+        <label class="form-label">Quotations valid for (days)</label>
+        <input name="QuotationValidDays" value="@Model.QuotationValidDays" class="form-control" />
+    </div>
     <div class="col-12 d-flex gap-2">
         <button class="btn btn-primary">Save</button>
         <a class="btn btn-outline-secondary" asp-controller="Dashboard" asp-action="Index">Back</a>

@@ -1,0 +1,55 @@
+@model Erp.Modules.Sales.DTOs.DocumentViewDto
+@{ var isOrder = ViewData["IsOrder"] is true; }
+<table class="table table-sm align-middle" style="max-width:64rem">
+    <thead>
+        <tr>
+            <th>Item</th><th class="text-end">Quantity</th><th class="text-end">Unit price</th><th class="text-end">Discount</th>
+            <th class="text-end">VAT %</th><th class="text-end">Net</th><th class="text-end">VAT</th><th class="text-end">Total</th>
+            @if (isOrder) { <th class="text-end">Delivered</th><th class="text-end">Invoiced</th> }
+        </tr>
+    </thead>
+    <tbody>
+    @foreach (var l in Model.Lines)
+    {
+        <tr>
+            <td>@l.ProductCode - @l.ProductName @if (l.Kind == Erp.Core.Contracts.Inventory.CatalogItemKind.Service) { <span class="badge text-bg-light border">service</span> }</td>
+            <td class="text-end">@l.Quantity.ToString("0.####") @l.UnitCode</td>
+            <td class="text-end">@l.UnitPrice.ToString("N2") <span class="text-muted small">@(l.PriceIncludesVat ? "incl." : "excl.")</span></td>
+            <td class="text-end">@(l.Discount == 0 ? "" : l.Discount.ToString("N2"))</td>
+            <td class="text-end">@l.VatRatePercent.ToString("0.##")</td>
+            <td class="text-end">@l.Net.ToString("N2")</td>
+            <td class="text-end">@l.Vat.ToString("N2")</td>
+            <td class="text-end">@l.Total.ToString("N2")</td>
+            @if (isOrder) { <td class="text-end">@l.DeliveredQuantity.ToString("0.####")</td><td class="text-end">@l.InvoicedQuantity.ToString("0.####")</td> }
+        </tr>
+    }
+    </tbody>
+</table>
+<div class="d-flex flex-wrap gap-4 mb-3" style="max-width:64rem">
+    <table class="table table-sm w-auto mb-0">
+        <thead><tr><th>VAT rate</th><th class="text-end">Net</th><th class="text-end">VAT</th></tr></thead>
+        <tbody>
+        @foreach (var r in Model.VatByRate)
+        {
+            <tr><td>@r.RatePercent.ToString("0.##")%</td><td class="text-end">@r.Net.ToString("N2")</td><td class="text-end">@r.Vat.ToString("N2")</td></tr>
+        }
+        </tbody>
+    </table>
+    <table class="table table-sm w-auto mb-0 ms-auto">
+        <tr><th>Net amount</th><td class="text-end">@Model.Net.ToString("N2")</td></tr>
+        @if (Model.VatOverridden && Model.Vat != Model.CalculatedVat)
+        {
+            <tr class="text-muted"><th class="fw-normal">VAT as calculated</th><td class="text-end">@Model.CalculatedVat.ToString("N2")</td></tr>
+        }
+        <tr><th>VAT @if (Model.VatOverridden) { <span class="badge text-bg-warning">custom</span> }</th><td class="text-end">@Model.Vat.ToString("N2")</td></tr>
+        <tr class="fw-semibold"><th>Total</th><td class="text-end">@Model.Total.ToString("N2")</td></tr>
+    </table>
+</div>
+@if (Model.VatOverridden)
+{
+    <div class="form-text mb-3">
+        Custom VAT
+        @(Model.VatOverrideRate != null ? $"at {Model.VatOverrideRate:0.##}% on all lines" : $"of {Model.VatOverrideAmount:N2}")
+        by @Model.VatOverrideBy: @Model.VatOverrideReason
+    </div>
+}

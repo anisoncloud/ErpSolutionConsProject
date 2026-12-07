@@ -21,6 +21,8 @@ namespace Erp.Modules.Sales.Services
         /// <summary>Active service items, for choosing what a customer price is for.</summary>
         Task<IReadOnlyList<CatalogItemDto>> SearchServicesAsync(string? term);
         Task<IReadOnlyList<SalesTaxCodeDto>> ListVatCodesAsync();
+        /// <summary>Active goods and services that can go on a sales document.</summary>
+        Task<IReadOnlyList<CatalogItemDto>> ListSellableItemsAsync();
         /// <summary>The price and VAT to sell <paramref name="productId"/> at on <paramref name="date"/>; refused when there is none.</summary>
         Task<LinePrice> PriceAsync(int? customerId, int productId, DateTime date);
     }
@@ -46,6 +48,9 @@ namespace Erp.Modules.Sales.Services
 
         public async Task<IReadOnlyList<SalesTaxCodeDto>> ListVatCodesAsync() =>
             _accounting is null ? Array.Empty<SalesTaxCodeDto>() : await _accounting.ListSalesTaxCodesAsync();
+
+        public async Task<IReadOnlyList<CatalogItemDto>> ListSellableItemsAsync() =>
+            _catalog is null ? Array.Empty<CatalogItemDto>() : await _catalog.SearchAsync(null, null, activeOnly: true, take: 1000);
 
         public async Task<IReadOnlyList<CatalogItemDto>> SearchServicesAsync(string? term) =>
             _catalog is null ? Array.Empty<CatalogItemDto>() : await _catalog.SearchAsync(term, CatalogItemKind.Service, activeOnly: true, take: 200);
@@ -155,7 +160,7 @@ namespace Erp.Modules.Sales.Services
             if (_accounting is null) throw new SalesDomainException("Accounting is not available, so the VAT rate cannot be found.");
             var code = (await _accounting.ListSalesTaxCodesAsync()).FirstOrDefault(t => t.Id == vatId)
                        ?? throw new SalesDomainException($"The VAT code for {item.Code} is no longer an active output VAT code. Choose another one.");
-            return new LinePrice(item.Id, item.Code, item.Name, item.Kind, unitPrice, includesVat, code.Id, code.RatePercent,
+            return new LinePrice(item.Id, item.Code, item.Name, item.UnitCode, item.Kind, unitPrice, includesVat, code.Id, code.RatePercent,
                 item.Kind == CatalogItemKind.Service ? PriceSource.Customer : PriceSource.Product, customerPriceId);
         }
     }

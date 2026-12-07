@@ -8,5 +8,8 @@ namespace Erp.Modules.Sales.DTOs
         public string? SalesDiscountAccount { get; set; }
         public string CashOverShortAccount { get; set; } = string.Empty;
         public int? DefaultVatCodeId { get; set; }
+        public decimal DiscountLimitPercent { get; set; } = 5;
+        public Entities.CreditLimitAction CreditLimitAction { get; set; } = Entities.CreditLimitAction.Block;
+        public int QuotationValidDays { get; set; } = 30;
     }
 }

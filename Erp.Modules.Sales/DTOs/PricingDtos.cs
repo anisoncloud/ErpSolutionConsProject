@@ -44,6 +44,6 @@ namespace Erp.Modules.Sales.DTOs
     /// The price to sell one item at, with the VAT that applies. <see cref="UnitPrice"/> includes VAT when <see cref="PriceIncludesVat"/>.
     /// Documents store these values as sold, so later changes never alter them.
     /// </summary>
-    public record LinePrice(int ProductId, string ProductCode, string ProductName, CatalogItemKind Kind, decimal UnitPrice, bool PriceIncludesVat,
-        int VatCodeId, decimal VatRatePercent, PriceSource Source, int? CustomerPriceId);
+    public record LinePrice(int ProductId, string ProductCode, string ProductName, string UnitCode, CatalogItemKind Kind, decimal UnitPrice,
+        bool PriceIncludesVat, int VatCodeId, decimal VatRatePercent, PriceSource Source, int? CustomerPriceId);
 }

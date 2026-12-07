@@ -1,0 +1,96 @@
+using Erp.Modules.Sales.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace Erp.Modules.Sales.Data
+{
+    /// <summary>Quotations and sales orders. The product is a soft link (Purchase &amp; Inventory); the customer a real foreign key.</summary>
+    public class DocumentConfiguration :
+        IEntityTypeConfiguration<Quotation>,
+        IEntityTypeConfiguration<QuotationLine>,
+        IEntityTypeConfiguration<SalesOrder>,
+        IEntityTypeConfiguration<SalesOrderLine>
+    {
+        private const string Schema = SalesConfiguration.Schema;
+
+        private static void Header<T>(EntityTypeBuilder<T> b) where T : SalesDocument
+        {
+            b.Property(x => x.Number).HasMaxLength(30).IsRequired();
+            b.Property(x => x.DocumentDate).HasColumnType("date");
+            b.Property(x => x.Notes).HasMaxLength(1000);
+            b.Property(x => x.Net).HasPrecision(18, 4);
+            b.Property(x => x.CalculatedVat).HasPrecision(18, 4);
+            b.Property(x => x.Vat).HasPrecision(18, 4);
+            b.Property(x => x.Total).HasPrecision(18, 4);
+            b.Property(x => x.VatOverrideRate).HasPrecision(5, 2);
+            b.Property(x => x.VatOverrideAmount).HasPrecision(18, 4);
+            b.Property(x => x.VatOverrideReason).HasMaxLength(300);
+            b.Property(x => x.VatOverrideBy).HasMaxLength(256);
+            b.Property(x => x.RowVersion).IsRowVersion();
+            b.Ignore(x => x.CurrentOverride);
+            b.HasIndex(x => x.Number).IsUnique();
+            b.HasIndex(x => x.CustomerId);
+            b.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        }
+
+        private static void Line<T>(EntityTypeBuilder<T> b) where T : SalesLine
+        {
+            b.Property(x => x.ProductCode).HasMaxLength(40).IsRequired();
+            b.Property(x => x.ProductName).HasMaxLength(150).IsRequired();
+            b.Property(x => x.UnitCode).HasMaxLength(20).IsRequired();
+            b.Property(x => x.Quantity).HasPrecision(18, 4);
+            b.Property(x => x.UnitPrice).HasPrecision(18, 4);
+            b.Property(x => x.Discount).HasPrecision(18, 4);
+            b.Property(x => x.VatRatePercent).HasPrecision(5, 2);
+            b.Property(x => x.Net).HasPrecision(18, 4);
+            b.Property(x => x.Vat).HasPrecision(18, 4);
+            b.Property(x => x.Total).HasPrecision(18, 4);
+            b.HasIndex(x => x.ProductId);
+        }
+
+        public void Configure(EntityTypeBuilder<Quotation> b)
+        {
+            b.ToTable("Quotation", Schema);
+            Header(b);
+            b.Property(x => x.ValidUntil).HasColumnType("date");
+            b.Property(x => x.RejectReason).HasMaxLength(300);
+            b.Property(x => x.CancelReason).HasMaxLength(300);
+            b.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.QuotationId).OnDelete(DeleteBehavior.Cascade);
+            b.Navigation(x => x.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
+        }
+
+        public void Configure(EntityTypeBuilder<QuotationLine> b)
+        {
+            b.ToTable("QuotationLine", Schema);
+            Line(b);
+        }
+
+        public void Configure(EntityTypeBuilder<SalesOrder> b)
+        {
+            b.ToTable("SalesOrder", Schema, t => t.HasCheckConstraint("CK_SalesOrder_Terms", "[PaymentTermsDays] >= 0 AND [PaymentTermsDays] <= 365"));
+            Header(b);
+            b.Property(x => x.ExpectedDate).HasColumnType("date");
+            b.Property(x => x.DeliveryAddress).HasMaxLength(300);
+            b.Property(x => x.CustomerReference).HasMaxLength(60);
+            b.Property(x => x.RejectionReason).HasMaxLength(300);
+            b.Property(x => x.CancelReason).HasMaxLength(300);
+            b.Ignore(x => x.IsOpen);
+            b.HasOne<Quotation>().WithMany().HasForeignKey(x => x.QuotationId).OnDelete(DeleteBehavior.Restrict);
+            b.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.SalesOrderId).OnDelete(DeleteBehavior.Cascade);
+            b.Navigation(x => x.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
+        }
+
+        public void Configure(EntityTypeBuilder<SalesOrderLine> b)
+        {
+            b.ToTable("SalesOrderLine", Schema, t =>
+            {
+                t.HasCheckConstraint("CK_SalesOrderLine_Delivered", "[DeliveredQuantity] >= 0 AND [DeliveredQuantity] <= [Quantity]");
+                t.HasCheckConstraint("CK_SalesOrderLine_Invoiced", "[InvoicedQuantity] >= 0 AND [InvoicedQuantity] <= [Quantity]");
+            });
+            Line(b);
+            b.Property(x => x.DeliveredQuantity).HasPrecision(18, 4);
+            b.Property(x => x.InvoicedQuantity).HasPrecision(18, 4);
+            b.Property(x => x.RowVersion).IsRowVersion();
+        }
+    }
+}
