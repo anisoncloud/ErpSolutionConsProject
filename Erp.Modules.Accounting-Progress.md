@@ -49,7 +49,7 @@ The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The so
 - `Voucher.TaxAsCharged` renamed `LockedToSource` (`LockToSource()`), now also set on Sales receipts; `VoucherSaveDto.LockToSource` lets a gateway ask for it. Such a voucher cannot be edited in Accounting (delete the draft and send again from its module).
 - Migration `20261207082044_AddSalesReceipts` (renames the column, adds the allocation source columns and index, with the Sales receipt tables). Applied to the local database, as are the earlier Sales migrations (`AddSalesCustomerDirectory`, `AddSalesInvoices`), confirmed with `dotnet ef migrations list`.
 - Gaps: an Accounting user can still reverse a posted Sales receipt or invoice voucher (after removing its matches by reversal); Sales is not told. `MatchAsync` has no service-level test (no DB fixture in this project).
-- Tests: `AllocationTests` +1 (a match's source is set once). 242 Accounting tests pass. Not committed yet.
+- Tests: `AllocationTests` +1 (a match's source is set once). 242 Accounting tests pass. Commit `2bcdd32` (branch `sales-pos-spec`).
 
 ### 2026-12-07 (for Sales slice 5b: sales invoices with VAT as charged)
 - Contract: `ISalesPostingGateway.CreateDraftSalesInvoiceAsync(SalesInvoiceVoucherRequest)` with `SalesInvoiceVoucherLine` (income account code, net, VAT code) and `SalesInvoiceVat` (code, base, amount, rate used), in `Erp.Core/Contracts/Accounting/SalesAccountingContracts.cs`.
