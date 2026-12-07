@@ -149,6 +149,26 @@ namespace Erp.Modules.Sales.Tests
         }
 
         [Fact]
+        public async Task Card_refunds_beyond_the_sessions_card_takings_are_left_for_accounting_by_hand()
+        {
+            TillAccounts();
+            await TerminalAsync();
+            var first = await OpenAsync(0);
+            var sold = await Pos().SubmitSaleAsync(Device, Sale(first, new[] { Line(1) }, (PosPaymentMethod.Card, 115)));
+            await Pos().CloseSessionAsync(Device, new PosCloseSessionDto { SessionId = first, Card = 115 });
+
+            var second = await OpenAsync(0);                                                    // refunded to card the next day
+            await Pos().SubmitReturnAsync(Device, Return(second, sold.Id, await LineIdAsync(sold.ReceiptNumber), 1, PosPaymentMethod.Card));
+            await Pos().CloseSessionAsync(Device, new PosCloseSessionDto { SessionId = second });
+
+            var row = Assert.Single(await Posting().ListAsync(false), r => r.Key == $"POSR:{second}:Card");
+            Assert.Equal(-115m, row.Amount);
+            await Refused(() => Posting().SendAsync(row.Key), "enter the refund in Accounting by hand");
+            await Posting().SendAsync($"POSCN:{second}");                                       // the credit note still goes
+            Assert.Equal(WalkInParty, Assert.Single(_accounting.CreditNotes).CustomerPartyId);
+        }
+
+        [Fact]
         public async Task A_closed_session_goes_to_accounting_as_one_sales_voucher_with_receipts_refunds_cost_and_over_short()
         {
             TillAccounts();

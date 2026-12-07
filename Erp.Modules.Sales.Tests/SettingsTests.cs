@@ -53,6 +53,30 @@ namespace Erp.Modules.Sales.Tests
         }
 
         [Fact]
+        public async Task The_till_accounts_are_cash_or_bank_accounts_and_the_walk_in_party_an_accounting_customer()
+        {
+            var parties = new FakeParties(new Erp.Core.Contracts.Accounting.CustomerPartyDto(900, "WALKIN", "Walk-in sales", null, null, null, null, null, null, 0, 0, true, null, null));
+            SalesSettingsService Till() => new(Uow(), new TestUser("clerk"), new FakeGateway(), new FakeAccounting(), parties);
+            var dto = Valid();
+            dto.PosCashAccount = "1110";
+            dto.PosCardAccount = " 1120 ";
+            dto.PosWalkInPartyId = 900;
+            dto.ReceiptHeader = "Acme Shop\nDhaka";
+            await Till().SaveAsync(dto);
+            var saved = await Till().GetAsync();
+            Assert.Equal(("1110", "1120", "", 900, "Acme Shop\nDhaka"), (saved.PosCashAccount, saved.PosCardAccount, saved.PosWalletAccount, saved.PosWalkInPartyId, saved.ReceiptHeader));
+
+            dto.PosWalletAccount = "4100";
+            await Refused(() => Till().SaveAsync(dto), "not a cash or bank account");
+            dto.PosWalletAccount = "";
+            dto.PosWalkInPartyId = 901;
+            await Refused(() => Till().SaveAsync(dto), "not an Accounting customer");
+            dto.PosWalkInPartyId = 900;
+            dto.ReceiptFooter = new string('x', 501);
+            await Refused(() => Till().SaveAsync(dto), "500 characters");
+        }
+
+        [Fact]
         public async Task Income_accounts_may_be_shared_and_discount_is_optional()
         {
             var dto = Valid();

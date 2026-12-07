@@ -16,7 +16,7 @@ Built against `Erp.Modules.Sales-Development-Prompt.md` (read-only spec). After 
 | 6 | Returns and credit notes | Done (migration `AddSalesReturns` applied; screens not tried in a browser) |
 | 7 | POS foundation: terminals, sessions, versioned API, master-data download, client sale id, customer quick-add | Done (migration `AddPosFoundation` applied; till page and screens not tried in a browser) |
 | 8 | POS sale screen, payments, receipt, X/Z reports, POS returns, session posting | Done (migration `AddPosSalesScreen` applied; till and screens not tried in a browser) |
-| 9 | Tests, README, offline design note | Not started |
+| 9 | Tests, README, offline design note | Done (no migration; till and screens not tried in a browser) |
 
 ## Decisions (2026-12-07, with the user)
 - **POS sale screen and posting (slice 8):** a closed session goes to Accounting as **one sales voucher** to a walk-in Accounting customer (chosen in Sales settings) for its cash sales, VAT as charged per code; one receipt per payment method into that method's account (settings), matched to the voucher; its refunds as a credit note to the walk-in customer, matched to it; a cost-of-sales journal; and a cash over/short journal. Sales on credit go one by one: an invoice to the customer, and what was paid at the till as matched receipts. **POS returns** find the original receipt (any terminal, `POS.Return`), put the goods back into the till's warehouse at the cost they left with and refund at the original prices and VAT in cash, card or wallet from the current session's drawer; a credit sale's return lowers what the customer owes instead. Returns are posted with their session. **POS credit sales follow the credit limit** as orders do (Block refuses; Warn sells and flags the sale for review).
@@ -28,7 +28,8 @@ Built against `Erp.Modules.Sales-Development-Prompt.md` (read-only spec). After 
 - **Invoice VAT to Accounting (slice 5b):** Sales sends the VAT **as charged** (amount per tax code, including custom VAT and per-rate rounding) through a new sales-invoice call on Accounting, which checks the codes and posts those amounts, so the ledger matches the printed invoice. This changes the Accounting module.
 
 ## Known gaps
-- Offline POS (local storage and sync) is deliberately not built; the online POS follows the offline-ready rules in spec section 5.
+- Offline POS (local storage and sync) is deliberately not built; the online POS follows the offline-ready rules in spec section 5. The design (service worker, IndexedDB outbox, device credentials, sessions with client ids, refused-items log, duplicate customer merge) is in `Erp.Modules.Sales/POS-Offline-Design.md`. No merge tool for duplicate customers yet.
+- Not covered by automated tests: the till's JavaScript, the Razor pages, and anything that needs SQL Server (transactions, row versions, unique indexes, check constraints).
 - Customer promotion: approving a sales order (slice 4) and posting an invoice (slice 5b) promote a prospect. POS credit sales (slice 7) call `CustomerPromotion.EnsureAsync` too.
 - Customer directory: CRM changes to a company (name, contact) are not copied to the directory entry after it is added (Accounting's party does get them through its own CRM handler). A deleted Accounting party leaves the directory entry pointing at it (same as suppliers). No name matching against hand-made Accounting customers (import them first, or a second party is created). Contacts are replaced as a whole on save (2 spare rows on the form). Balance, prices and documents on the details screen come with later slices. No merge tool for duplicate customers yet (planned with offline POS).
 - POS quick-add (slice 7) uses `Customer.Create` with the till's `ClientId` and offers customers with the same phone first.
@@ -93,6 +94,17 @@ Built against `Erp.Modules.Sales-Development-Prompt.md` (read-only spec). After 
   - No review/clear action for flagged sales, no parked sales, no line notes, no price override with manager PIN, no scale barcodes (only `qty*code`).
 
 ## Change log (newest first)
+
+### 2026-12-07 (slice 9: tests, README, offline design note)
+- Tests filling the spec's list (`Testing & quality`):
+  - `SalesPostingBuilderTests.cs` (new, 4): journals balance per account; cost of sales both ways; the till voucher groups income by account and VAT code with VAT as charged; a code charged at two rates goes at its effective rate, empty lines are left out, VAT on nothing is refused.
+  - `DeliveryTests`: one order through delivery (with negative stock), invoice and receipt, to Accounting with the match.
+  - `SettingsTests`: till accounts must be cash/bank accounts, the walk-in party an Accounting customer, header/footer at most 500 characters.
+  - `PosTillTests`: card refunds beyond a session's card takings leave that receipt to Accounting by hand while the credit note still goes.
+  - `FakeParties` can list Accounting customers; `Erp.Modules.Sales.csproj` makes internals visible to the test project (for `SalesPostingService.TillDocument`).
+- `Erp.Modules.Sales/README.md` (new): architecture and contracts, customers, prices and VAT, back-office flow, the till and its API, rules, Accounting entries and source keys, setting up, permissions, testing, not built.
+- `Erp.Modules.Sales/POS-Offline-Design.md` (new): what is already offline-ready, the parts to add (service worker, IndexedDB store and outbox, two-back-end `posApi`, sync worker), server changes (device token and cashier PIN, sessions with client ids, batch sync, refused-items log, tie-break cursors and tombstones), rules while offline (credit, returns, sessions, receipt numbers), duplicate customers and the merge tool (including Accounting parties and client ids), order of work, testing.
+- No migration. 118 Sales, 121 PI and 242 Accounting tests pass.
 
 ### 2026-12-07 (slice 8: POS sale screen, returns, X/Z reports, session posting)
 - Decisions recorded above (sales voucher per session; refunds from the drawer; credit limit as orders).

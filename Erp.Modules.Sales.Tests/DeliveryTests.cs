@@ -272,6 +272,42 @@ namespace Erp.Modules.Sales.Tests
         }
 
         [Fact]
+        public async Task An_order_goes_through_delivery_invoice_and_receipt_to_accounting()
+        {
+            var order = await ApprovedOrderAsync(rice: 6, oil: 3);                     // oil is not in stock: it goes negative
+            var dn = await DeliverAsync(order, 6, 3);
+            var cost = (await Deliveries().GetAsync(dn))!.TotalCost;
+            Assert.Equal("Delivered", (await Orders().GetAsync(order))!.Status);
+
+            var invoices = new SalesInvoiceService(Uow(), new TestUser("billing"), new FakeParties());
+            var inv = await invoices.SaveAsync(await invoices.NewForOrderAsync(order));
+            await invoices.PostAsync(inv);
+            var invoice = (await invoices.GetAsync(inv))!;
+            Assert.Equal((1700m, 255m, 1955m), (invoice.Net, invoice.Vat, invoice.Total));     // 600 + 600 + 500, VAT 15%
+
+            var receipts = new CustomerReceiptService(Uow(), new TestUser("cashier"), _accounting, new FakeParties());
+            var form = await receipts.NewAsync(_customer);
+            form.Amount = 1955;
+            form.CashAccountCode = "1110";
+            Assert.Single(form.Matches).Amount = 1955;
+            var rcv = await receipts.SaveAsync(form);
+            await receipts.PostAsync(rcv);
+            Assert.Equal(0m, (await invoices.GetAsync(inv))!.Unpaid);
+
+            // Accounting: cost of sales, the invoice and the receipt at once; the match once both are posted.
+            await Posting().SendAllAsync();
+            var cogs = _accounting.Sent.Single(v => v.SourceKey == "DN:" + dn).Lines;
+            Assert.Equal((cost, cost), (cogs.Single(l => l.AccountCode == "5100").Debit, cogs.Single(l => l.AccountCode == "1300").Credit));
+            Assert.Equal(1955m, _accounting.Receipts.Single().Amount);
+            Assert.Equal(1700m, _accounting.Invoices.Single().Lines.Sum(l => l.NetAmount));
+            _accounting.PostVoucher("INV:" + inv);
+            _accounting.PostVoucher("RCV:" + rcv);
+            await Posting().SendAllAsync();
+            Assert.Equal(1955m, Assert.Single(_accounting.Matches).Amount);
+            Assert.Empty(await Posting().ListAsync(true));
+        }
+
+        [Fact]
         public void The_cost_of_sales_journal_balances()
         {
             var lines = SalesPostingBuilder.CostOfSales("5100", "1300", 125.5m);

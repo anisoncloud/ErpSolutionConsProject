@@ -21,11 +21,14 @@ namespace Erp.Modules.Sales.Tests
     /// <summary>Accounting's customer parties: hands out 100 + the directory customer's id.</summary>
     internal class FakeParties : ISalesCustomerPartyService
     {
+        private readonly CustomerPartyDto[] _customers;
+        public FakeParties(params CustomerPartyDto[] customers) => _customers = customers;
+
         public Task<int> EnsureAsync(SalesCustomerPartyRequest request, CancellationToken ct = default) => Task.FromResult(100 + request.SourceCustomerId);
         public Task LinkAsync(int partyId, int sourceCustomerId, CancellationToken ct = default) => Task.CompletedTask;
         public Task UpdateContactAsync(int partyId, SalesCustomerPartyRequest request, CancellationToken ct = default) => Task.CompletedTask;
         public Task<IReadOnlyList<CustomerPartyDto>> ListCustomersAsync(CancellationToken ct = default) =>
-            Task.FromResult<IReadOnlyList<CustomerPartyDto>>(Array.Empty<CustomerPartyDto>());
+            Task.FromResult<IReadOnlyList<CustomerPartyDto>>(_customers);
     }
 
     /// <summary>
