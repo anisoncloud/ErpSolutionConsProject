@@ -3,6 +3,19 @@ namespace Erp.Core.Contracts.Accounting
     /// <summary>An output VAT code usable on a sale. Only codes mapped to a ledger account are offered.</summary>
     public record SalesTaxCodeDto(int Id, string Code, string Name, decimal RatePercent);
 
+    /// <summary>An income line of a sales invoice: net amount before VAT, and the VAT code its VAT was charged under.</summary>
+    public record SalesInvoiceVoucherLine(string AccountCode, decimal NetAmount, int VatCodeId, string? Narration = null);
+
+    /// <summary>The VAT charged under one code: base = net of that code's lines; the rate actually used (custom VAT may differ from the code's).</summary>
+    public record SalesInvoiceVat(int VatCodeId, decimal Base, decimal Amount, decimal RatePercent);
+
+    /// <summary>
+    /// A sales invoice proposed to Accounting, idempotent by <see cref="SourceModule"/> + <see cref="SourceKey"/>.
+    /// <see cref="CustomerPartyId"/> is the Accounting customer party.
+    /// </summary>
+    public record SalesInvoiceVoucherRequest(string SourceModule, string SourceKey, int CustomerPartyId, DateTime Date, DateTime DueDate,
+        string? Reference, string? Narration, IReadOnlyList<SalesInvoiceVoucherLine> Lines, IReadOnlyList<SalesInvoiceVat> Vat);
+
     /// <summary>
     /// Sending Sales' entries to Accounting as <b>draft</b> vouchers, idempotent by source module + key, and reading their state live
     /// (as <see cref="IPurchaseAccountingGateway"/> does). Refusals come as <see cref="AccountingRejectedException"/>.
@@ -10,6 +23,11 @@ namespace Erp.Core.Contracts.Accounting
     public interface ISalesPostingGateway
     {
         Task<SystemVoucherResult> CreateDraftJournalAsync(SystemVoucherRequest request);
+        /// <summary>
+        /// A customer invoice as a draft <b>sales voucher</b>: Dr the customer's receivable, Cr income (net, per line) and Cr output VAT
+        /// <b>as Sales charged it</b> (per code). Accounting checks the party, accounts and codes but does not recalculate the VAT.
+        /// </summary>
+        Task<SystemVoucherResult> CreateDraftSalesInvoiceAsync(SalesInvoiceVoucherRequest request);
         /// <summary>The vouchers that exist (not deleted) for these source keys, by key.</summary>
         Task<IReadOnlyDictionary<string, SystemVoucherResult>> FindAsync(string sourceModule, IReadOnlyCollection<string> sourceKeys);
     }

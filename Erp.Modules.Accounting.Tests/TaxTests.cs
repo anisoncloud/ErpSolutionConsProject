@@ -171,6 +171,50 @@ namespace Erp.Modules.Accounting.Tests
             AssertBalanced(lines);
         }
 
+        // ---- VAT as another module charged it (Sales invoices) ----
+
+        [Fact]
+        public void Vat_as_charged_is_taken_as_given_with_its_own_rate()
+        {
+            var vat = Code("V", TaxKind.OutputVat, 15);
+            // Sales charged a typed 64.71 on 1,100 (custom VAT), not 165.
+            var taxes = TaxCalculator.Charged(Policy, VoucherType.Sales, Day, new (decimal, int?)[] { (600, vat.Id), (500, vat.Id) },
+                new[] { new ChargedTax(vat, 1100, 64.71m, 5.8827m) });
+            var counters = new[] { new CounterLine(10, 600, TaxCodeId: vat.Id), new CounterLine(11, 500, TaxCodeId: vat.Id) };
+            var lines = PartyVoucherRules.Build(VoucherType.Sales, 7, 100, Day, counters, taxes);
+
+            Assert.Equal(1164.71m, lines[0].Debit);
+            var tax = Assert.Single(lines, l => l.IsTaxLine);
+            Assert.Equal((64.71m, 1100m, 5.8827m), (tax.Credit, tax.TaxBase!.Value, tax.TaxRate!.Value));
+            Assert.Equal("V 5.8827%", tax.Narration);
+            AssertBalanced(lines);
+        }
+
+        [Fact]
+        public void Vat_as_charged_must_cover_every_code_on_the_lines_with_the_right_base()
+        {
+            var vat = Code("V", TaxKind.OutputVat, 15);
+            var lines = new (decimal, int?)[] { (1000, vat.Id) };
+            Assert.Throws<AccountingDomainException>(() => TaxCalculator.Charged(Policy, VoucherType.Sales, Day, lines, Array.Empty<ChargedTax>()));
+            Assert.Throws<AccountingDomainException>(() => TaxCalculator.Charged(Policy, VoucherType.Sales, Day, lines, new[] { new ChargedTax(vat, 999, 150, 15) }));
+            Assert.Throws<AccountingDomainException>(() => TaxCalculator.Charged(Policy, VoucherType.Sales, Day, lines, new[] { new ChargedTax(vat, 1000, -1, 15) }));
+            Assert.Throws<AccountingDomainException>(() => TaxCalculator.Charged(Policy, VoucherType.Sales, Day, lines, new[] { new ChargedTax(vat, 1000, 150, 101) }));
+            // The code is still checked: input VAT does not belong on a sale.
+            var input = Code("I", TaxKind.InputVat, 15);
+            Assert.Throws<AccountingDomainException>(() => TaxCalculator.Charged(Policy, VoucherType.Sales, Day,
+                new (decimal, int?)[] { (1000, input.Id) }, new[] { new ChargedTax(input, 1000, 150, 15) }));
+        }
+
+        [Fact]
+        public void A_voucher_with_vat_as_charged_cannot_be_edited_in_accounting()
+        {
+            var lines = PartyVoucherRules.Build(VoucherType.Sales, 7, 100, Day, new[] { new CounterLine(10, 1000) });
+            var v = Voucher.Create(null, VoucherType.Sales, Day, null, null, "BDT", 1m, lines, "a");
+            v.MarkTaxAsCharged();
+            var ex = Assert.Throws<AccountingDomainException>(() => v.UpdateDraft(Day, null, null, "BDT", 1m, lines, "a"));
+            Assert.Contains("Delete the draft", ex.Message);
+        }
+
         [Fact]
         public void Purchase_with_input_vat_and_tds_nets_the_payable()
         {

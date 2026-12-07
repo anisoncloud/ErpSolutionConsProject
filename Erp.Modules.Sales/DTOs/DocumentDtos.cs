@@ -107,6 +107,13 @@ namespace Erp.Modules.Sales.DTOs
         public string? RejectionReason { get; set; }
         public string? CancelReason { get; set; }
         public string? CloseReason { get; set; }
+
+        // Invoice
+        public int? InvoiceOrderId { get; set; }
+        public string? OrderNumber { get; set; }
+        public DateTime? DueDate { get; set; }
+        public string? PostedBy { get; set; }
+        public DateTime? PostedAt { get; set; }
     }
 
     public class DocumentListItemDto
@@ -131,6 +138,7 @@ namespace Erp.Modules.Sales.DTOs
     public static class StatusText
     {
         public static string Of(Quotation q, DateTime today) => q.IsExpired(today) ? "Expired" : q.Status.ToString();
+        public static string Of(SalesInvoice i) => i.Status.ToString();
         public static string Of(SalesOrder o) => o.Status switch
         {
             SalesOrderStatus.PartiallyDelivered => "Partly delivered",

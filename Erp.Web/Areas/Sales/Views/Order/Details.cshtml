@@ -8,6 +8,8 @@
     var canApprove = (await Auth.AuthorizeAsync(User, SalesPermissions.OrderApprove)).Succeeded;
     var canDeliver = (await Auth.AuthorizeAsync(User, SalesPermissions.DeliveryPost)).Succeeded && (bool)ViewBag.StockAvailable;
     var deliveries = (List<Erp.Modules.Sales.DTOs.DeliveryRefDto>)ViewBag.Deliveries;
+    var invoices = (List<Erp.Modules.Sales.DTOs.InvoiceRefDto>)ViewBag.Invoices;
+    var canInvoice = (await Auth.AuthorizeAsync(User, SalesPermissions.InvoiceManage)).Succeeded && (bool)ViewBag.CanInvoice;
     var s = Model.Status;
     var toDeliver = Model.Lines.Any(l => l.Kind != Erp.Core.Contracts.Inventory.CatalogItemKind.Service && l.DeliveredQuantity < l.Quantity);
     ViewData["IsOrder"] = true;
@@ -28,6 +30,10 @@
         @if (canDeliver && s is "Approved" or "Partly delivered" && toDeliver)
         {
             <a class="btn btn-success btn-sm" asp-controller="Delivery" asp-action="Create" asp-route-orderId="@Model.Id">Deliver goods</a>
+        }
+        @if (canInvoice)
+        {
+            <a class="btn btn-primary btn-sm" asp-controller="Invoice" asp-action="Create" asp-route-orderId="@Model.Id">Create invoice</a>
         }
     </div>
 </div>
@@ -50,7 +56,7 @@
     @if (s == "Closed") { <dt class="col-sm-3">Closed because</dt><dd class="col-sm-9">@Model.CloseReason</dd> }
 </dl>
 <partial name="_DocumentTotals" model="Model" view-data="ViewData" />
-<div class="form-text mb-3">Services are invoiced, not delivered. Invoices come in a later version.</div>
+<div class="form-text mb-3">Services are invoiced, not delivered. Goods are invoiced once delivered.</div>
 @if (deliveries.Count > 0)
 {
     <h6>Deliveries</h6>
@@ -58,6 +64,16 @@
         @foreach (var d in deliveries)
         {
             <li><a asp-controller="Delivery" asp-action="Details" asp-route-id="@d.Id">@d.Number</a> <span class="text-muted">@d.DeliveryDate.ToString("yyyy-MM-dd")</span> <span class="badge text-bg-light border">@d.Status</span></li>
+        }
+    </ul>
+}
+@if (invoices.Count > 0)
+{
+    <h6>Invoices</h6>
+    <ul class="list-unstyled">
+        @foreach (var i in invoices)
+        {
+            <li><a asp-controller="Invoice" asp-action="Details" asp-route-id="@i.Id">@i.Number</a> <span class="text-muted">@i.InvoiceDate.ToString("yyyy-MM-dd")</span> @i.Total.ToString("N2") <span class="badge text-bg-light border">@i.Status</span></li>
         }
     </ul>
 }

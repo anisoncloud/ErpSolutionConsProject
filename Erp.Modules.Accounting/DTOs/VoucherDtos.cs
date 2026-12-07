@@ -44,6 +44,19 @@ namespace Erp.Modules.Accounting.DTOs
         public decimal PartyAmount { get; set; }
         public List<AllocationDto> Allocations { get; set; } = new();
         public List<VoucherLineDto> Lines { get; set; } = new();
+        /// <summary>
+        /// Sales or purchase document from another module: the VAT it charged per code, used instead of calculating it here.
+        /// Not set by the voucher screens.
+        /// </summary>
+        public List<ChargedTaxDto>? ChargedTaxes { get; set; }
+    }
+
+    public class ChargedTaxDto
+    {
+        public int TaxCodeId { get; set; }
+        public decimal Base { get; set; }
+        public decimal Amount { get; set; }
+        public decimal RatePercent { get; set; }
     }
 
     public class VoucherDetailDto : VoucherSaveDto

@@ -26,6 +26,11 @@ namespace Erp.Modules.Accounting.Entities
         /// <summary>Set when another module proposed the voucher; (SourceModule, SourceKey) is unique so the proposal is idempotent.</summary>
         public string? SourceModule { get; private set; }
         public string? SourceKey { get; private set; }
+        /// <summary>
+        /// The tax lines are what the source module charged (e.g. Sales with VAT-inclusive prices or custom VAT), not recalculated here.
+        /// Such a voucher cannot be edited in Accounting: delete the draft and send it again from its module.
+        /// </summary>
+        public bool TaxAsCharged { get; private set; }
         public string? Narration { get; private set; }
         public string CurrencyCode { get; private set; } = "BDT";
         public decimal ExchangeRate { get; private set; } = 1m;
@@ -65,6 +70,8 @@ namespace Erp.Modules.Accounting.Entities
             decimal exchangeRate, IEnumerable<VoucherLineInput> lines, string? updatedBy)
         {
             EnsureEditable();
+            if (TaxAsCharged)
+                throw new AccountingDomainException($"The VAT on this voucher is what {SourceModule ?? "its module"} charged, so it cannot be changed here. Delete the draft and send it again from {SourceModule ?? "its module"}.");
             SetHeader(date, reference, narration, currencyCode, exchangeRate);
             SetLines(lines);
             Status = VoucherStatus.Draft;
@@ -82,6 +89,8 @@ namespace Erp.Modules.Accounting.Entities
             SubmittedBy = by; SubmittedAt = DateTime.UtcNow; RejectionReason = null;
             Touch(by);
         }
+
+        public void MarkTaxAsCharged() => TaxAsCharged = true;
 
         /// <summary>Maker-checker: the person who created the voucher cannot approve it unless explicitly allowed.</summary>
         public void SetSource(string module, string key)

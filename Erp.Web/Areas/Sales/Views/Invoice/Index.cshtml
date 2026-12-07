@@ -1,0 +1,38 @@
+@model List<Erp.Modules.Sales.DTOs.DocumentListItemDto>
+@using Erp.Modules.Sales.Entities
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Sales invoices";
+    var status = (SalesInvoiceStatus?)ViewBag.Status;
+}
+<h5>Sales invoices</h5>
+<p class="text-muted small mb-2">An invoice is made from an approved sales order (open the order and choose "Create invoice").</p>
+<hr />
+<partial name="_Alerts" />
+<form method="get" class="row g-2 mb-3" style="max-width:60rem">
+    <div class="col-md-4"><input name="term" value="@ViewBag.Term" class="form-control" placeholder="Number, order or customer" /></div>
+    <div class="col-md-3">
+        <select name="status" class="form-select">
+            <option value="">Any status</option>
+            @foreach (var s in Enum.GetValues<SalesInvoiceStatus>()) { <option value="@s" selected="@(s == status)">@s</option> }
+        </select>
+    </div>
+    <div class="col-auto"><button class="btn btn-outline-primary">Search</button></div>
+</form>
+<table class="table table-sm table-hover align-middle">
+    <thead><tr><th>Number</th><th>Date</th><th>Customer</th><th>Due</th><th class="text-end">Total</th><th>Status</th></tr></thead>
+    <tbody>
+    @foreach (var i in Model)
+    {
+        <tr>
+            <td><a asp-action="Details" asp-route-id="@i.Id">@i.Number</a></td>
+            <td>@i.DocumentDate.ToString("yyyy-MM-dd")</td>
+            <td>@i.CustomerName</td>
+            <td>@i.DueOrValidDate?.ToString("yyyy-MM-dd")</td>
+            <td class="text-end">@i.Total.ToString("N2")</td>
+            <td><span class="badge text-bg-light border">@i.Status</span></td>
+        </tr>
+    }
+    @if (Model.Count == 0) { <tr><td colspan="6" class="text-muted">No invoices.</td></tr> }
+    </tbody>
+</table>

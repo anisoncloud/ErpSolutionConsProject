@@ -11,7 +11,10 @@ namespace Erp.Modules.Sales.Data
         IEntityTypeConfiguration<SalesOrder>,
         IEntityTypeConfiguration<SalesOrderLine>,
         IEntityTypeConfiguration<Delivery>,
-        IEntityTypeConfiguration<DeliveryLine>
+        IEntityTypeConfiguration<DeliveryLine>,
+        IEntityTypeConfiguration<SalesInvoice>,
+        IEntityTypeConfiguration<SalesInvoiceLine>,
+        IEntityTypeConfiguration<SalesInvoiceVat>
     {
         private const string Schema = SalesConfiguration.Schema;
 
@@ -94,6 +97,39 @@ namespace Erp.Modules.Sales.Data
             b.Property(x => x.DeliveredQuantity).HasPrecision(18, 4);
             b.Property(x => x.InvoicedQuantity).HasPrecision(18, 4);
             b.Property(x => x.RowVersion).IsRowVersion();
+        }
+
+        public void Configure(EntityTypeBuilder<SalesInvoice> b)
+        {
+            b.ToTable("SalesInvoice", Schema);
+            Header(b);
+            b.Property(x => x.DueDate).HasColumnType("date");
+            b.Property(x => x.PostedBy).HasMaxLength(256);
+            b.Property(x => x.CancelReason).HasMaxLength(300);
+            b.Ignore(x => x.Unpaid);
+            b.HasIndex(x => x.SalesOrderId);
+            b.HasOne<SalesOrder>().WithMany().HasForeignKey(x => x.SalesOrderId).OnDelete(DeleteBehavior.Restrict);
+            b.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.SalesInvoiceId).OnDelete(DeleteBehavior.Cascade);
+            b.Navigation(x => x.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
+            b.HasMany(x => x.VatLines).WithOne().HasForeignKey(l => l.SalesInvoiceId).OnDelete(DeleteBehavior.Cascade);
+            b.Navigation(x => x.VatLines).UsePropertyAccessMode(PropertyAccessMode.Field).HasField("_vat");
+        }
+
+        public void Configure(EntityTypeBuilder<SalesInvoiceLine> b)
+        {
+            b.ToTable("SalesInvoiceLine", Schema, t => t.HasCheckConstraint("CK_SalesInvoiceLine_Quantity", "[Quantity] > 0"));
+            Line(b);
+            b.HasIndex(x => x.SalesOrderLineId);
+            b.HasOne<SalesOrderLine>().WithMany().HasForeignKey(x => x.SalesOrderLineId).OnDelete(DeleteBehavior.Restrict);
+        }
+
+        public void Configure(EntityTypeBuilder<SalesInvoiceVat> b)
+        {
+            b.ToTable("SalesInvoiceVat", Schema, t => t.HasCheckConstraint("CK_SalesInvoiceVat_Amount", "[Amount] >= 0"));
+            b.Property(x => x.RatePercent).HasPrecision(9, 4);
+            b.Property(x => x.Base).HasPrecision(18, 4);
+            b.Property(x => x.Amount).HasPrecision(18, 4);
+            b.HasIndex(x => new { x.SalesInvoiceId, x.VatCodeId }).IsUnique();
         }
 
         public void Configure(EntityTypeBuilder<Delivery> b)

@@ -9,8 +9,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Erp.Modules.Sales.Services
 {
     /// <summary>
-    /// Sales events that Accounting should know about, sent as draft journals (one per event, idempotent by its key) that still go through
-    /// Accounting's approval and posting. The state is read live from Accounting, like Purchase &amp; Inventory's posting screen.
+    /// Sales events that Accounting should know about, sent as drafts (one per event, idempotent by its key) that still go through
+    /// Accounting's approval and posting: invoices as sales vouchers with VAT as charged, stock costs as journals. The state is read live from Accounting, like Purchase &amp; Inventory's posting screen.
     /// </summary>
     public interface ISalesPostingService
     {
@@ -43,21 +43,40 @@ namespace Erp.Modules.Sales.Services
 
         private ISalesPostingGateway Gateway => _accounting ?? throw new SalesDomainException("Accounting is not available.");
 
-        /// <summary>The accounts every journal needs.</summary>
-        private record Accounts(string CostOfSales, string Inventory);
+        /// <summary>The accounts from Sales settings and Purchase &amp; Inventory; each entry checks the ones it needs.</summary>
+        private record Accounts(string? CostOfSales, string? Inventory, string? ProductIncome, string? ServiceIncome)
+        {
+            public string Need(string? code, string what) =>
+                string.IsNullOrWhiteSpace(code) ? throw new SalesDomainException(what) : code;
+            public string Cogs => Need(CostOfSales, "Choose the cost-of-sales account in Sales settings first.");
+            public string Stock => Need(Inventory, "Set the inventory account in Purchase & Inventory's posting settings first.");
+        }
 
-        private record Event(SalesPostingDto Row, Func<Accounts, List<SystemVoucherLine>> Lines);
+        /// <summary>An entry and how it is sent: a journal, or (for an invoice) a sales voucher with VAT as charged.</summary>
+        private record Event(SalesPostingDto Row, Func<Accounts, Task> Send);
 
         private async Task<List<Event>> EventsAsync()
         {
             var events = new List<Event>();
+            SalesPostingDto Row(string key, string description, string number, string controller, int? id, DateTime date, decimal amount) => new()
+            {
+                Key = key, Description = description, DocumentNumber = number, Controller = controller, DocumentId = id, Date = date, Amount = amount
+            };
             void Add(string key, string description, string number, string controller, int? id, DateTime date, decimal amount, Func<Accounts, List<SystemVoucherLine>> lines)
             {
                 if (amount == 0) return;   // nothing to post
-                events.Add(new Event(new SalesPostingDto
-                {
-                    Key = key, Description = description, DocumentNumber = number, Controller = controller, DocumentId = id, Date = date, Amount = amount
-                }, lines));
+                var row = Row(key, description, number, controller, id, date, amount);
+                events.Add(new Event(row, a => Gateway.CreateDraftJournalAsync(new SystemVoucherRequest(Module, key, date, number, $"{description} {number}", lines(a)))));
+            }
+
+            // ---- invoices: receivable, income and VAT as charged
+            var invoices = await _uow.SalesInvoices.Query().AsNoTracking().Include(i => i.Lines).Include(i => i.VatLines)
+                .Where(i => !i.IsDeleted && i.Status == SalesInvoiceStatus.Posted)
+                .OrderByDescending(i => i.Id).Take(MaxDocuments).ToListAsync();
+            foreach (var i in invoices)
+            {
+                var row = Row($"INV:{i.Id}", "Sales invoice", i.Number, "Invoice", i.Id, i.DocumentDate, i.Total);
+                events.Add(new Event(row, a => Gateway.CreateDraftSalesInvoiceAsync(InvoiceRequest(i, a))));
             }
 
             // ---- deliveries: cost of the goods that left, on the day the stock moved
@@ -68,10 +87,10 @@ namespace Erp.Modules.Sales.Services
             {
                 var cost = d.TotalCost;
                 Add($"DN:{d.Id}", "Goods delivered (cost of sales)", d.Number, "Delivery", d.Id, d.StockDate ?? d.DeliveryDate, cost,
-                    a => SalesPostingBuilder.CostOfSales(a.CostOfSales, a.Inventory, cost));
+                    a => SalesPostingBuilder.CostOfSales(a.Cogs, a.Stock, cost));
                 if (d.Status == DeliveryStatus.Reversed)
                     Add($"DN-REV:{d.Id}", "Delivery reversed (cost of sales)", d.Number, "Delivery", d.Id, d.ReverseStockDate ?? d.DeliveryDate, cost,
-                        a => SalesPostingBuilder.CostOfSales(a.CostOfSales, a.Inventory, -cost));
+                        a => SalesPostingBuilder.CostOfSales(a.Cogs, a.Stock, -cost));
             }
 
             // ---- goods that arrived after being sold below zero: their real cost
@@ -80,7 +99,7 @@ namespace Erp.Modules.Sales.Services
                 {
                     var amount = c.Amount;
                     Add($"COR:{c.MovementId}", $"Cost correction, {c.ProductCode} sold below zero", c.ReferenceNumber, "", null, c.Date, Math.Abs(amount),
-                        a => SalesPostingBuilder.CostOfSales(a.CostOfSales, a.Inventory, amount));
+                        a => SalesPostingBuilder.CostOfSales(a.Cogs, a.Stock, amount));
                 }
 
             // Stable: a document's entry stays before its reversal on the same day.
@@ -110,31 +129,49 @@ namespace Erp.Modules.Sales.Services
             if (!_user.HasPermission(SalesPermissions.PostingManage)) throw new SalesDomainException("You do not have permission to do this.");
         }
 
-        private async Task<Accounts> RequireAccountsAsync()
+        private async Task<Accounts> AccountsAsync()
         {
             var settings = await _uow.SalesSettings.Query().AsNoTracking().FirstOrDefaultAsync();
-            if (settings is null || string.IsNullOrWhiteSpace(settings.CostOfSalesAccount))
-                throw new SalesDomainException("Choose the Sales accounts in Sales settings first.");
             var inventory = _stock is null ? null : await _stock.InventoryAccountAsync();
-            if (string.IsNullOrWhiteSpace(inventory))
-                throw new SalesDomainException("Set the inventory account in Purchase & Inventory's posting settings first.");
-            return new Accounts(settings.CostOfSalesAccount, inventory);
+            return new Accounts(settings?.CostOfSalesAccount, inventory, settings?.ProductIncomeAccount, settings?.ServiceIncomeAccount);
         }
 
-        private async Task SendAsync(Event e, Accounts accounts)
+        /// <summary>
+        /// Income per account and VAT code (goods to product income, services to service income) and the VAT the invoice charged per code.
+        /// Lines that come to nothing (a 100% discount) are left out, with their code's VAT when that is nothing too.
+        /// </summary>
+        internal static SalesInvoiceVoucherRequest InvoiceRequest(SalesInvoice i, Func<Core.Contracts.Inventory.CatalogItemKind, string> incomeAccount)
         {
-            try
-            {
-                await Gateway.CreateDraftJournalAsync(new SystemVoucherRequest(Module, e.Row.Key, e.Row.Date, e.Row.DocumentNumber,
-                    $"{e.Row.Description} {e.Row.DocumentNumber}", e.Lines(accounts)));
-            }
+            if (i.AccountingPartyId is not int party)
+                throw new SalesDomainException("The customer is not in Accounting yet. Post an order or invoice for them again once Accounting is available.");
+            var lines = i.Lines.GroupBy(l => (Account: incomeAccount(l.Kind), l.VatCodeId))
+                .Select(g => new SalesInvoiceVoucherLine(g.Key.Account, g.Sum(l => l.Net), g.Key.VatCodeId))
+                .Where(l => l.NetAmount != 0).OrderBy(l => l.AccountCode).ThenBy(l => l.VatCodeId).ToList();
+            var codes = lines.Select(l => l.VatCodeId).ToHashSet();
+            var vat = i.VatLines.Where(v => codes.Contains(v.VatCodeId)).OrderBy(v => v.VatCodeId)
+                .Select(v => new Core.Contracts.Accounting.SalesInvoiceVat(v.VatCodeId, v.Base, v.Amount, v.RatePercent)).ToList();
+            if (i.VatLines.Where(v => !codes.Contains(v.VatCodeId)).Any(v => v.Amount != 0))
+                throw new SalesDomainException("VAT is charged on lines that come to nothing. Cancel and re-issue the invoice.");
+            return new SalesInvoiceVoucherRequest(Module, $"INV:{i.Id}", party, i.DocumentDate, i.DueDate, i.Number,
+                $"Sales invoice {i.Number}", lines, vat);
+        }
+
+        private static SalesInvoiceVoucherRequest InvoiceRequest(SalesInvoice i, Accounts a) =>
+            InvoiceRequest(i, kind => kind == Core.Contracts.Inventory.CatalogItemKind.Service
+                ? a.Need(a.ServiceIncome, "Choose the service income account in Sales settings first.")
+                : a.Need(a.ProductIncome, "Choose the product income account in Sales settings first."));
+
+        private static async Task SendAsync(Event e, Accounts accounts)
+        {
+            try { await e.Send(accounts); }
             catch (AccountingRejectedException ex) { throw new SalesDomainException($"{e.Row.DocumentNumber}: {ex.Message}"); }
+            catch (SalesDomainException ex) { throw new SalesDomainException($"{e.Row.DocumentNumber}: {ex.Message}"); }
         }
 
         public async Task SendAsync(string key)
         {
             RequireManage();
-            var accounts = await RequireAccountsAsync();
+            var accounts = await AccountsAsync();
             var e = (await EventsAsync()).FirstOrDefault(x => x.Row.Key == key) ?? throw new SalesDomainException("That entry was not found.");
             await SendAsync(e, accounts);
         }
@@ -142,7 +179,7 @@ namespace Erp.Modules.Sales.Services
         public async Task<int> SendAllAsync()
         {
             RequireManage();
-            var accounts = await RequireAccountsAsync();
+            var accounts = await AccountsAsync();
             var sent = 0;
             foreach (var e in (await WithStatusAsync()).Where(x => x.Row.VoucherId is null))
             {

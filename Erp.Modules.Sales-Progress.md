@@ -11,7 +11,7 @@ Built against `Erp.Modules.Sales-Development-Prompt.md` (read-only spec). After 
 | 3 | Item type, selling price, VAT code/inclusive flag, customer service prices, VAT calculator (stock contract moved to slice 5) | Done (migration `AddSalesPricing` not yet applied; screens not tried in a browser) |
 | 4 | Quotations and sales orders | Done (migration `AddSalesQuotationsOrders` not yet applied; screens not tried in a browser) |
 | 5a | Stock contract with negative stock, negative-stock cost correction, deliveries, cost-of-sales posting | Done (migration `AddSalesDeliveries` not yet applied; screens not tried in a browser) |
-| 5b | Sales invoices and their Accounting posting (VAT as charged); credit check counts unpaid invoices | Not started |
+| 5b | Sales invoices and their Accounting posting (VAT as charged); credit check counts unpaid invoices | Done (migration `AddSalesInvoices` not yet applied; screens not tried in a browser) |
 | 5c | Customer receipts allocated to invoices, advances | Not started |
 | 6 | Returns and credit notes | Not started |
 | 7 | POS foundation: terminals, sessions, versioned API, master-data download, client sale id, customer quick-add | Not started |
@@ -25,7 +25,7 @@ Built against `Erp.Modules.Sales-Development-Prompt.md` (read-only spec). After 
 
 ## Known gaps
 - Offline POS (local storage and sync) is deliberately not built; the online POS follows the offline-ready rules in spec section 5.
-- Customer promotion: approving a sales order promotes a prospect (slice 4). Credit invoices (slice 5) and POS credit sales (slice 8) will call `CustomerPromotion.EnsureAsync` too.
+- Customer promotion: approving a sales order (slice 4) and posting an invoice (slice 5b) promote a prospect. POS credit sales (slice 8) will call `CustomerPromotion.EnsureAsync` too.
 - Customer directory: CRM changes to a company (name, contact) are not copied to the directory entry after it is added (Accounting's party does get them through its own CRM handler). A deleted Accounting party leaves the directory entry pointing at it (same as suppliers). No name matching against hand-made Accounting customers (import them first, or a second party is created). Contacts are replaced as a whole on save (2 spare rows on the form). Balance, prices and documents on the details screen come with later slices. No merge tool for duplicate customers yet (planned with offline POS).
 - POS quick-add is not built yet (slice 7); `Customer.Create` already takes a client-made `ClientId` and `FindByPhoneAsync` is the duplicate check it will use.
 - Settings hold no inventory account on purpose: the inventory side of cost of goods sold comes from Purchase & Inventory's posting settings through the stock contract (read when sending), so the two modules cannot disagree.
@@ -34,12 +34,11 @@ Built against `Erp.Modules.Sales-Development-Prompt.md` (read-only spec). After 
 - Pricing: one selling price per product (no price lists, no quantity breaks, no promotions). Customer prices are for services only. Product price changes apply at once (no future-dated product price); customer prices can start on a future date. Ending or replacing a price needs `Sales.Price.Manage`; no approval of price changes. Quotations and orders use `PricingService.PriceAsync` and `VatCalculator` (per-rate rounding); invoices (slice 5) and the POS (slice 8) will too.
 - VAT: a typed VAT amount (custom VAT) keeps every line's net and changes the total, also for VAT-inclusive lines. The rate comes from Accounting's tax code as it is today; a document will store the rate it used.
 - Quotations and orders (slice 4):
-  - The credit check counts approved, not-cancelled orders plus the one being approved; unpaid invoices are added when invoices exist (slice 5). It runs at approval only, not on save or submit.
+  - The credit check counts unpaid invoices, plus what open approved orders still have to invoice, plus the order being approved. It runs at order approval only, not on save, submit or invoice posting. Until receipts exist (slice 5c) every posted invoice counts as unpaid in full; a closed order's delivered-but-not-invoiced goods are not counted.
   - "Expired" is worked out from the valid-until date, not stored; the list filters it in memory (500 newest quotations).
   - The item picker is a plain drop-down of up to 1000 active items (no search-as-you-type), with 3 blank rows per save, as in PI.
   - An order is changed only as a draft (sending it back returns it to draft). No order amendment after approval, no printing, no PDF or email of a quotation yet.
   - An order from a quotation keeps the quoted prices, VAT and custom VAT (who and why carry over); the quotation is not re-checked for VAT permission at acceptance.
-  - `InvoicedQuantity` on order lines is filled by invoices (slice 5b).
   - In-memory tests cannot check transactions, row versions, check constraints or the unique `Number` index.
 - Stock and deliveries (slice 5a):
   - A goods receipt that settled a shortfall can still be reversed later (if enough stock is left); the cost correction it made stays.
@@ -49,9 +48,27 @@ Built against `Erp.Modules.Sales-Development-Prompt.md` (read-only spec). After 
   - No delivery note print, no negative-stock report (spec section 4, planned with the reports), no availability check on the order itself.
   - The posting screen lists the newest 500 deliveries and 500 corrections. The stock card links sale movements to the Sales delivery screen (POS sales will need their own link).
   - The stock service runs inside the Sales transaction on the same database context; in-memory tests cannot check rollback, row versions or the unique `SourceKey` index.
+- Invoices (slice 5b):
+  - One invoice per order (no invoice across several orders), always at the order's prices, discounts and custom VAT; no change of VAT on the invoice itself. A typed VAT amount on the order is shared by net invoiced (the invoice that completes the order takes the rest); a closed-short order's invoices may then add up to less than the typed amount.
+  - Posting works the invoice out again against the order as it is then, so a draft saved before another invoice was posted gets the right share. Draft invoices reserve nothing.
+  - The invoice's VAT is stored by VAT code (`SalesInvoiceVat`) and sent to Accounting exactly so. Income goes to the product or service income account by line; `SalesDiscountAccount` is not used yet (discounts reduce income), because a sales voucher's counter lines are all credits.
+  - A posted invoice cannot be cancelled or changed: credit notes come in slice 6. An invoice whose customer could not be made an Accounting customer (Accounting not available) cannot be sent until it is.
+  - No invoice print or PDF, no Mushak 6.3 layout, no sales register yet. The order keeps its delivery status (there is no "invoiced" order status); the order screen lists its invoices.
+  - In-memory tests cannot check transactions, row versions or the unique invoice number.
 - `IProductCatalogQuery.ListChangedSinceAsync` loads all matching products and sorts in memory (fine for a back-office catalog; revisit for POS sync in slice 7).
 
 ## Change log (newest first)
+
+### 2026-12-07 (slice 5b: sales invoices, VAT as charged, credit check)
+- Entities (`Erp.Modules.Sales/Entities/Invoices.cs`): `SalesInvoice` (`INV-`, one order, due date from the order's terms, Draft → Posted / Cancelled, Accounting party fixed when posted), `SalesInvoiceLine` (as sold, linked to its order line), `SalesInvoiceVat` (VAT per code: rate used, base, amount). `SalesOrder.Invoiceable` (goods: delivered, services: ordered, minus invoiced) and `RegisterInvoice`.
+- `InvoiceCalculator` (pure): a part of a line takes its share of the line's discount, worked out on the running invoiced quantity so the parts add up; VAT per rate like the order; custom rate kept; a typed VAT amount shared by net with the last invoice taking the rest; VAT by code adds up to the invoice's VAT.
+- `SalesInvoiceService` (`ISalesInvoiceService`): list, details, per-order list, new form from an order, save (needs `Sales.Invoice.Manage`), post (needs `Sales.Invoice.Post`; recalculates against the order, counts the quantities on the order and promotes the customer to Accounting, in one transaction), cancel a draft. Custom VAT on an invoice keeps who set it on the order, and when.
+- `SalesPostingService`: posted invoices are listed as `INV:{id}` and sent through Accounting's new `CreateDraftSalesInvoiceAsync` (income per account and VAT code, VAT per code as charged, the customer's Accounting party, due date). Accounts are now checked per entry, so an invoice needs only the income accounts and a delivery only cost of sales and inventory.
+- Credit check on order approval: unpaid invoices + the part of open orders not invoiced yet + this order (was: open orders + this order). The message shows each part.
+- Accounting (see `Erp.Modules.Accounting-Progress.md`): the sales-invoice call, `TaxCalculator.Charged`, `Voucher.TaxAsCharged`.
+- Web: `InvoiceController` (Index, Form, Details), order screen (Create invoice, invoices list), dashboard link, posting screen text.
+- Migration `20261207080330_AddSalesInvoices` (tables `sales.SalesInvoice`, `sales.SalesInvoiceLine`, `sales.SalesInvoiceVat`; `acc.Voucher.TaxAsCharged`). **Not yet applied.**
+- Tests: `InvoiceTests.cs` (10: form offers delivered goods and services, posting and promotion and due date, over-invoicing and double drafts, discount shares, typed VAT shared, custom rate, sent to Accounting once with VAT as charged, cancel and permissions, credit check with unpaid invoices, calculator guard); test fakes moved to `Fakes.cs`. 83 Sales, 121 PI and 241 Accounting tests pass. Not committed.
 
 ### 2026-12-07 (slice 5a: stock contract, negative stock, deliveries, cost of sales)
 - Decisions recorded above: slice 5 in three parts; sales stock moves on the server's date; invoice VAT sent as charged (5b).

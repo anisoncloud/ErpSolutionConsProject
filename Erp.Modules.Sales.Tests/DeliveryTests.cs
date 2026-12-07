@@ -61,7 +61,7 @@ namespace Erp.Modules.Sales.Tests
         {
             var uow = Uow();
             user ??= new TestUser("maker");
-            return new SalesOrderService(uow, user, new PricingService(uow, user, new PiQuery(uow), new FakeTaxCodes()));
+            return new SalesOrderService(uow, user, new PricingService(uow, user, new PiQuery(uow), new FakeTaxCodes(Vat15)));
         }
 
         private DeliveryService Deliveries(TestUser? user = null)
@@ -278,35 +278,6 @@ namespace Erp.Modules.Sales.Tests
             Assert.Equal(lines.Sum(l => l.Debit), lines.Sum(l => l.Credit));
             Assert.Empty(SalesPostingBuilder.CostOfSales("5100", "1300", 0));
             Assert.Empty(SalesPostingBuilder.Lines(("5100", 10m), ("5100", -10m)));
-        }
-
-        private class FakeTaxCodes : ISalesAccountingGateway
-        {
-            public Task<IReadOnlyList<PostingAccountDto>> ListPostingAccountsAsync() =>
-                Task.FromResult<IReadOnlyList<PostingAccountDto>>(Array.Empty<PostingAccountDto>());
-
-            public Task<IReadOnlyList<SalesTaxCodeDto>> ListSalesTaxCodesAsync() =>
-                Task.FromResult<IReadOnlyList<SalesTaxCodeDto>>(new[] { new SalesTaxCodeDto(Vat15, "VAT15", "VAT 15%", 15) });
-        }
-
-        /// <summary>Accounting's journals: keeps what was sent and answers "already exists" by key.</summary>
-        private class FakeAccounting : ISalesPostingGateway
-        {
-            public List<SystemVoucherRequest> Sent { get; } = new();
-
-            public Task<SystemVoucherResult> CreateDraftJournalAsync(SystemVoucherRequest request)
-            {
-                var i = Sent.FindIndex(r => r.SourceModule == request.SourceModule && r.SourceKey == request.SourceKey);
-                if (i >= 0) return Task.FromResult(new SystemVoucherResult(i + 1, true, "Draft", null));
-                if (request.Lines.Sum(l => l.Debit) != request.Lines.Sum(l => l.Credit)) throw new AccountingRejectedException("Not balanced.");
-                Sent.Add(request);
-                return Task.FromResult(new SystemVoucherResult(Sent.Count, false, "Draft", null));
-            }
-
-            public Task<IReadOnlyDictionary<string, SystemVoucherResult>> FindAsync(string sourceModule, IReadOnlyCollection<string> sourceKeys) =>
-                Task.FromResult<IReadOnlyDictionary<string, SystemVoucherResult>>(Sent.Select((r, i) => (r, i))
-                    .Where(x => x.r.SourceModule == sourceModule && sourceKeys.Contains(x.r.SourceKey))
-                    .ToDictionary(x => x.r.SourceKey, x => new SystemVoucherResult(x.i + 1, true, "Draft", null)));
         }
     }
 }

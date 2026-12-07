@@ -61,9 +61,10 @@ namespace Erp.Modules.Accounting.Services
             {
                 // VAT sits on the counter side with the income/expense; a withholding sits on the party's side
                 var onDebitSide = t.Code.IsDeduction ? partyDebit : !partyDebit;
-                var name = $"{t.Code.Code} {t.Code.RatePercent:0.####}%";
+                var rate = t.Rate ?? t.Code.RatePercent;
+                var name = $"{t.Code.Code} {rate:0.####}%";
                 lines.Add(new VoucherLineInput(t.Code.LedgerAccountId!.Value, onDebitSide ? t.Amount : 0, onDebitSide ? 0 : t.Amount,
-                    name, null, TaxCodeId: t.Code.Id, TaxBase: t.Base, TaxRate: t.Code.RatePercent, IsTaxLine: true));
+                    name, null, TaxCodeId: t.Code.Id, TaxBase: t.Base, TaxRate: rate, IsTaxLine: true));
             }
             return lines;
         }

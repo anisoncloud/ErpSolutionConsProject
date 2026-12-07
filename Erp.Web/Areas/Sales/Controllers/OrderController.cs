@@ -16,12 +16,14 @@ namespace Erp.Web.Areas.Sales.Controllers
         private readonly ISalesOrderService _orders;
         private readonly IPricingService _pricing;
         private readonly IDeliveryService _deliveries;
+        private readonly ISalesInvoiceService _invoices;
 
-        public OrderController(ISalesOrderService orders, IPricingService pricing, IDeliveryService deliveries)
+        public OrderController(ISalesOrderService orders, IPricingService pricing, IDeliveryService deliveries, ISalesInvoiceService invoices)
         {
             _orders = orders;
             _pricing = pricing;
             _deliveries = deliveries;
+            _invoices = invoices;
         }
 
         [HttpGet]
@@ -38,6 +40,8 @@ namespace Erp.Web.Areas.Sales.Controllers
             var dto = await _orders.GetAsync(id);
             if (dto is null) return NotFound();
             ViewBag.Deliveries = await _deliveries.ListForOrderAsync(id);
+            ViewBag.Invoices = await _invoices.ListForOrderAsync(id);
+            ViewBag.CanInvoice = await _invoices.CanInvoiceAsync(id);
             ViewBag.StockAvailable = _deliveries.Available;
             return View(dto);
         }

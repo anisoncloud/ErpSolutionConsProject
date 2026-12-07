@@ -1,0 +1,49 @@
+@model Erp.Modules.Sales.DTOs.DocumentViewDto
+@using Erp.Modules.Sales.Security
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = Model.Number;
+    var canManage = (await Auth.AuthorizeAsync(User, SalesPermissions.InvoiceManage)).Succeeded;
+    var canPost = (await Auth.AuthorizeAsync(User, SalesPermissions.InvoicePost)).Succeeded;
+    var s = Model.Status;
+}
+<div class="d-flex align-items-center mb-2">
+    <h5 class="mb-0">Sales invoice @Model.Number <span class="badge text-bg-secondary">@s</span></h5>
+    <div class="ms-auto d-flex gap-2">
+        <a class="btn btn-outline-secondary btn-sm" asp-action="Index">Back</a>
+        @if (canManage && s == "Draft")
+        {
+            <a class="btn btn-warning btn-sm" asp-action="Edit" asp-route-id="@Model.Id">Edit</a>
+        }
+        @if (canPost && s == "Draft")
+        {
+            <form asp-action="Post" method="post" class="d-inline" onsubmit="return confirm('Post this invoice? It can then only be corrected by a credit note.')">
+                <input type="hidden" name="id" value="@Model.Id" /><button class="btn btn-success btn-sm">Post</button>
+            </form>
+        }
+    </div>
+</div>
+<hr />
+<partial name="_Alerts" />
+<dl class="row" style="max-width:52rem">
+    <dt class="col-sm-3">Customer</dt>
+    <dd class="col-sm-9"><a asp-controller="Customer" asp-action="Details" asp-route-id="@Model.CustomerId">@Model.CustomerCode - @Model.CustomerName</a> @if (Model.CustomerIsProspect) { <span class="badge text-bg-light border">prospect: becomes a customer when posted</span> }</dd>
+    <dt class="col-sm-3">Order</dt><dd class="col-sm-9"><a asp-controller="Order" asp-action="Details" asp-route-id="@Model.InvoiceOrderId">@Model.OrderNumber</a></dd>
+    @if (!string.IsNullOrEmpty(Model.CustomerReference)) { <dt class="col-sm-3">Customer's reference</dt><dd class="col-sm-9">@Model.CustomerReference</dd> }
+    <dt class="col-sm-3">Invoice date</dt><dd class="col-sm-9">@Model.DocumentDate.ToString("yyyy-MM-dd")</dd>
+    <dt class="col-sm-3">Due</dt><dd class="col-sm-9">@Model.DueDate?.ToString("yyyy-MM-dd") <span class="text-muted">(@Model.PaymentTermsDays days)</span></dd>
+    @if (!string.IsNullOrEmpty(Model.Notes)) { <dt class="col-sm-3">Notes</dt><dd class="col-sm-9">@Model.Notes</dd> }
+    <dt class="col-sm-3">Prepared by</dt><dd class="col-sm-9">@Model.CreatedBy</dd>
+    @if (Model.PostedBy != null) { <dt class="col-sm-3">Posted by</dt><dd class="col-sm-9">@Model.PostedBy (@Model.PostedAt?.ToLocalTime().ToString("yyyy-MM-dd HH:mm"))</dd> }
+    @if (s == "Cancelled") { <dt class="col-sm-3">Cancelled because</dt><dd class="col-sm-9">@Model.CancelReason</dd> }
+</dl>
+<partial name="_DocumentTotals" model="Model" />
+@if (canManage && s == "Draft")
+{
+    <form asp-action="Cancel" method="post" class="d-flex gap-2 mt-3" style="max-width:36rem" onsubmit="return confirm('Cancel this invoice?')">
+        <input type="hidden" name="id" value="@Model.Id" />
+        <input name="reason" class="form-control form-control-sm" placeholder="Reason for cancelling" />
+        <button class="btn btn-outline-danger btn-sm text-nowrap">Cancel invoice</button>
+    </form>
+}

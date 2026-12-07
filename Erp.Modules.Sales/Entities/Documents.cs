@@ -396,6 +396,25 @@ namespace Erp.Modules.Sales.Entities
             RefreshDeliveryStatus();
         }
 
+        /// <summary>What can still be invoiced on a line: goods as far as delivered, services as far as ordered.</summary>
+        public static decimal Invoiceable(SalesOrderLine line) =>
+            (line.Kind == Core.Contracts.Inventory.CatalogItemKind.Service ? line.Quantity : line.DeliveredQuantity) - line.InvoicedQuantity;
+
+        /// <summary>An invoice was posted for this quantity of the line.</summary>
+        public void RegisterInvoice(int lineId, decimal quantity)
+        {
+            if (Status is not (SalesOrderStatus.Approved or SalesOrderStatus.PartiallyDelivered or SalesOrderStatus.Delivered or SalesOrderStatus.Closed))
+                throw new SalesDomainException("Only an approved order can be invoiced.");
+            var line = Line(lineId);
+            if (quantity <= 0) throw new SalesDomainException("An invoiced quantity must be greater than zero.");
+            var open = Invoiceable(line);
+            if (quantity > open)
+                throw new SalesDomainException(line.Kind == Core.Contracts.Inventory.CatalogItemKind.Service
+                    ? $"Only {open:0.####} of {line.ProductCode} is still to invoice."
+                    : $"Only {open:0.####} of {line.ProductCode} is delivered and not invoiced yet.");
+            line.InvoicedQuantity += quantity;
+        }
+
         /// <summary>Approved, partly delivered or delivered, from what the goods lines show. A closed order stays closed.</summary>
         private void RefreshDeliveryStatus()
         {

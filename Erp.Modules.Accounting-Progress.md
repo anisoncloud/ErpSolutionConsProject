@@ -43,6 +43,15 @@ The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The so
 
 ## Change log (newest first)
 
+### 2026-12-07 (for Sales slice 5b: sales invoices with VAT as charged)
+- Contract: `ISalesPostingGateway.CreateDraftSalesInvoiceAsync(SalesInvoiceVoucherRequest)` with `SalesInvoiceVoucherLine` (income account code, net, VAT code) and `SalesInvoiceVat` (code, base, amount, rate used), in `Erp.Core/Contracts/Accounting/SalesAccountingContracts.cs`.
+- `SalesAccountingGateway` implements it (now optionally takes `IVoucherService`): a draft **Sales** voucher for the customer party (Dr receivable for the gross, Cr income per line, Cr output VAT per code), source module `Sales`, key `INV:{id}`, idempotent; saved and given its source key in one transaction. Rejections come back as `AccountingRejectedException`.
+- `TaxCalculator.Charged` (pure): VAT given by another module. The codes are checked as usual (active, effective, mapped, output VAT on a sale); every code on the lines needs exactly one entry whose base is the net of its lines; amount ≥ 0; rate 0–100. The amount is taken as given. `TaxResult` gained an optional `Rate`, so the tax line shows the rate actually charged (custom VAT) in its narration and `TaxRate`.
+- `VoucherSaveDto.ChargedTaxes` (`ChargedTaxDto`): when set, `VoucherService.SaveDraftAsync` uses `TaxCalculator.Charged` instead of `Compute` (no withholding allowed with it) and marks the voucher.
+- `Voucher.TaxAsCharged` (+ `MarkTaxAsCharged`): such a voucher cannot be edited in Accounting (`UpdateDraft` refuses; the detail DTO reports it not editable). To change it, delete the draft and send it again from Sales. It is submitted, approved, posted and reversed like any sales voucher, and creates the customer's open item as usual.
+- Migration `20261207080330_AddSalesInvoices` (adds `acc.Voucher.TaxAsCharged`, default 0, with the Sales invoice tables). **Not yet applied.**
+- Tests: `TaxTests` +3 (VAT as charged with its own rate, coverage and base checks, a VAT-as-charged voucher cannot be edited). 241 Accounting tests pass. The gateway itself has no service-level test (no DB fixture in this project). Not committed yet.
+
 ### 2026-12-07 (for the Sales module: gateway, customer parties, journals)
 Catch-up entry: these Accounting changes were made with Sales slices 1, 2 and 5a (branch `sales-pos-spec`) and are described in full in `Erp.Modules.Sales-Progress.md`.
 - Slice 1 (commit `5aebec6`): contract `ISalesAccountingGateway` in `Erp.Core/Contracts/Accounting/SalesAccountingContracts.cs` (postable accounts; active output VAT codes with a ledger account), implemented by `Services/SalesAccountingGateway.cs`.

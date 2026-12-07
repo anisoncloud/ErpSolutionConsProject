@@ -1,4 +1,5 @@
 using Erp.Core.Contracts.Accounting;
+using Erp.Modules.Accounting.DTOs;
 using Erp.Modules.Accounting.Entities;
 using Erp.Modules.Accounting.Enums;
 using Erp.Modules.Accounting.Repositories;
@@ -12,13 +13,57 @@ namespace Erp.Modules.Accounting.Services
         private readonly IAccountingUnitOfWork _uow;
         private readonly IAccountingUserContext _user;
         private readonly IAccountingIntegrationService? _integration;
+        private readonly IVoucherService? _vouchers;
 
         /// <param name="integration">Needed only to send journals.</param>
-        public SalesAccountingGateway(IAccountingUnitOfWork uow, IAccountingUserContext user, IAccountingIntegrationService? integration = null)
+        /// <param name="vouchers">Needed only to send invoices.</param>
+        public SalesAccountingGateway(IAccountingUnitOfWork uow, IAccountingUserContext user, IAccountingIntegrationService? integration = null,
+            IVoucherService? vouchers = null)
         {
             _uow = uow;
             _user = user;
             _integration = integration;
+            _vouchers = vouchers;
+        }
+
+        public async Task<SystemVoucherResult> CreateDraftSalesInvoiceAsync(SalesInvoiceVoucherRequest request)
+        {
+            if (_integration is null || _vouchers is null) throw new AccountingRejectedException("Accounting cannot take invoices here.");
+            try
+            {
+                _user.Require(Security.AccountingPermissions.VoucherCreate);
+                var existing = await _integration.FindAsync(request.SourceModule, request.SourceKey);
+                if (existing != null) return existing;
+
+                var accounts = (await _uow.Accounts.ListAsync(_user.CompanyId))
+                    .Where(a => a.CanReceivePostings && !a.IsControlAccount && !a.IsCashAccount && !a.IsBankAccount)
+                    .ToDictionary(a => a.Code, StringComparer.OrdinalIgnoreCase);
+                var dto = new VoucherSaveDto
+                {
+                    VoucherType = VoucherType.Sales, VoucherDate = request.Date, DueDate = request.DueDate, PartyId = request.CustomerPartyId,
+                    Reference = request.Reference, Narration = request.Narration,
+                    Lines = request.Lines.Select(l => new VoucherLineDto
+                    {
+                        AccountId = accounts.TryGetValue(l.AccountCode, out var a) ? a.Id
+                            : throw new AccountingDomainException($"No account with code '{l.AccountCode}' can be posted to."),
+                        Amount = l.NetAmount, Narration = l.Narration, TaxCodeId = l.VatCodeId
+                    }).ToList(),
+                    ChargedTaxes = request.Vat.Select(v => new ChargedTaxDto { TaxCodeId = v.VatCodeId, Base = v.Base, Amount = v.Amount, RatePercent = v.RatePercent }).ToList()
+                };
+
+                // One transaction, so a draft never exists without its source key (which would let it be sent twice).
+                var id = await _uow.ExecuteInTransactionAsync(async () =>
+                {
+                    var voucherId = await _vouchers.SaveDraftAsync(dto);
+                    var voucher = await _uow.Vouchers.GetWithLinesAsync(voucherId, _user.CompanyId)
+                                  ?? throw new AccountingDomainException("The voucher was not created.");
+                    voucher.SetSource(request.SourceModule, request.SourceKey);
+                    return voucherId;
+                });
+                return new SystemVoucherResult(id, false, VoucherStatus.Draft.ToString(), null);
+            }
+            catch (AccountingDomainException ex) { throw new AccountingRejectedException(ex.Message); }
+            catch (DbUpdateException) { throw new AccountingRejectedException("Accounting could not save the voucher. Please try again."); }
         }
 
         public async Task<SystemVoucherResult> CreateDraftJournalAsync(SystemVoucherRequest request)

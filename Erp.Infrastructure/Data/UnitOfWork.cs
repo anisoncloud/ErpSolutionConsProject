@@ -111,6 +111,8 @@ namespace Erp.Infrastructure.Data
         public IGenericRepository<Erp.Modules.Sales.Entities.SalesOrder> SalesOrders => _salesOrders ??= new GenericRepository<Erp.Modules.Sales.Entities.SalesOrder>(_context);
         private IGenericRepository<Erp.Modules.Sales.Entities.Delivery>? _salesDeliveries;
         public IGenericRepository<Erp.Modules.Sales.Entities.Delivery> Deliveries => _salesDeliveries ??= new GenericRepository<Erp.Modules.Sales.Entities.Delivery>(_context);
+        private IGenericRepository<Erp.Modules.Sales.Entities.SalesInvoice>? _salesInvoices;
+        public IGenericRepository<Erp.Modules.Sales.Entities.SalesInvoice> SalesInvoices => _salesInvoices ??= new GenericRepository<Erp.Modules.Sales.Entities.SalesInvoice>(_context);
         private IPartyRepository? _parties;
         private IOpenItemRepository? _openItems;
         private IGenericRepository<Allocation>? _allocations;
