@@ -50,7 +50,7 @@ The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The so
 - `VoucherSaveDto.ChargedTaxes` (`ChargedTaxDto`): when set, `VoucherService.SaveDraftAsync` uses `TaxCalculator.Charged` instead of `Compute` (no withholding allowed with it) and marks the voucher.
 - `Voucher.TaxAsCharged` (+ `MarkTaxAsCharged`): such a voucher cannot be edited in Accounting (`UpdateDraft` refuses; the detail DTO reports it not editable). To change it, delete the draft and send it again from Sales. It is submitted, approved, posted and reversed like any sales voucher, and creates the customer's open item as usual.
 - Migration `20261207080330_AddSalesInvoices` (adds `acc.Voucher.TaxAsCharged`, default 0, with the Sales invoice tables). **Not yet applied.**
-- Tests: `TaxTests` +3 (VAT as charged with its own rate, coverage and base checks, a VAT-as-charged voucher cannot be edited). 241 Accounting tests pass. The gateway itself has no service-level test (no DB fixture in this project). Not committed yet.
+- Tests: `TaxTests` +3 (VAT as charged with its own rate, coverage and base checks, a VAT-as-charged voucher cannot be edited). 241 Accounting tests pass. The gateway itself has no service-level test (no DB fixture in this project). Commit `f0cd2c7` (branch `sales-pos-spec`).
 
 ### 2026-12-07 (for the Sales module: gateway, customer parties, journals)
 Catch-up entry: these Accounting changes were made with Sales slices 1, 2 and 5a (branch `sales-pos-spec`) and are described in full in `Erp.Modules.Sales-Progress.md`.

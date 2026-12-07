@@ -68,7 +68,7 @@ Built against `Erp.Modules.Sales-Development-Prompt.md` (read-only spec). After 
 - Accounting (see `Erp.Modules.Accounting-Progress.md`): the sales-invoice call, `TaxCalculator.Charged`, `Voucher.TaxAsCharged`.
 - Web: `InvoiceController` (Index, Form, Details), order screen (Create invoice, invoices list), dashboard link, posting screen text.
 - Migration `20261207080330_AddSalesInvoices` (tables `sales.SalesInvoice`, `sales.SalesInvoiceLine`, `sales.SalesInvoiceVat`; `acc.Voucher.TaxAsCharged`). **Not yet applied.**
-- Tests: `InvoiceTests.cs` (10: form offers delivered goods and services, posting and promotion and due date, over-invoicing and double drafts, discount shares, typed VAT shared, custom rate, sent to Accounting once with VAT as charged, cancel and permissions, credit check with unpaid invoices, calculator guard); test fakes moved to `Fakes.cs`. 83 Sales, 121 PI and 241 Accounting tests pass. Not committed.
+- Tests: `InvoiceTests.cs` (10: form offers delivered goods and services, posting and promotion and due date, over-invoicing and double drafts, discount shares, typed VAT shared, custom rate, sent to Accounting once with VAT as charged, cancel and permissions, credit check with unpaid invoices, calculator guard); test fakes moved to `Fakes.cs`. 83 Sales, 121 PI and 241 Accounting tests pass. Commit `f0cd2c7` (branch `sales-pos-spec`).
 
 ### 2026-12-07 (slice 5a: stock contract, negative stock, deliveries, cost of sales)
 - Decisions recorded above: slice 5 in three parts; sales stock moves on the server's date; invoice VAT sent as charged (5b).
