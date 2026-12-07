@@ -337,3 +337,107 @@ code { color: #be185d; }
     .app-sheet { border: 0; box-shadow: none; padding: 0; }
 }
 .validation-summary-valid { display: none; }
+
+/* ------------------------------------------------------------------ list pages */
+
+.page-header .page-subtitle { margin: .2rem 0 0; max-width: 46rem; font-size: .88rem; }
+.page-header .page-icon {
+    width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; flex-shrink: 0;
+    background: var(--erp-accent-soft); color: var(--erp-accent); font-size: 1.3rem;
+}
+
+.filter-bar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: .5rem;
+    padding: .65rem; margin-bottom: 1rem; background: #f9fafb; border: 1px solid var(--erp-border); border-radius: .6rem;
+}
+.filter-bar .form-control, .filter-bar .form-select { width: auto; min-width: 11rem; background-color: #fff; }
+.filter-bar .grow { flex: 1 1 16rem; min-width: 14rem; }
+.filter-bar .form-check { margin: 0 .5rem; }
+.input-icon { position: relative; }
+.input-icon > .bi { position: absolute; left: .75rem; top: 50%; transform: translateY(-50%); color: #9ca3af; pointer-events: none; }
+.input-icon > .form-control { padding-left: 2.2rem; width: 100%; }
+
+.doc-no { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.amount, .table td.text-end, .table th.text-end { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.muted-date { color: var(--erp-muted); white-space: nowrap; }
+.row-muted td { color: #9ca3af; }
+
+.empty-state { text-align: center; padding: 2.5rem 1rem !important; color: var(--erp-muted); }
+.empty-state .bi { display: block; font-size: 2rem; color: #c7d2fe; margin-bottom: .4rem; }
+
+.btn-icon-sm { width: 30px; height: 30px; padding: 0; border-radius: .45rem; }
+
+/* ------------------------------------------------------------------ document pages (details and forms) */
+
+.doc-header { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-start; margin-bottom: 1.25rem; }
+.doc-header .doc-title { font-size: 1.35rem; font-weight: 700; margin: 0; display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.doc-header .doc-meta { color: var(--erp-muted); font-size: .88rem; margin-top: .2rem; }
+.doc-header .doc-actions { margin-left: auto; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.doc-header .badge { font-size: .75rem; }
+
+/* Key facts of a document as a grid of label/value pairs. */
+.facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: .9rem 1.5rem; padding: 1rem 1.1rem; background: #f9fafb; border: 1px solid var(--erp-border); border-radius: .6rem; margin-bottom: 1.25rem; }
+.facts .fact-label { font-size: .72rem; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--erp-muted); }
+.facts .fact-value { font-weight: 500; margin-top: .1rem; word-break: break-word; }
+
+.section-title { display: flex; align-items: center; gap: .5rem; font-size: .95rem; font-weight: 650; margin: 1.5rem 0 .75rem; color: #111827; }
+.section-title .bi { color: var(--erp-accent); }
+.section-title .ms-auto { font-weight: 400; }
+
+.form-section { border: 1px solid var(--erp-border); border-radius: .7rem; padding: 1.1rem 1.2rem 1.2rem; margin-bottom: 1rem; }
+.form-section > .section-title:first-child { margin-top: 0; }
+.form-actions { display: flex; gap: .5rem; flex-wrap: wrap; padding-top: 1rem; margin-top: 1rem; border-top: 1px solid var(--erp-border); }
+
+.totals-card { margin-left: auto; min-width: 280px; max-width: 360px; background: #f9fafb; border: 1px solid var(--erp-border); border-radius: .6rem; padding: .75rem 1rem; }
+.totals-card .row-line { display: flex; justify-content: space-between; padding: .2rem 0; font-variant-numeric: tabular-nums; }
+.totals-card .row-line.grand { border-top: 1px solid var(--erp-border); margin-top: .35rem; padding-top: .5rem; font-weight: 700; font-size: 1.1rem; }
+
+/* ------------------------------------------------------------------ details pages written with plain Bootstrap */
+
+/* The header row: title with status badge on the left, buttons on the right. */
+.app-sheet > .d-flex:first-child { gap: .75rem; flex-wrap: wrap; margin-bottom: 1rem !important; }
+.app-sheet > .d-flex:first-child > :is(h4, h5) { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.app-sheet > .d-flex:first-child > :is(h4, h5) .badge { font-size: .72rem; }
+.app-sheet > .d-flex:first-child .btn-sm { padding: .35rem .75rem; font-size: .85rem; }
+
+/* Facts as a soft panel with label / value pairs. */
+.app-sheet dl.row {
+    background: #f9fafb; border: 1px solid var(--erp-border); border-radius: .6rem;
+    padding: .9rem .6rem .3rem; margin-left: 0; margin-right: 0; row-gap: .1rem;
+}
+.app-sheet dl.row > dt { font-size: .8rem; font-weight: 500; color: var(--erp-muted); padding-top: .1rem; }
+.app-sheet dl.row > dd { margin-bottom: .6rem; font-weight: 500; }
+
+/* Reason + button forms at the bottom of a document. */
+.app-sheet form.d-flex.mt-3 { padding: .6rem; background: #fcfcfd; border: 1px dashed var(--erp-border-strong); border-radius: .6rem; }
+
+/* Edit buttons were bright yellow: a calm amber instead, everywhere. */
+.btn-warning {
+    --bs-btn-color: #92400e; --bs-btn-bg: #fef3c7; --bs-btn-border-color: #fde68a;
+    --bs-btn-hover-color: #78350f; --bs-btn-hover-bg: #fde68a; --bs-btn-hover-border-color: #fcd34d;
+    --bs-btn-active-color: #78350f; --bs-btn-active-bg: #fcd34d; --bs-btn-active-border-color: #fbbf24;
+}
+.btn-success {
+    --bs-btn-bg: #16a34a; --bs-btn-border-color: #16a34a; --bs-btn-hover-bg: #15803d; --bs-btn-hover-border-color: #15803d;
+    --bs-btn-active-bg: #166534; --bs-btn-active-border-color: #166534;
+}
+.btn-danger { --bs-btn-bg: #dc2626; --bs-btn-border-color: #dc2626; --bs-btn-hover-bg: #b91c1c; --bs-btn-hover-border-color: #b91c1c; }
+.btn-info { --bs-btn-color: #075985; --bs-btn-bg: #e0f2fe; --bs-btn-border-color: #bae6fd; --bs-btn-hover-color: #0c4a6e; --bs-btn-hover-bg: #bae6fd; --bs-btn-hover-border-color: #7dd3fc; }
+
+/* Related documents listed under a document. */
+.related-list { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: .4rem; }
+.related-list li { display: flex; align-items: center; gap: .6rem; padding: .5rem .75rem; border: 1px solid var(--erp-border); border-radius: .5rem; }
+.related-list li .ms-auto { font-variant-numeric: tabular-nums; }
+
+/* Details pages: the title row. */
+.doc-head > h5 { font-size: 1.35rem; font-weight: 700; margin: 0; }
+.doc-head > h5 .text-muted { font-size: .95rem; font-weight: 400; }
+.doc-head > .ms-auto { flex-wrap: wrap; }
+.doc-head + .alert, .doc-head + dl.row { margin-top: .25rem; }
+
+/* Forms: sections and the action bar. */
+.form-actions.col-12 { margin-top: 1.25rem; }
+.app-sheet form .validation-summary-errors { padding: .6rem .9rem; background: #fef2f2; border: 1px solid #fecaca; border-radius: .5rem; }
+.app-sheet form .validation-summary-errors ul { margin: 0; padding-left: 1.1rem; }
+.page-title .text-muted { font-size: 1rem; }
+.app-sheet dl.row > dd:empty::after { content: "—"; color: #d1d5db; }

@@ -21,18 +21,18 @@
         ("CashOverShortAccount", Model.CashOverShortAccount, "Cash over/short", "Differences found when a POS session's cash is counted.", false)
     };
 }
-<h5>Sales settings</h5>
-<hr />
+<div class="page-header"><span class="page-icon"><i class="bi bi-gear"></i></span><div><h1 class="page-title">Sales settings</h1><p class="page-subtitle text-muted">The ledger accounts sales entries post to, the rules for orders, and how the till works.</p></div></div>
 <partial name="_Alerts" />
 @if (!(bool)ViewBag.Available)
 {
     <div class="alert alert-warning">Accounting is not available, so the settings cannot be saved.</div>
 }
-<form method="post" asp-action="Index" class="row g-3" style="max-width:40rem">
+<form method="post" asp-action="Index" class="row g-3" style="max-width:56rem">
     <div asp-validation-summary="All" class="text-danger"></div>
+    <div class="col-12"><div class="section-title mt-0"><i class="bi bi-journal-text"></i> Ledger accounts</div></div>
     @foreach (var f in fields)
     {
-        <div class="col-12">
+        <div class="col-md-6">
             <label class="form-label">@f.Label</label>
             <select name="@f.Name" class="form-select">
                 <option value="">@(f.Optional ? "-- none --" : "-- choose --")</option>
@@ -49,7 +49,7 @@
         </select>
         <div class="form-text">Used for a sale line whose product has no VAT code of its own. Only output VAT codes with a ledger account are listed; set them up in Accounting.</div>
     </div>
-    <div class="col-12"><h6 class="mb-0 mt-2">Orders and quotations</h6></div>
+    <div class="col-12"><div class="section-title mb-0"><i class="bi bi-cart-check"></i> Orders and quotations</div></div>
     <div class="col-md-4">
         <label class="form-label">Discount limit (%)</label>
         <input name="DiscountLimitPercent" value="@Model.DiscountLimitPercent.ToString("0.##")" class="form-control" />
@@ -71,7 +71,7 @@
         <input name="PosPriceTolerance" value="@Model.PosPriceTolerance.ToString("0.##")" class="form-control" />
         <div class="form-text">A till line charged further than this from the price here (with VAT) is kept but flagged for review.</div>
     </div>
-    <div class="col-12"><h6 class="mb-0 mt-2">Point of sale</h6></div>
+    <div class="col-12"><div class="section-title mb-0"><i class="bi bi-shop"></i> Point of sale</div></div>
     <div class="col-12">
         <label class="form-label">Walk-in customer in Accounting</label>
         <select name="PosWalkInPartyId" class="form-select">
@@ -98,8 +98,8 @@
         <label class="form-label">Receipt footer</label>
         <textarea name="ReceiptFooter" class="form-control" rows="3" maxlength="500" placeholder="Thank you!">@Model.ReceiptFooter</textarea>
     </div>
-    <div class="col-12 d-flex gap-2">
-        <button class="btn btn-primary">Save</button>
+    <div class="col-12 form-actions">
+        <button class="btn btn-primary"><i class="bi bi-check2"></i> Save settings</button>
         <a class="btn btn-outline-secondary" asp-controller="Dashboard" asp-action="Index">Back</a>
     </div>
 </form>

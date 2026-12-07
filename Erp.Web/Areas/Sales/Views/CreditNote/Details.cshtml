@@ -9,10 +9,10 @@
     var own = Model.SalesReturnId == null;   // a return's credit note goes with the return
     var vd = new ViewDataDictionary(ViewData) { ["What"] = "credit note" };
 }
-<div class="d-flex align-items-center mb-2">
+<div class="d-flex align-items-center mb-2 doc-head">
     <h5 class="mb-0">Credit note @Model.Number <span class="badge text-bg-secondary">@s</span></h5>
     <div class="ms-auto d-flex gap-2">
-        <a class="btn btn-outline-secondary btn-sm" asp-action="Index">Back</a>
+        <a class="btn btn-outline-secondary btn-sm" asp-action="Index"><i class="bi bi-arrow-left"></i> Back</a>
         @if (canManage && own) { <partial name="_CreditApproval" model="Model" view-data="vd" /> }
         @if (canManage && s == "Approved" && Model.Unallocated > 0 && Model.CustomerHasUnpaid)
         {
@@ -20,7 +20,6 @@
         }
     </div>
 </div>
-<hr />
 <partial name="_Alerts" />
 <dl class="row" style="max-width:52rem">
     <dt class="col-sm-3">Customer</dt><dd class="col-sm-9"><a asp-controller="Customer" asp-action="Details" asp-route-id="@Model.CustomerId">@Model.CustomerName</a></dd>
@@ -55,7 +54,7 @@
 </table>
 <div class="row" style="max-width:68rem">
     <div class="col-md-6">
-        <h6>VAT credited <span class="text-muted small">at the invoice's rates</span></h6>
+        <div class="section-title"><i class="bi bi-percent"></i> VAT credited <span class="text-muted small">at the invoice's rates</span></div>
         <table class="table table-sm w-auto">
             <thead><tr><th class="text-end">Rate</th><th class="text-end">Base</th><th class="text-end">VAT</th></tr></thead>
             <tbody>@foreach (var v in Model.VatByCode) { <tr><td class="text-end">@v.RatePercent.ToString("0.##")%</td><td class="text-end">@v.Base.ToString("N2")</td><td class="text-end">@v.Amount.ToString("N2")</td></tr> }</tbody>
@@ -71,7 +70,7 @@
 </div>
 @if (Model.Uses.Count > 0)
 {
-    <h6>Used against invoices</h6>
+    <div class="section-title"><i class="bi bi-link-45deg"></i> Used against invoices</div>
     <table class="table table-sm w-auto">
         <thead><tr><th>Invoice</th><th class="text-end">Amount</th><th>Applied</th></tr></thead>
         <tbody>

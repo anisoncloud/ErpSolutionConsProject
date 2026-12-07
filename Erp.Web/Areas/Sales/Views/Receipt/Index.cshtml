@@ -5,40 +5,35 @@
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Customer receipts";
+    ViewData["Icon"] = "bi-cash-coin";
+    ViewData["Subtitle"] = "Money received from customers, matched to their invoices. What is not matched stays as an advance.";
     var status = (CustomerReceiptStatus?)ViewBag.Status;
     var canManage = (await Auth.AuthorizeAsync(User, SalesPermissions.ReceiptManage)).Succeeded;
 }
-<div class="d-flex align-items-center mb-2">
-    <h5 class="mb-0">Customer receipts</h5>
-    @if (canManage) { <a class="btn btn-primary btn-sm ms-auto" asp-action="Create">Record a receipt</a> }
-</div>
-<hr />
-<partial name="_Alerts" />
-<form method="get" class="row g-2 mb-3" style="max-width:60rem">
-    <div class="col-md-4"><input name="term" value="@ViewBag.Term" class="form-control" placeholder="Number, reference or customer" /></div>
-    <div class="col-md-3">
-        <select name="status" class="form-select">
-            <option value="">Any status</option>
-            @foreach (var s in Enum.GetValues<CustomerReceiptStatus>()) { <option value="@s" selected="@(s == status)">@s</option> }
-        </select>
-    </div>
-    <div class="col-auto"><button class="btn btn-outline-primary">Search</button></div>
+<partial name="_ListHeader" model='canManage ? Html.Raw($"<a class=\"btn btn-primary\" href=\"{Url.Action("Create")}\"><i class=\"bi bi-plus-lg\"></i> Record a receipt</a>") : null' />
+<form method="get" class="filter-bar">
+    <div class="input-icon grow"><i class="bi bi-search"></i><input name="term" value="@ViewBag.Term" class="form-control" placeholder="Number, reference or customer" /></div>
+    <select name="status" class="form-select">
+        <option value="">Any status</option>
+        @foreach (var s in Enum.GetValues<CustomerReceiptStatus>()) { <option value="@s" selected="@(s == status)">@s</option> }
+    </select>
+    <button class="btn btn-outline-secondary">Search</button>
 </form>
-<table class="table table-sm table-hover align-middle">
-    <thead><tr><th>Number</th><th>Date</th><th>Customer</th><th>Method</th><th class="text-end">Amount</th><th class="text-end">Advance left</th><th>Status</th></tr></thead>
+<table class="table table-hover align-middle">
+    <thead><tr><th>Number</th><th>Date</th><th>Customer</th><th>Method</th><th>Status</th><th class="text-end">Amount</th><th class="text-end">Advance left</th></tr></thead>
     <tbody>
     @foreach (var r in Model)
     {
         <tr>
-            <td><a asp-action="Details" asp-route-id="@r.Id">@r.Number</a></td>
-            <td>@r.ReceiptDate.ToString("yyyy-MM-dd")</td>
+            <td><a class="doc-no" asp-action="Details" asp-route-id="@r.Id">@r.Number</a></td>
+            <td class="muted-date">@r.ReceiptDate.ToString("dd MMM yyyy")</td>
             <td>@r.CustomerName</td>
             <td>@r.Method</td>
-            <td class="text-end">@r.Amount.ToString("N2")</td>
+            <td><span class="badge text-bg-light">@r.Status</span></td>
+            <td class="text-end fw-semibold">@r.Amount.ToString("N2")</td>
             <td class="text-end">@(r.Unallocated == 0 ? "" : r.Unallocated.ToString("N2"))</td>
-            <td><span class="badge text-bg-light border">@r.Status</span></td>
         </tr>
     }
-    @if (Model.Count == 0) { <tr><td colspan="7" class="text-muted">No receipts.</td></tr> }
+    @if (Model.Count == 0) { <tr><td colspan="7" class="empty-state"><i class="bi bi-cash-coin"></i>No receipts yet.</td></tr> }
     </tbody>
 </table>

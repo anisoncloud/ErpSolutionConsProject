@@ -2,8 +2,8 @@
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Credit notes";
+    ViewData["Icon"] = "bi-journal-minus";
+    ViewData["Subtitle"] = "Credit given to customers. Start one from a posted invoice (\"Credit note\"); returns make their own. Credit not used on its invoice can pay other invoices later.";
 }
-<h5>Credit notes</h5>
-<hr />
-<partial name="_Alerts" />
+<partial name="_ListHeader" model="null" />
 <partial name="_CreditList" model="Model" view-data='new ViewDataDictionary(ViewData) { ["IsReturn"] = false }' />

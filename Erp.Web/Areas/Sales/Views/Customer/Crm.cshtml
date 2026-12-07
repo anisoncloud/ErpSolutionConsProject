@@ -2,48 +2,43 @@
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Add a customer from CRM";
+    ViewData["Icon"] = "bi-person-lines-fill";
+    ViewData["Subtitle"] = "The company's name, address and primary contact are copied into the directory. If CRM already made an Accounting customer for it (when it was won), the new entry is linked to that one and is a customer straight away.";
 }
-<h5>Add a customer from CRM</h5>
-<p class="text-muted small mb-2">
-    The company's name, address and primary contact are copied into the directory. If CRM already made an Accounting customer for it
-    (when it was won), the new entry is linked to that one and is a customer straight away.
-</p>
-<hr />
-<partial name="_Alerts" />
+<partial name="_ListHeader" model='Html.Raw($"<a class=\"btn btn-outline-secondary\" href=\"{Url.Action("Index")}\"><i class=\"bi bi-arrow-left\"></i> Back to customers</a>")' />
 @if (!(bool)ViewBag.CrmAvailable)
 {
     <div class="alert alert-warning">The CRM module is not available.</div>
 }
 else
 {
-    <form method="get" class="row g-2 mb-3" style="max-width:40rem">
-        <div class="col"><input name="term" value="@ViewBag.Term" class="form-control" placeholder="Company name" /></div>
-        <div class="col-auto"><button class="btn btn-outline-primary">Search</button></div>
+    <form method="get" class="filter-bar">
+        <div class="input-icon grow"><i class="bi bi-search"></i><input name="term" value="@ViewBag.Term" class="form-control" placeholder="Company name" autofocus /></div>
+        <button class="btn btn-outline-secondary">Search</button>
     </form>
-    <table class="table table-sm align-middle" style="max-width:72rem">
+    <table class="table table-hover align-middle">
         <thead><tr><th>CRM company</th><th>Phone</th><th>Email</th><th>Address</th><th></th></tr></thead>
         <tbody>
         @foreach (var c in Model)
         {
-            <tr class="@(c.IsActive ? "" : "text-muted")">
-                <td>@c.Name @if (!c.IsActive) { <span class="badge text-bg-light border">inactive</span> }</td>
-                <td>@c.Phone</td><td>@c.Email</td><td>@c.Address</td>
-                <td class="text-end">
+            <tr class="@(c.IsActive ? "" : "row-muted")">
+                <td class="fw-semibold">@c.Name @if (!c.IsActive) { <span class="badge text-bg-danger">Inactive</span> }</td>
+                <td class="text-nowrap">@c.Phone</td><td>@c.Email</td><td class="small">@c.Address</td>
+                <td class="text-end text-nowrap">
                     @if (c.CustomerId is int id)
                     {
-                        <a class="btn btn-outline-secondary btn-sm" asp-action="Details" asp-route-id="@id">In the directory</a>
+                        <a class="btn btn-light border btn-sm" asp-action="Details" asp-route-id="@id"><i class="bi bi-check2"></i> In the directory</a>
                     }
                     else
                     {
                         <form method="post" asp-action="AddFromCrm" asp-route-crmCompanyId="@c.CrmCompanyId" class="d-inline">
-                            <button class="btn btn-primary btn-sm">Add</button>
+                            <button class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Add</button>
                         </form>
                     }
                 </td>
             </tr>
         }
-        @if (Model.Count == 0) { <tr><td colspan="5" class="text-muted">No CRM company found.</td></tr> }
+        @if (Model.Count == 0) { <tr><td colspan="5" class="empty-state"><i class="bi bi-search"></i>No CRM company found.</td></tr> }
         </tbody>
     </table>
 }
-<a class="btn btn-outline-secondary" asp-action="Index">Back to the directory</a>

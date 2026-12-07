@@ -7,13 +7,13 @@
     var canManage = (await Auth.AuthorizeAsync(User, SalesPermissions.ReceiptManage)).Succeeded;
     var s = Model.Status;
 }
-<div class="d-flex align-items-center mb-2">
+<div class="d-flex align-items-center mb-2 doc-head">
     <h5 class="mb-0">Customer receipt @Model.Number <span class="badge text-bg-secondary">@s</span></h5>
     <div class="ms-auto d-flex gap-2">
-        <a class="btn btn-outline-secondary btn-sm" asp-action="Index">Back</a>
+        <a class="btn btn-outline-secondary btn-sm" asp-action="Index"><i class="bi bi-arrow-left"></i> Back</a>
         @if (canManage && s == "Draft")
         {
-            <a class="btn btn-warning btn-sm" asp-action="Edit" asp-route-id="@Model.Id">Edit</a>
+            <a class="btn btn-outline-secondary btn-sm" asp-action="Edit" asp-route-id="@Model.Id"><i class="bi bi-pencil"></i> Edit</a>
             <form asp-action="Post" method="post" class="d-inline" onsubmit="return confirm('Post this receipt?')">
                 <input type="hidden" name="id" value="@Model.Id" /><button class="btn btn-success btn-sm">Post</button>
             </form>
@@ -24,11 +24,10 @@
         }
     </div>
 </div>
-<hr />
 <partial name="_Alerts" />
 <dl class="row" style="max-width:52rem">
     <dt class="col-sm-3">Customer</dt>
-    <dd class="col-sm-9"><a asp-controller="Customer" asp-action="Details" asp-route-id="@Model.CustomerId">@Model.CustomerName</a> @if (Model.CustomerIsProspect) { <span class="badge text-bg-light border">prospect: becomes a customer when posted</span> }</dd>
+    <dd class="col-sm-9"><a asp-controller="Customer" asp-action="Details" asp-route-id="@Model.CustomerId">@Model.CustomerName</a> @if (Model.CustomerIsProspect) { <span class="badge text-bg-light">prospect: becomes a customer when posted</span> }</dd>
     <dt class="col-sm-3">Date received</dt><dd class="col-sm-9">@Model.ReceiptDate.ToString("yyyy-MM-dd")</dd>
     <dt class="col-sm-3">Method</dt><dd class="col-sm-9">@Model.Method @if (!string.IsNullOrEmpty(Model.Reference)) { <span class="text-muted">(@Model.Reference)</span> }</dd>
     <dt class="col-sm-3">Into account</dt><dd class="col-sm-9">@Model.CashAccount</dd>
@@ -40,7 +39,7 @@
     @if (Model.PostedBy != null) { <dt class="col-sm-3">Posted by</dt><dd class="col-sm-9">@Model.PostedBy (@Model.PostedAt?.ToLocalTime().ToString("yyyy-MM-dd HH:mm"))</dd> }
     @if (s == "Cancelled") { <dt class="col-sm-3">Cancelled because</dt><dd class="col-sm-9">@Model.CancelReason</dd> }
 </dl>
-<h6>Matched to invoices</h6>
+<div class="section-title"><i class="bi bi-link-45deg"></i> Matched to invoices</div>
 <table class="table table-sm w-auto">
     <thead><tr><th>Invoice</th><th class="text-end">Amount</th><th>Applied</th></tr></thead>
     <tbody>

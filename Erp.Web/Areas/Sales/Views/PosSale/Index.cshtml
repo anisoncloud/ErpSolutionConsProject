@@ -2,15 +2,16 @@
 @{
     Layout = "_Layout";
     ViewData["Title"] = "POS sales";
+    ViewData["Icon"] = "bi-basket";
+    ViewData["Subtitle"] = "Every sale made at a till. Sales whose price or VAT differed from the rules are flagged for review.";
 }
-<h5>POS sales</h5>
-<hr />
-<form method="get" class="row g-2 mb-3" style="max-width:50rem">
-    <div class="col-md-6"><input name="term" value="@ViewBag.Term" class="form-control" placeholder="Number, receipt, customer or phone" /></div>
-    <div class="col-auto form-check mt-2 ms-2">
+<partial name="_ListHeader" model='Html.Raw($"<a class=\"btn btn-primary\" target=\"_blank\" href=\"{Url.Action("Index", "Pos")}\"><i class=\"bi bi-shop\"></i> Open the till</a>")' />
+<form method="get" class="filter-bar">
+    <div class="input-icon grow"><i class="bi bi-search"></i><input name="term" value="@ViewBag.Term" class="form-control" placeholder="Number, receipt, customer or phone" /></div>
+    <div class="form-check">
         <input type="checkbox" name="review" value="true" class="form-check-input" id="review" checked="@((bool)ViewBag.Review)" />
         <label class="form-check-label" for="review">Flagged for review only</label>
     </div>
-    <div class="col-auto"><button class="btn btn-outline-primary">Search</button></div>
+    <button class="btn btn-outline-secondary">Search</button>
 </form>
 <partial name="_PosSaleTable" model="Model" />

@@ -95,6 +95,15 @@ Built against `Erp.Modules.Sales-Development-Prompt.md` (read-only spec). After 
 
 ## Change log (newest first)
 
+### 2026-12-07 (UI refresh: Sales pages, branch `ui-refresh`)
+- The look changed, nothing else: no behaviour, routes, form field names or element ids changed, and there is no migration.
+- List pages: a page header (icon, title, one-line help, actions on the right), a search and filter bar, bold document numbers, `dd MMM yyyy` dates, soft status badges, and an empty state with an icon. The old `max-width` filter rows are gone.
+- New shared partial `Shared/_ListHeader.cshtml`. `_Alerts` now shows icons.
+- Details pages: a larger title row with the status badge, the facts in a soft panel, items with a totals card (`_DocumentTotals`), and related deliveries, invoices, payments and credits as a list. An invoice shows a paid-progress bar. The customer page has an avatar header with its actions.
+- Forms: a page header, section titles with icons, and an action bar with Save/Cancel. Settings is grouped into ledger accounts, orders and the point of sale.
+- The till (`Pos/Index`, `pos-till.css`): a dark bar, card panels, a product search with a scanner icon, a cart card with a large total and a Pay button, and a payment table with method icons. Every element id that `pos-till.js` uses is kept.
+- Styles live in `wwwroot/css/site.css` (list, document and form blocks; softer `btn-warning`, `btn-success` and `btn-info`).
+
 ### 2026-12-07 (slice 9: tests, README, offline design note)
 - Tests filling the spec's list (`Testing & quality`):
   - `SalesPostingBuilderTests.cs` (new, 4): journals balance per account; cost of sales both ways; the till voucher groups income by account and VAT code with VAT as charged; a code charged at two rates goes at its effective rate, empty lines are left out, VAT on nothing is refused.

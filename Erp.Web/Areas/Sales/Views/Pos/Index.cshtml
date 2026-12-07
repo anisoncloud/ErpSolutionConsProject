@@ -8,23 +8,24 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>POS</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/lib/bootstrap-icons/font/bootstrap-icons.min.css" />
     <link rel="stylesheet" href="~/css/pos-slip.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/pos-till.css" asp-append-version="true" />
 </head>
-<body>
+<body class="pos">
     @Html.AntiForgeryToken()
-    <nav class="navbar navbar-dark bg-dark px-3 py-1 no-print">
-        <span class="navbar-brand">POS <small id="terminal" class="text-secondary"></small> <small id="session-label" class="text-success"></small></span>
-        <div class="d-flex gap-2 align-items-center">
-            <span class="text-light small me-2" id="who"></span>
-            <button id="btn-return" class="btn btn-outline-light btn-sm d-none" title="Return (F7)">Return</button>
-            <button id="btn-x" class="btn btn-outline-light btn-sm d-none">X report</button>
-            <button id="btn-close" class="btn btn-outline-warning btn-sm d-none">Close session</button>
-            <button id="btn-sync" class="btn btn-outline-light btn-sm d-none" title="Download product and customer changes">Sync</button>
-            <a class="btn btn-outline-light btn-sm" asp-area="Sales" asp-controller="Dashboard" asp-action="Index">Back office</a>
+    <nav class="pos-bar no-print">
+        <span class="pos-brand"><span class="pos-brand-mark"><i class="bi bi-shop"></i></span> POS <small id="terminal" class="pos-terminal"></small> <small id="session-label" class="pos-session"></small></span>
+        <div class="d-flex gap-2 align-items-center flex-wrap">
+            <span class="pos-who" id="who"></span>
+            <button id="btn-return" class="btn btn-outline-light btn-sm d-none" title="Return (F7)"><i class="bi bi-arrow-return-left"></i> Return</button>
+            <button id="btn-x" class="btn btn-outline-light btn-sm d-none"><i class="bi bi-file-earmark-bar-graph"></i> X report</button>
+            <button id="btn-close" class="btn btn-outline-warning btn-sm d-none"><i class="bi bi-lock"></i> Close session</button>
+            <button id="btn-sync" class="btn btn-outline-light btn-sm d-none" title="Download product and customer changes"><i class="bi bi-arrow-repeat"></i> Sync</button>
+            <a class="btn btn-outline-light btn-sm" asp-area="Sales" asp-controller="Dashboard" asp-action="Index"><i class="bi bi-grid-1x2"></i> Back office</a>
         </div>
     </nav>
-    <main class="container-fluid py-2 no-print">
+    <main class="container-fluid pos-main no-print">
         <div id="message" class="alert d-none mb-2"></div>
         <div id="pending" class="alert alert-warning d-none mb-2">
             A sale was not confirmed by the server (<span id="pending-info"></span>).
@@ -34,7 +35,7 @@
         <!-- device not linked -->
         <section id="link" class="card pos-panel d-none">
             <div class="card-body">
-                <h5>This device is not linked to a terminal</h5>
+                <div class="pos-panel-icon"><i class="bi bi-link-45deg"></i></div><h5>This device is not linked to a terminal</h5>
                 <p class="mb-2">Device id: <code id="device"></code></p>
                 <div id="link-form" class="input-group d-none" style="max-width:28rem">
                     <select id="link-terminal" class="form-select"></select>
@@ -47,11 +48,11 @@
         <!-- no session -->
         <section id="open" class="card pos-panel d-none">
             <div class="card-body">
-                <h5>No session is open</h5>
+                <div class="pos-panel-icon"><i class="bi bi-cash-stack"></i></div><h5>No session is open</h5>
                 <div id="open-form" class="input-group" style="max-width:24rem">
                     <span class="input-group-text">Cash float</span>
                     <input id="float" class="form-control text-end" inputmode="decimal" value="0" />
-                    <button id="open-button" class="btn btn-success">Open session</button>
+                    <button id="open-button" class="btn btn-success"><i class="bi bi-unlock"></i> Open session</button>
                 </div>
                 <p id="open-ask" class="text-muted mb-0 d-none">Ask someone who manages sessions to open one.</p>
                 <div id="closed-result" class="d-none mt-3"></div>
@@ -61,7 +62,7 @@
         <!-- close session: blind count -->
         <section id="close" class="card pos-panel d-none">
             <div class="card-body">
-                <h5>Close session <span id="close-number"></span></h5>
+                <div class="pos-panel-icon"><i class="bi bi-lock"></i></div><h5>Close session <span id="close-number"></span></h5>
                 <p class="text-muted">Count the drawer and enter what is there. What was expected is shown after closing.</p>
                 <div class="row g-2" style="max-width:36rem">
                     <div class="col-4"><label class="form-label small">Cash</label><input id="count-cash" class="form-control text-end" inputmode="decimal" /></div>
@@ -69,7 +70,7 @@
                     <div class="col-4"><label class="form-label small">Mobile wallet</label><input id="count-wallet" class="form-control text-end" inputmode="decimal" /></div>
                     <div class="col-12"><input id="count-notes" class="form-control" maxlength="500" placeholder="Notes (optional)" /></div>
                     <div class="col-12 d-flex gap-2">
-                        <button id="close-button" class="btn btn-danger">Close session</button>
+                        <button id="close-button" class="btn btn-danger"><i class="bi bi-lock"></i> Close session</button>
                         <button class="btn btn-outline-secondary" data-back>Back to selling</button>
                     </div>
                 </div>
@@ -79,7 +80,7 @@
         <!-- return -->
         <section id="return" class="card pos-panel d-none">
             <div class="card-body">
-                <h5>Return goods</h5>
+                <div class="pos-panel-icon"><i class="bi bi-arrow-return-left"></i></div><h5>Return goods</h5>
                 <div class="input-group mb-2" style="max-width:26rem">
                     <input id="return-receipt" class="form-control" placeholder="Receipt number, e.g. T01-000123" />
                     <button id="return-find" class="btn btn-outline-primary">Find</button>
@@ -99,7 +100,7 @@
                         </div>
                         <div class="col-md-7"><input id="return-reason" class="form-control" maxlength="300" placeholder="Reason" /></div>
                         <div class="col-12 d-flex gap-2">
-                            <button id="return-button" class="btn btn-danger">Take back and refund</button>
+                            <button id="return-button" class="btn btn-danger"><i class="bi bi-arrow-counterclockwise"></i> Take back and refund</button>
                             <button class="btn btn-outline-secondary" data-back>Back to selling</button>
                         </div>
                     </div>
@@ -111,17 +112,20 @@
         <section id="sell" class="d-none">
             <div class="row g-2">
                 <div class="col-lg-5">
-                    <input id="search" class="form-control form-control-lg" placeholder="Scan or search a product (F2)" autocomplete="off" />
-                    <div id="results" class="list-group pos-results mt-1"></div>
+                    <div class="pos-card">
+                    <div class="pos-search"><i class="bi bi-upc-scan"></i><input id="search" class="form-control form-control-lg" placeholder="Scan or search a product (F2)" autocomplete="off" /></div>
+                    <div id="results" class="list-group list-group-flush pos-results mt-2"></div>
+                    </div>
                 </div>
                 <div class="col-lg-7">
+                    <div class="pos-card">
                     <div class="d-flex gap-2 mb-2 align-items-center">
                         <div class="position-relative flex-grow-1">
-                            <input id="customer" class="form-control" placeholder="Customer: walk-in (type name, phone or code)" autocomplete="off" />
+                            <i class="bi bi-person pos-field-icon"></i><input id="customer" class="form-control ps-5" placeholder="Customer: walk-in (type name, phone or code)" autocomplete="off" />
                             <div id="customer-results" class="list-group pos-dropdown"></div>
                         </div>
-                        <button id="customer-clear" class="btn btn-outline-secondary btn-sm" title="Back to walk-in">Walk-in</button>
-                        <button id="customer-add" class="btn btn-outline-success btn-sm d-none">New customer</button>
+                        <button id="customer-clear" class="btn btn-outline-secondary btn-sm" title="Back to walk-in"><i class="bi bi-person-walking"></i> Walk-in</button>
+                        <button id="customer-add" class="btn btn-outline-success btn-sm d-none"><i class="bi bi-person-plus"></i> New customer</button>
                     </div>
                     <div id="quick-add" class="card card-body mb-2 d-none">
                         <div class="row g-2">
@@ -136,19 +140,20 @@
                             <button id="qa-anyway" class="btn btn-outline-warning btn-sm">Add a new one anyway</button>
                         </div>
                     </div>
-                    <table class="table table-sm align-middle bg-white pos-cart">
+                    <table class="table align-middle pos-cart">
                         <thead><tr><th>Item</th><th style="width:6.5rem">Qty</th><th class="text-end">Price</th><th style="width:6.5rem">Discount</th><th class="text-end">Total</th><th></th></tr></thead>
                         <tbody id="cart"></tbody>
                     </table>
-                    <div class="d-flex justify-content-between align-items-end">
+                    <div class="pos-checkout">
                         <div class="small text-muted" id="vat-summary"></div>
                         <div class="text-end">
                             <div class="pos-total">Total <span id="total">0.00</span></div>
                             <div class="d-flex gap-2 justify-content-end mt-1">
-                                <button id="clear" class="btn btn-outline-secondary">Clear</button>
-                                <button id="pay" class="btn btn-success btn-lg">Pay (F9)</button>
+                                <button id="clear" class="btn btn-outline-secondary btn-lg"><i class="bi bi-x-lg"></i> Clear</button>
+                                <button id="pay" class="btn btn-success btn-lg pos-pay"><i class="bi bi-credit-card"></i> Pay <kbd>F9</kbd></button>
                             </div>
                         </div>
+                    </div>
                     </div>
                 </div>
             </div>
@@ -157,19 +162,19 @@
         <!-- payment -->
         <section id="payment" class="card pos-panel d-none">
             <div class="card-body">
-                <h5>Payment <span class="text-muted" id="pay-customer"></span></h5>
+                <div class="pos-panel-icon"><i class="bi bi-credit-card"></i></div><h5>Payment <span class="text-muted" id="pay-customer"></span></h5>
                 <div class="pos-total mb-2">To pay <span id="pay-total"></span></div>
-                <table class="table table-sm w-auto align-middle">
+                <table class="table w-auto align-middle pos-pay-table">
                     <tbody>
-                        <tr><td>Cash received</td><td><input id="pay-cash" class="form-control text-end" inputmode="decimal" /></td><td></td></tr>
-                        <tr><td>Card</td><td><input id="pay-card" class="form-control text-end" inputmode="decimal" /></td><td><input id="pay-card-ref" class="form-control" placeholder="Slip / last 4" maxlength="60" /></td></tr>
-                        <tr><td>Mobile wallet</td><td><input id="pay-wallet" class="form-control text-end" inputmode="decimal" /></td><td><input id="pay-wallet-ref" class="form-control" placeholder="Transaction id" maxlength="60" /></td></tr>
-                        <tr id="pay-credit-row"><td>On credit</td><td><input id="pay-credit" class="form-control text-end" inputmode="decimal" /></td><td class="small text-muted">owed by the customer</td></tr>
+                        <tr><td><i class="bi bi-cash"></i> Cash received</td><td><input id="pay-cash" class="form-control text-end" inputmode="decimal" /></td><td></td></tr>
+                        <tr><td><i class="bi bi-credit-card-2-front"></i> Card</td><td><input id="pay-card" class="form-control text-end" inputmode="decimal" /></td><td><input id="pay-card-ref" class="form-control" placeholder="Slip / last 4" maxlength="60" /></td></tr>
+                        <tr><td><i class="bi bi-phone"></i> Mobile wallet</td><td><input id="pay-wallet" class="form-control text-end" inputmode="decimal" /></td><td><input id="pay-wallet-ref" class="form-control" placeholder="Transaction id" maxlength="60" /></td></tr>
+                        <tr id="pay-credit-row"><td><i class="bi bi-journal-text"></i> On credit</td><td><input id="pay-credit" class="form-control text-end" inputmode="decimal" /></td><td class="small text-muted">owed by the customer</td></tr>
                     </tbody>
                 </table>
                 <div class="pos-total mb-2" id="pay-change"></div>
                 <div class="d-flex gap-2">
-                    <button id="pay-complete" class="btn btn-success btn-lg">Complete sale</button>
+                    <button id="pay-complete" class="btn btn-success btn-lg"><i class="bi bi-check2-circle"></i> Complete sale</button>
                     <button class="btn btn-outline-secondary" data-back>Back</button>
                 </div>
             </div>

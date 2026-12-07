@@ -4,14 +4,13 @@
     ViewData["Title"] = Model.Number;
     var sales = (List<Erp.Modules.Sales.DTOs.PosSaleListDto>)ViewBag.Sales;
 }
-<div class="d-flex align-items-center mb-2">
+<div class="d-flex align-items-center mb-2 doc-head">
     <h5 class="mb-0">POS session @Model.Number <span class="badge text-bg-secondary">@Model.Status</span></h5>
     <div class="ms-auto d-flex gap-2">
         <a class="btn btn-outline-primary btn-sm" asp-controller="Pos" asp-action="Report" asp-route-id="@Model.Id" target="_blank">@(Model.Status == "Closed" ? "Z report" : "X report")</a>
-        <a class="btn btn-outline-secondary btn-sm" asp-action="Index">Back</a>
+        <a class="btn btn-outline-secondary btn-sm" asp-action="Index"><i class="bi bi-arrow-left"></i> Back</a>
     </div>
 </div>
-<hr />
 <dl class="row" style="max-width:52rem">
     <dt class="col-sm-3">Terminal</dt><dd class="col-sm-9">@Model.Terminal</dd>
     <dt class="col-sm-3">Opened</dt><dd class="col-sm-9">@Model.OpenedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm") by @Model.OpenedBy, float @Model.OpeningFloat.ToString("N2")</dd>
@@ -21,7 +20,7 @@
 </dl>
 @if (Model.Counts.Count > 0)
 {
-    <h6>Cash count</h6>
+    <div class="section-title"><i class="bi bi-cash-stack"></i> Cash count</div>
     <table class="table table-sm w-auto">
         <thead><tr><th>Method</th><th class="text-end">Expected</th><th class="text-end">Counted</th><th class="text-end">Over / short</th></tr></thead>
         <tbody>
@@ -33,5 +32,5 @@
         <tfoot><tr><th colspan="3" class="text-end">Total</th><th class="text-end">@Model.Difference.ToString("N2")</th></tr></tfoot>
     </table>
 }
-<h6>Sales</h6>
+<div class="section-title"><i class="bi bi-basket"></i> Sales</div>
 <partial name="_PosSaleTable" model="sales" />

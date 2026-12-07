@@ -3,9 +3,7 @@
     Layout = "_Layout";
     ViewData["Title"] = "Match an advance";
 }
-<h5>Match @Model.ReceiptNumber to invoices <span class="text-muted">@Model.CustomerName</span></h5>
-<p class="text-muted small">Advance left: @Model.Unallocated.ToString("N2"). The amounts suggested pay the oldest due invoices first; change them as needed. Matches are applied today.</p>
-<hr />
+<div class="page-header"><div><h1 class="page-title">Match @Model.ReceiptNumber to invoices <span class="text-muted fw-normal fs-6">@Model.CustomerName</span></h1><p class="page-subtitle text-muted">Advance left: @Model.Unallocated.ToString("N2"). The amounts suggested pay the oldest due invoices first; change them as needed. Matches are applied today.</p></div></div>
 <partial name="_Alerts" />
 <form method="post" asp-action="Match" asp-route-id="@Model.ReceiptId" style="max-width:52rem">
     <table class="table table-sm align-middle">

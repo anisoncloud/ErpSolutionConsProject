@@ -1,20 +1,20 @@
 @model List<Erp.Modules.Sales.DTOs.PosSaleListDto>
-<table class="table table-sm table-hover align-middle">
+<table class="table table-hover align-middle">
     <thead><tr><th>Number</th><th>Receipt</th><th>Terminal</th><th>Sold</th><th>Customer</th><th class="text-end">Total</th><th class="text-end">On credit</th><th></th></tr></thead>
     <tbody>
     @foreach (var s in Model)
     {
         <tr>
-            <td><a asp-controller="PosSale" asp-action="Details" asp-route-id="@s.Id">@s.Number</a></td>
-            <td>@s.ReceiptNumber</td>
+            <td><a class="doc-no" asp-controller="PosSale" asp-action="Details" asp-route-id="@s.Id">@s.Number</a></td>
+            <td class="text-nowrap"><code class="text-body">@s.ReceiptNumber</code></td>
             <td>@s.Terminal</td>
-            <td>@s.SoldAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
+            <td class="muted-date">@s.SoldAt.ToLocalTime().ToString("dd MMM yyyy HH:mm")</td>
             <td>@s.Customer</td>
-            <td class="text-end">@s.Total.ToString("N2")</td>
+            <td class="text-end fw-semibold">@s.Total.ToString("N2")</td>
             <td class="text-end">@(s.Credit == 0 ? "" : s.Credit.ToString("N2"))</td>
-            <td>@if (s.NeedsReview) { <span class="badge text-bg-warning">review</span> }</td>
+            <td>@if (s.NeedsReview) { <span class="badge text-bg-warning"><i class="bi bi-flag-fill"></i> Review</span> }</td>
         </tr>
     }
-    @if (Model.Count == 0) { <tr><td colspan="8" class="text-muted">No sales.</td></tr> }
+    @if (Model.Count == 0) { <tr><td colspan="8" class="empty-state"><i class="bi bi-basket"></i>No sales.</td></tr> }
     </tbody>
 </table>
