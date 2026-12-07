@@ -15,11 +15,13 @@ namespace Erp.Web.Areas.Sales.Controllers
         private const int BlankRows = 3;
         private readonly ISalesOrderService _orders;
         private readonly IPricingService _pricing;
+        private readonly IDeliveryService _deliveries;
 
-        public OrderController(ISalesOrderService orders, IPricingService pricing)
+        public OrderController(ISalesOrderService orders, IPricingService pricing, IDeliveryService deliveries)
         {
             _orders = orders;
             _pricing = pricing;
+            _deliveries = deliveries;
         }
 
         [HttpGet]
@@ -34,8 +36,14 @@ namespace Erp.Web.Areas.Sales.Controllers
         public async Task<IActionResult> Details(int id)
         {
             var dto = await _orders.GetAsync(id);
-            return dto is null ? NotFound() : View(dto);
+            if (dto is null) return NotFound();
+            ViewBag.Deliveries = await _deliveries.ListForOrderAsync(id);
+            ViewBag.StockAvailable = _deliveries.Available;
+            return View(dto);
         }
+
+        [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = SalesPermissions.OrderManage)]
+        public Task<IActionResult> Close(int id, string reason) => Act(id, () => _deliveries.CloseOrderAsync(id, reason), "Order closed: the rest will not be delivered.");
 
         [HttpGet, Authorize(Policy = SalesPermissions.OrderManage)]
         public async Task<IActionResult> Create(int? customerId)

@@ -20,16 +20,20 @@
             <input type="checkbox" name="IsActive" value="true" class="form-check-input" checked="@editing.IsActive" />
             <input type="hidden" name="IsActive" value="false" /><label class="form-check-label">Active</label>
         </div>
+        <div class="col-auto form-check pt-2 ms-2">
+            <input type="checkbox" name="AllowNegativeSales" value="true" class="form-check-input" id="negSales" checked="@editing.AllowNegativeSales" />
+            <input type="hidden" name="AllowNegativeSales" value="false" /><label class="form-check-label" for="negSales">Sales may go below zero</label>
+        </div>
         <div class="col-auto"><button class="btn btn-primary">@(editing.Id == 0 ? "Add" : "Save")</button></div>
     </form>
 }
 <table class="table table-sm table-hover align-middle" style="max-width:56rem">
-    <thead><tr><th>Code</th><th>Name</th><th>Address</th><th>Status</th><th></th></tr></thead>
+    <thead><tr><th>Code</th><th>Name</th><th>Address</th><th>Status</th><th>Sales below zero</th><th></th></tr></thead>
     <tbody>
     @foreach (var w in Model)
     {
         <tr class="@(w.IsActive ? "" : "text-muted")">
-            <td>@w.Code</td><td>@w.Name</td><td>@w.Address</td><td>@(w.IsActive ? "Active" : "Inactive")</td>
+            <td>@w.Code</td><td>@w.Name</td><td>@w.Address</td><td>@(w.IsActive ? "Active" : "Inactive")</td><td>@(w.AllowNegativeSales ? "Allowed" : "Refused")</td>
             <td class="text-end">
                 <a class="btn btn-outline-secondary btn-sm p-1" asp-controller="Stock" asp-action="Index" asp-route-warehouseId="@w.Id">Stock</a>
                 @if (canManage) { <a class="btn btn-warning btn-sm p-1" asp-action="Index" asp-route-edit="@w.Id">Edit</a> }

@@ -78,7 +78,7 @@ namespace Erp.Modules.Sales.Services
             var dto = await DocumentViews.MapAsync(_uow, o, o.Lines, StatusText.Of(o));
             dto.ExpectedDate = o.ExpectedDate; dto.PaymentTermsDays = o.PaymentTermsDays; dto.DeliveryAddress = o.DeliveryAddress;
             dto.CustomerReference = o.CustomerReference; dto.QuotationId = o.QuotationId; dto.ApprovedBy = o.ApprovedBy; dto.ApprovedAt = o.ApprovedAt;
-            dto.RejectionReason = o.RejectionReason; dto.CancelReason = o.CancelReason;
+            dto.RejectionReason = o.RejectionReason; dto.CancelReason = o.CancelReason; dto.CloseReason = o.CloseReason;
             if (o.QuotationId is int qid)
                 dto.QuotationNumber = await _uow.Quotations.Query().AsNoTracking().Where(q => q.Id == qid).Select(q => q.Number).FirstOrDefaultAsync();
             return dto;

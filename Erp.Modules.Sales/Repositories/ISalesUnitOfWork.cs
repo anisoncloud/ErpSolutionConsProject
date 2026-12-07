@@ -11,5 +11,6 @@ namespace Erp.Modules.Sales.Repositories
         IGenericRepository<CustomerPrice> CustomerPrices { get; }
         IGenericRepository<Quotation> Quotations { get; }
         IGenericRepository<SalesOrder> SalesOrders { get; }
+        IGenericRepository<Delivery> Deliveries { get; }
     }
 }

@@ -6,7 +6,10 @@
     ViewData["Title"] = Model.Number;
     var canManage = (await Auth.AuthorizeAsync(User, SalesPermissions.OrderManage)).Succeeded;
     var canApprove = (await Auth.AuthorizeAsync(User, SalesPermissions.OrderApprove)).Succeeded;
+    var canDeliver = (await Auth.AuthorizeAsync(User, SalesPermissions.DeliveryPost)).Succeeded && (bool)ViewBag.StockAvailable;
+    var deliveries = (List<Erp.Modules.Sales.DTOs.DeliveryRefDto>)ViewBag.Deliveries;
     var s = Model.Status;
+    var toDeliver = Model.Lines.Any(l => l.Kind != Erp.Core.Contracts.Inventory.CatalogItemKind.Service && l.DeliveredQuantity < l.Quantity);
     ViewData["IsOrder"] = true;
 }
 <div class="d-flex align-items-center mb-2">
@@ -21,6 +24,10 @@
         @if (canApprove && s == "Submitted")
         {
             <form asp-action="Approve" method="post" class="d-inline"><input type="hidden" name="id" value="@Model.Id" /><button class="btn btn-success btn-sm">Approve</button></form>
+        }
+        @if (canDeliver && s is "Approved" or "Partly delivered" && toDeliver)
+        {
+            <a class="btn btn-success btn-sm" asp-controller="Delivery" asp-action="Create" asp-route-orderId="@Model.Id">Deliver goods</a>
         }
     </div>
 </div>
@@ -40,15 +47,34 @@
     @if (Model.QuotationId != null) { <dt class="col-sm-3">Quotation</dt><dd class="col-sm-9"><a asp-controller="Quotation" asp-action="Details" asp-route-id="@Model.QuotationId">@Model.QuotationNumber</a></dd> }
     @if (!string.IsNullOrEmpty(Model.RejectionReason) && s == "Draft") { <dt class="col-sm-3">Sent back</dt><dd class="col-sm-9 text-danger">@Model.RejectionReason</dd> }
     @if (s == "Cancelled") { <dt class="col-sm-3">Cancelled because</dt><dd class="col-sm-9">@Model.CancelReason</dd> }
+    @if (s == "Closed") { <dt class="col-sm-3">Closed because</dt><dd class="col-sm-9">@Model.CloseReason</dd> }
 </dl>
 <partial name="_DocumentTotals" model="Model" view-data="ViewData" />
-<div class="form-text mb-3">Deliveries and invoices come in a later version.</div>
+<div class="form-text mb-3">Services are invoiced, not delivered. Invoices come in a later version.</div>
+@if (deliveries.Count > 0)
+{
+    <h6>Deliveries</h6>
+    <ul class="list-unstyled">
+        @foreach (var d in deliveries)
+        {
+            <li><a asp-controller="Delivery" asp-action="Details" asp-route-id="@d.Id">@d.Number</a> <span class="text-muted">@d.DeliveryDate.ToString("yyyy-MM-dd")</span> <span class="badge text-bg-light border">@d.Status</span></li>
+        }
+    </ul>
+}
 @if (canApprove && s == "Submitted")
 {
     <form asp-action="Reject" method="post" class="d-flex gap-2 mt-3" style="max-width:36rem">
         <input type="hidden" name="id" value="@Model.Id" />
         <input name="reason" class="form-control form-control-sm" placeholder="Reason for sending it back" />
         <button class="btn btn-outline-danger btn-sm text-nowrap">Send back</button>
+    </form>
+}
+@if (canManage && s is "Approved" or "Partly delivered" && toDeliver)
+{
+    <form asp-action="Close" method="post" class="d-flex gap-2 mt-3" style="max-width:36rem" onsubmit="return confirm('Close this order? What is left will not be delivered.')">
+        <input type="hidden" name="id" value="@Model.Id" />
+        <input name="reason" class="form-control form-control-sm" placeholder="Why the rest will not be delivered" />
+        <button class="btn btn-outline-secondary btn-sm text-nowrap">Close short</button>
     </form>
 }
 @if (canManage && s is "Draft" or "Submitted" or "Approved")

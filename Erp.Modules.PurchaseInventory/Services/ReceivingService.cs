@@ -247,9 +247,12 @@ namespace Erp.Modules.PurchaseInventory.Services
 
                     // One order line per product, so each balance is touched once per receipt.
                     var balance = await StockLedger.BalanceAsync(_uow, line.ProductId, grn.WarehouseId, by);
+                    var correction = balance.ShortfallCorrection(line.AcceptedQuantity, Math.Round(line.AcceptedQuantity * line.UnitCost, 2, MidpointRounding.AwayFromZero));
                     var value = balance.Receive(line.AcceptedQuantity, line.UnitCost);
                     await StockLedger.RecordAsync(_uow, balance, StockMovementType.Receipt, grn.ReceiptDate,
                         line.AcceptedQuantity, line.UnitCost, value, grn.Id, grn.Number, by);
+                    // Goods sold while the stock was below zero now get their real cost.
+                    await StockLedger.CorrectShortfallAsync(_uow, balance, correction, grn.ReceiptDate, grn.Id, grn.Number, by);
                 }
                 return grn.Id;
             });

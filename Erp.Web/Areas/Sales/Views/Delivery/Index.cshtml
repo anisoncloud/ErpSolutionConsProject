@@ -1,0 +1,38 @@
+@model List<Erp.Modules.Sales.DTOs.DeliveryListItemDto>
+@using Erp.Modules.Sales.Entities
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Deliveries";
+    var status = (DeliveryStatus?)ViewBag.Status;
+}
+<h5>Deliveries</h5>
+<p class="text-muted small mb-2">A delivery is made from an approved sales order (open the order and choose "Deliver goods").</p>
+<hr />
+<partial name="_Alerts" />
+<form method="get" class="row g-2 mb-3" style="max-width:60rem">
+    <div class="col-md-4"><input name="term" value="@ViewBag.Term" class="form-control" placeholder="Number, order or customer" /></div>
+    <div class="col-md-3">
+        <select name="status" class="form-select">
+            <option value="">Any status</option>
+            @foreach (var s in Enum.GetValues<DeliveryStatus>()) { <option value="@s" selected="@(s == status)">@s</option> }
+        </select>
+    </div>
+    <div class="col-auto"><button class="btn btn-outline-primary">Search</button></div>
+</form>
+<table class="table table-sm table-hover align-middle">
+    <thead><tr><th>Number</th><th>Date</th><th>Order</th><th>Customer</th><th>Warehouse</th><th>Status</th></tr></thead>
+    <tbody>
+    @foreach (var d in Model)
+    {
+        <tr>
+            <td><a asp-action="Details" asp-route-id="@d.Id">@d.Number</a></td>
+            <td>@d.DeliveryDate.ToString("yyyy-MM-dd")</td>
+            <td><a asp-controller="Order" asp-action="Details" asp-route-id="@d.SalesOrderId">@d.OrderNumber</a></td>
+            <td>@d.CustomerName</td>
+            <td>@d.WarehouseName</td>
+            <td><span class="badge text-bg-light border">@d.Status</span></td>
+        </tr>
+    }
+    @if (Model.Count == 0) { <tr><td colspan="6" class="text-muted">No deliveries.</td></tr> }
+    </tbody>
+</table>

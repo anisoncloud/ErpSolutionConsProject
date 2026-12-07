@@ -9,7 +9,9 @@ namespace Erp.Modules.Sales.Data
         IEntityTypeConfiguration<Quotation>,
         IEntityTypeConfiguration<QuotationLine>,
         IEntityTypeConfiguration<SalesOrder>,
-        IEntityTypeConfiguration<SalesOrderLine>
+        IEntityTypeConfiguration<SalesOrderLine>,
+        IEntityTypeConfiguration<Delivery>,
+        IEntityTypeConfiguration<DeliveryLine>
     {
         private const string Schema = SalesConfiguration.Schema;
 
@@ -74,6 +76,7 @@ namespace Erp.Modules.Sales.Data
             b.Property(x => x.CustomerReference).HasMaxLength(60);
             b.Property(x => x.RejectionReason).HasMaxLength(300);
             b.Property(x => x.CancelReason).HasMaxLength(300);
+            b.Property(x => x.CloseReason).HasMaxLength(300);
             b.Ignore(x => x.IsOpen);
             b.HasOne<Quotation>().WithMany().HasForeignKey(x => x.QuotationId).OnDelete(DeleteBehavior.Restrict);
             b.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.SalesOrderId).OnDelete(DeleteBehavior.Cascade);
@@ -91,6 +94,46 @@ namespace Erp.Modules.Sales.Data
             b.Property(x => x.DeliveredQuantity).HasPrecision(18, 4);
             b.Property(x => x.InvoicedQuantity).HasPrecision(18, 4);
             b.Property(x => x.RowVersion).IsRowVersion();
+        }
+
+        public void Configure(EntityTypeBuilder<Delivery> b)
+        {
+            b.ToTable("Delivery", Schema);
+            b.Property(x => x.Number).HasMaxLength(30).IsRequired();
+            b.Property(x => x.DeliveryDate).HasColumnType("date");
+            b.Property(x => x.StockDate).HasColumnType("date");
+            b.Property(x => x.ReverseStockDate).HasColumnType("date");
+            b.Property(x => x.Notes).HasMaxLength(1000);
+            b.Property(x => x.PostedBy).HasMaxLength(256);
+            b.Property(x => x.ReversedBy).HasMaxLength(256);
+            b.Property(x => x.CancelReason).HasMaxLength(300);
+            b.Property(x => x.ReverseReason).HasMaxLength(300);
+            b.Property(x => x.RowVersion).IsRowVersion();
+            b.Ignore(x => x.TotalCost);
+            b.HasIndex(x => x.Number).IsUnique();
+            b.HasIndex(x => x.SalesOrderId);
+            // The warehouse is a soft link (Purchase & Inventory).
+            b.HasIndex(x => x.WarehouseId);
+            b.HasOne<SalesOrder>().WithMany().HasForeignKey(x => x.SalesOrderId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+            b.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.DeliveryId).OnDelete(DeleteBehavior.Cascade);
+            b.Navigation(x => x.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
+        }
+
+        public void Configure(EntityTypeBuilder<DeliveryLine> b)
+        {
+            b.ToTable("DeliveryLine", Schema, t =>
+            {
+                t.HasCheckConstraint("CK_DeliveryLine_Quantity", "[Quantity] > 0");
+                t.HasCheckConstraint("CK_DeliveryLine_Cost", "[Cost] >= 0");
+            });
+            b.Property(x => x.ProductCode).HasMaxLength(40).IsRequired();
+            b.Property(x => x.ProductName).HasMaxLength(150).IsRequired();
+            b.Property(x => x.UnitCode).HasMaxLength(20).IsRequired();
+            b.Property(x => x.Quantity).HasPrecision(18, 4);
+            b.Property(x => x.Cost).HasPrecision(18, 2);
+            b.HasIndex(x => x.SalesOrderLineId);
+            b.HasOne<SalesOrderLine>().WithMany().HasForeignKey(x => x.SalesOrderLineId).OnDelete(DeleteBehavior.Restrict);
         }
     }
 }

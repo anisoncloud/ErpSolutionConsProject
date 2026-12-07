@@ -4,6 +4,17 @@ namespace Erp.Core.Contracts.Accounting
     public record SalesTaxCodeDto(int Id, string Code, string Name, decimal RatePercent);
 
     /// <summary>
+    /// Sending Sales' entries to Accounting as <b>draft</b> vouchers, idempotent by source module + key, and reading their state live
+    /// (as <see cref="IPurchaseAccountingGateway"/> does). Refusals come as <see cref="AccountingRejectedException"/>.
+    /// </summary>
+    public interface ISalesPostingGateway
+    {
+        Task<SystemVoucherResult> CreateDraftJournalAsync(SystemVoucherRequest request);
+        /// <summary>The vouchers that exist (not deleted) for these source keys, by key.</summary>
+        Task<IReadOnlyDictionary<string, SystemVoucherResult>> FindAsync(string sourceModule, IReadOnlyCollection<string> sourceKeys);
+    }
+
+    /// <summary>
     /// What Sales needs from Accounting. Like <see cref="IPurchaseAccountingGateway"/>, anything it will create later is a draft voucher
     /// that still goes through Accounting's approval and posting. Reuses <see cref="PostingAccountDto"/> for the accounts it may post to.
     /// </summary>

@@ -106,6 +106,7 @@ namespace Erp.Modules.Sales.DTOs
         public DateTime? ApprovedAt { get; set; }
         public string? RejectionReason { get; set; }
         public string? CancelReason { get; set; }
+        public string? CloseReason { get; set; }
     }
 
     public class DocumentListItemDto

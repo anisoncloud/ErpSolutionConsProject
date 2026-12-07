@@ -85,6 +85,8 @@ namespace Erp.Modules.PurchaseInventory.Data
             b.Property(x => x.BalanceQuantity).HasPrecision(18, 4);
             b.Property(x => x.BalanceValue).HasPrecision(18, 2);
             b.Property(x => x.ReferenceNumber).HasMaxLength(30).IsRequired();
+            b.Property(x => x.SourceKey).HasMaxLength(80);
+            b.HasIndex(x => x.SourceKey).IsUnique().HasFilter("[SourceKey] IS NOT NULL");
             b.HasIndex(x => new { x.ProductId, x.WarehouseId, x.Id });
             b.HasIndex(x => x.Date);
             b.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);

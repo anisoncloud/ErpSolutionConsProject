@@ -32,7 +32,7 @@ namespace Erp.Modules.PurchaseInventory.Services
             var q = _uow.Warehouses.Query().AsNoTracking().Where(w => !w.IsDeleted);
             if (activeOnly) q = q.Where(w => w.IsActive);
             return await q.OrderBy(w => w.Code)
-                .Select(w => new WarehouseDto { Id = w.Id, Code = w.Code, Name = w.Name, Address = w.Address, IsActive = w.IsActive }).ToListAsync();
+                .Select(w => new WarehouseDto { Id = w.Id, Code = w.Code, Name = w.Name, Address = w.Address, IsActive = w.IsActive, AllowNegativeSales = w.AllowNegativeSales }).ToListAsync();
         }
 
         public async Task<int> SaveWarehouseAsync(WarehouseDto dto)
@@ -64,6 +64,7 @@ namespace Erp.Modules.PurchaseInventory.Services
             warehouse.Name = name;
             warehouse.Address = string.IsNullOrWhiteSpace(dto.Address) ? null : dto.Address.Trim();
             warehouse.IsActive = dto.IsActive;
+            warehouse.AllowNegativeSales = dto.AllowNegativeSales;
             await _uow.SaveChangesAsync();
             return warehouse.Id;
         }

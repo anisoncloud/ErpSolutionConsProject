@@ -214,9 +214,12 @@ namespace Erp.Modules.PurchaseInventory.Services
                 foreach (var line in issue.Lines.OrderBy(l => l.Id))
                 {
                     var balance = await StockLedger.BalanceAsync(_uow, line.ProductId, issue.WarehouseId, by);
+                    // Sales may have taken the stock below zero since; the returned goods settle that shortfall.
+                    var correction = balance.ShortfallCorrection(line.Quantity, line.Value);
                     balance.PutBack(line.Quantity, line.Value);
                     await StockLedger.RecordAsync(_uow, balance, StockMovementType.IssueReversal, DateTime.Today,
                         line.Quantity, line.UnitCost, line.Value, issue.Id, issue.Number, by);
+                    await StockLedger.CorrectShortfallAsync(_uow, balance, correction, DateTime.Today, issue.Id, issue.Number, by);
                 }
                 return issue.Id;
             });
@@ -329,11 +332,13 @@ namespace Erp.Modules.PurchaseInventory.Services
                 {
                     var code = products[line.ProductId].Code;
                     var balance = await StockLedger.BalanceAsync(_uow, line.ProductId, adjustment.WarehouseId, by);
+                    var correction = 0m;
                     if (line.Quantity > 0)
                     {
                         // No cost given: value the added goods like the ones already there.
                         if (line.UnitCost == 0) line.UnitCost = balance.AverageCost;
                         if (line.UnitCost == 0) throw new PiDomainException($"Enter a unit cost for {code}: there is no stock to take an average from.");
+                        correction = balance.ShortfallCorrection(line.Quantity, Math.Round(line.Quantity * line.UnitCost, 2, MidpointRounding.AwayFromZero));
                         line.Value = balance.Receive(line.Quantity, line.UnitCost);
                     }
                     else
@@ -344,6 +349,7 @@ namespace Erp.Modules.PurchaseInventory.Services
                     }
                     await StockLedger.RecordAsync(_uow, balance, line.Quantity > 0 ? StockMovementType.AdjustmentIn : StockMovementType.AdjustmentOut,
                         adjustment.AdjustmentDate, line.Quantity, line.UnitCost, line.Value, adjustment.Id, adjustment.Number, by);
+                    await StockLedger.CorrectShortfallAsync(_uow, balance, correction, adjustment.AdjustmentDate, adjustment.Id, adjustment.Number, by);
                 }
                 return adjustment.Id;
             });

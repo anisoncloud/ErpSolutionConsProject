@@ -44,6 +44,11 @@ Same working rules as Accounting: update this file after every step (what was do
 
 ## Change log (newest first)
 
+### 2026-12-07 (for the Sales module: selling fields, catalog query, stock contract, negative stock)
+Catch-up entry: these Purchase & Inventory changes were made with Sales slices 3 and 5a (branch `sales-pos-spec`) and are described in full in `Erp.Modules.Sales-Progress.md`.
+- Slice 3 (commit `c47bfd8`): `Product.IsService`, `PriceIncludesVat`, `SalesVatCodeId` (form, details, list; VAT code checked through Accounting's sales gateway; price history row when the VAT-inclusive flag changes; migration `AddSalesPricing` marks existing non-stocked products as services). `ProductCatalogQuery` implements `Erp.Core/Contracts/Inventory/IProductCatalogQuery`.
+- Slice 5a (not committed yet): `SalesStockService` implements `IStockService` (sales issues and returns, idempotent by `StockMovement.SourceKey`, on the server's date, inside the caller's transaction). Sales may take a balance below zero where `Warehouse.AllowNegativeSales` (default on); PI's own issues and adjustments still cannot. `StockBalance.IssueForSale`, `ShortfallCorrection`/`ApplyCorrection`: goods arriving into negative stock (receipts, adjustments in, issue reversals, sales returns) write a `NegativeStockCorrection` movement that Sales posts to cost of goods sold. New movement types `SaleIssue`, `SaleReturn`, `NegativeStockCorrection` (stock card shows them). Migration `AddSalesDeliveries`. Tests: `Services/SalesStockTests.cs` (11).
+
 ### 2026-12-06 (migrations confirmed applied)
 - `dotnet ef migrations list` against the local database shows no pending migrations: `AddSupplierInvoiceAndPosting` and `AddSupplierDirectory` are applied (by the user, outside a Claude session; `database update` was not run). The directory rows copied from Accounting supplier parties have not been checked; open the supplier directory to confirm. Signed-in browser walkthrough still not done.
 

@@ -365,6 +365,58 @@ namespace Erp.Modules.Sales.Entities
             Touch(by);
         }
 
+        public string? CloseReason { get; private set; }
+
+        private SalesOrderLine Line(int lineId) =>
+            _lines.FirstOrDefault(l => l.Id == lineId) ?? throw new SalesDomainException("A line is not on this order.");
+
+        /// <summary>Goods of this order delivered (posting a delivery).</summary>
+        public void RegisterDelivery(int lineId, decimal quantity)
+        {
+            if (Status is not (SalesOrderStatus.Approved or SalesOrderStatus.PartiallyDelivered))
+                throw new SalesDomainException("Only an approved order that is not fully delivered can be delivered.");
+            var line = Line(lineId);
+            if (line.Kind == Core.Contracts.Inventory.CatalogItemKind.Service) throw new SalesDomainException($"{line.ProductCode} is a service: it is invoiced, not delivered.");
+            if (quantity <= 0) throw new SalesDomainException("A delivered quantity must be greater than zero.");
+            if (quantity > line.Quantity - line.DeliveredQuantity)
+                throw new SalesDomainException($"Only {line.Quantity - line.DeliveredQuantity:0.####} of {line.ProductCode} is still to deliver.");
+            line.DeliveredQuantity += quantity;
+            RefreshDeliveryStatus();
+        }
+
+        /// <summary>A delivery was reversed: its quantity is to deliver again, unless already invoiced.</summary>
+        public void ReverseDelivery(int lineId, decimal quantity)
+        {
+            if (Status is SalesOrderStatus.Cancelled) throw new SalesDomainException("The order is cancelled.");
+            var line = Line(lineId);
+            if (quantity > line.DeliveredQuantity) throw new SalesDomainException($"Only {line.DeliveredQuantity:0.####} of {line.ProductCode} was delivered.");
+            if (line.DeliveredQuantity - quantity < line.InvoicedQuantity)
+                throw new SalesDomainException($"{line.ProductCode} is already invoiced, so its delivery cannot be reversed. Cancel or credit the invoice first.");
+            line.DeliveredQuantity -= quantity;
+            RefreshDeliveryStatus();
+        }
+
+        /// <summary>Approved, partly delivered or delivered, from what the goods lines show. A closed order stays closed.</summary>
+        private void RefreshDeliveryStatus()
+        {
+            if (Status is not (SalesOrderStatus.Approved or SalesOrderStatus.PartiallyDelivered or SalesOrderStatus.Delivered)) return;
+            var goods = _lines.Where(l => l.Kind != Core.Contracts.Inventory.CatalogItemKind.Service).ToList();
+            if (goods.Count == 0) return;
+            Status = goods.All(l => l.DeliveredQuantity >= l.Quantity) ? SalesOrderStatus.Delivered
+                : goods.Any(l => l.DeliveredQuantity > 0) ? SalesOrderStatus.PartiallyDelivered
+                : SalesOrderStatus.Approved;
+        }
+
+        /// <summary>What is left of the goods lines will not be delivered.</summary>
+        public void Close(string reason, string? by)
+        {
+            if (Status is not (SalesOrderStatus.Approved or SalesOrderStatus.PartiallyDelivered))
+                throw new SalesDomainException("Only an approved or partly delivered order can be closed.");
+            CloseReason = DocumentRules.Reason(reason, "close the order");
+            Status = SalesOrderStatus.Closed;
+            Touch(by);
+        }
+
         /// <summary>Approved orders not cancelled or closed still commit the customer's credit.</summary>
         public bool IsOpen => Status is SalesOrderStatus.Approved or SalesOrderStatus.PartiallyDelivered or SalesOrderStatus.Delivered;
     }

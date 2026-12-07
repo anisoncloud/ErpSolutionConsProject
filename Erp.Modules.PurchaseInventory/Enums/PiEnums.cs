@@ -17,7 +17,15 @@ namespace Erp.Modules.PurchaseInventory.Enums
     /// <summary>Draft = delivered quantities recorded; Inspected = accepted and rejected decided; Posted = in stock and on the order.</summary>
     public enum GoodsReceiptStatus { Draft = 1, Inspected = 2, Posted = 3, Cancelled = 4, Reversed = 5 }
 
-    public enum StockMovementType { Receipt = 1, ReceiptReversal = 2, Issue = 3, IssueReversal = 4, AdjustmentIn = 5, AdjustmentOut = 6 }
+    /// <summary>
+    /// Sales issues and returns come from the Sales module through <c>IStockService</c>. A negative-stock correction has no quantity:
+    /// it is the cost difference settled when goods arrive for units that were sold while the balance was below zero.
+    /// </summary>
+    public enum StockMovementType
+    {
+        Receipt = 1, ReceiptReversal = 2, Issue = 3, IssueReversal = 4, AdjustmentIn = 5, AdjustmentOut = 6,
+        SaleIssue = 7, SaleReturn = 8, NegativeStockCorrection = 9
+    }
 
     public enum StockIssueStatus { Draft = 1, Posted = 2, Cancelled = 3, Reversed = 4 }
 

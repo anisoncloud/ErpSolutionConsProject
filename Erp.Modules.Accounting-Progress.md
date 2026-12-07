@@ -43,6 +43,13 @@ The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The so
 
 ## Change log (newest first)
 
+### 2026-12-07 (for the Sales module: gateway, customer parties, journals)
+Catch-up entry: these Accounting changes were made with Sales slices 1, 2 and 5a (branch `sales-pos-spec`) and are described in full in `Erp.Modules.Sales-Progress.md`.
+- Slice 1 (commit `5aebec6`): contract `ISalesAccountingGateway` in `Erp.Core/Contracts/Accounting/SalesAccountingContracts.cs` (postable accounts; active output VAT codes with a ledger account), implemented by `Services/SalesAccountingGateway.cs`.
+- Slice 2 (commit `e0f1a67`): `Party.SalesCustomerId` + `LinkSalesCustomer` (unique per company and kind when set; migration `AddSalesCustomerDirectory`); contract `ISalesCustomerPartyService` implemented by `Services/SalesCustomerPartyService.cs`: a Sales directory customer becomes an Accounting customer party on its first approved order (links the unlinked CRM party of the same company, or creates one on `DefaultReceivableControlAccountCode` / the only receivable control account); opens no transaction; audited `SalesCreate`, `SalesLink`, `SalesUpdate`.
+- Slice 5a (not committed yet): contract `ISalesPostingGateway` (draft journals through `IAccountingIntegrationService`, find by source key), also implemented by `SalesAccountingGateway` (now optionally takes `IAccountingIntegrationService`). Sales sends cost of goods sold and negative-stock cost corrections as draft journals (source module `Sales`).
+- Coming in Sales slice 5b (agreed with the user): a sales-invoice call that posts VAT **as Sales charged it** (amount per tax code), not recalculated by `TaxCalculator`.
+
 ### 2026-12-03 (suppliers created from purchase orders)
 - A supplier is now entered in the Purchase & Inventory supplier directory and becomes an Accounting supplier when its first purchase order is approved.
 - `Party.PurchaseSupplierId` (soft link to the directory supplier, unique per company and kind when set), `Party.LinkPurchaseSupplier`, and a generic `Party.ApplyContact` (CRM's `ApplyCrmContact` now calls it).

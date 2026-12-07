@@ -10,19 +10,25 @@ Built against `Erp.Modules.Sales-Development-Prompt.md` (read-only spec). After 
 | 2 | Customer directory, CRM link, promotion to Accounting customer | Done (migration `AddSalesCustomerDirectory` not yet applied; screens not tried in a browser) |
 | 3 | Item type, selling price, VAT code/inclusive flag, customer service prices, VAT calculator (stock contract moved to slice 5) | Done (migration `AddSalesPricing` not yet applied; screens not tried in a browser) |
 | 4 | Quotations and sales orders | Done (migration `AddSalesQuotationsOrders` not yet applied; screens not tried in a browser) |
-| 5 | Stock contract with negative stock, deliveries, invoices, receipts, Accounting posting, negative-stock cost correction | Not started |
+| 5a | Stock contract with negative stock, negative-stock cost correction, deliveries, cost-of-sales posting | Done (migration `AddSalesDeliveries` not yet applied; screens not tried in a browser) |
+| 5b | Sales invoices and their Accounting posting (VAT as charged); credit check counts unpaid invoices | Not started |
+| 5c | Customer receipts allocated to invoices, advances | Not started |
 | 6 | Returns and credit notes | Not started |
 | 7 | POS foundation: terminals, sessions, versioned API, master-data download, client sale id, customer quick-add | Not started |
 | 8 | POS sale screen, payments, receipt, X/Z reports, session posting | Not started |
 | 9 | Tests, README, offline design note | Not started |
 
+## Decisions (2026-12-07, with the user)
+- **Slice 5 is built in three parts** (5a, 5b, 5c), each tested, logged and committed separately.
+- **Stock dates for sales (spec section 4, "Backdating"):** a sales stock movement and its cost of sales are dated on the **server's date** when the stock moves; the sales document keeps its own date (delivery date, later the POS sale time). Purchase & Inventory's "no stock leaving before the latest movement" rule is unchanged. A sale recorded days late shows its stock and cost on the day it was recorded.
+- **Invoice VAT to Accounting (slice 5b):** Sales sends the VAT **as charged** (amount per tax code, including custom VAT and per-rate rounding) through a new sales-invoice call on Accounting, which checks the codes and posts those amounts, so the ledger matches the printed invoice. This changes the Accounting module.
+
 ## Known gaps
 - Offline POS (local storage and sync) is deliberately not built; the online POS follows the offline-ready rules in spec section 5.
-- Open in the plan: how sales issues get around PI's "no stock leaving before the latest movement" rule (spec section 4).
 - Customer promotion: approving a sales order promotes a prospect (slice 4). Credit invoices (slice 5) and POS credit sales (slice 8) will call `CustomerPromotion.EnsureAsync` too.
 - Customer directory: CRM changes to a company (name, contact) are not copied to the directory entry after it is added (Accounting's party does get them through its own CRM handler). A deleted Accounting party leaves the directory entry pointing at it (same as suppliers). No name matching against hand-made Accounting customers (import them first, or a second party is created). Contacts are replaced as a whole on save (2 spare rows on the form). Balance, prices and documents on the details screen come with later slices. No merge tool for duplicate customers yet (planned with offline POS).
 - POS quick-add is not built yet (slice 7); `Customer.Create` already takes a client-made `ClientId` and `FindByPhoneAsync` is the duplicate check it will use.
-- Settings hold no inventory account on purpose: the inventory side of cost of goods sold will come from Purchase & Inventory's posting settings through the stock contract (slice 5), so the two modules cannot disagree.
+- Settings hold no inventory account on purpose: the inventory side of cost of goods sold comes from Purchase & Inventory's posting settings through the stock contract (read when sending), so the two modules cannot disagree.
 - Roles: only `Admin` receives the `Sales.*` / `POS.*` permissions (all but `Sales.Approval.Self`). Other roles must be granted by hand.
 - `SalesAccountingGateway` (the real Accounting side) has no test of its own yet; the settings and pricing tests use a fake gateway.
 - Pricing: one selling price per product (no price lists, no quantity breaks, no promotions). Customer prices are for services only. Product price changes apply at once (no future-dated product price); customer prices can start on a future date. Ending or replacing a price needs `Sales.Price.Manage`; no approval of price changes. Quotations and orders use `PricingService.PriceAsync` and `VatCalculator` (per-rate rounding); invoices (slice 5) and the POS (slice 8) will too.
@@ -33,11 +39,36 @@ Built against `Erp.Modules.Sales-Development-Prompt.md` (read-only spec). After 
   - The item picker is a plain drop-down of up to 1000 active items (no search-as-you-type), with 3 blank rows per save, as in PI.
   - An order is changed only as a draft (sending it back returns it to draft). No order amendment after approval, no printing, no PDF or email of a quotation yet.
   - An order from a quotation keeps the quoted prices, VAT and custom VAT (who and why carry over); the quotation is not re-checked for VAT permission at acceptance.
-  - No closing of an order short: comes with deliveries (slice 5), where `DeliveredQuantity`/`InvoicedQuantity` get filled.
+  - `InvoicedQuantity` on order lines is filled by invoices (slice 5b).
   - In-memory tests cannot check transactions, row versions, check constraints or the unique `Number` index.
+- Stock and deliveries (slice 5a):
+  - A goods receipt that settled a shortfall can still be reversed later (if enough stock is left); the cost correction it made stays.
+  - Cost corrections are made by every inbound movement into negative stock (receipts, adjustments in, PI issue reversals, sales returns) and are all posted by Sales to cost of goods sold, whichever document caused them.
+  - Inventory in the ledger = Purchase & Inventory's entries (receipts, issues, adjustments) + Sales' entries (deliveries, reversals, corrections), sent from two posting screens.
+  - Draft deliveries reserve nothing; posting re-checks what is still to deliver. Several warehouses per order are possible, one per delivery.
+  - No delivery note print, no negative-stock report (spec section 4, planned with the reports), no availability check on the order itself.
+  - The posting screen lists the newest 500 deliveries and 500 corrections. The stock card links sale movements to the Sales delivery screen (POS sales will need their own link).
+  - The stock service runs inside the Sales transaction on the same database context; in-memory tests cannot check rollback, row versions or the unique `SourceKey` index.
 - `IProductCatalogQuery.ListChangedSinceAsync` loads all matching products and sorts in memory (fine for a back-office catalog; revisit for POS sync in slice 7).
 
 ## Change log (newest first)
+
+### 2026-12-07 (slice 5a: stock contract, negative stock, deliveries, cost of sales)
+- Decisions recorded above: slice 5 in three parts; sales stock moves on the server's date; invoice VAT sent as charged (5b).
+- Contract `Erp.Core/Contracts/Inventory/StockContracts.cs`: `IStockService` (warehouses, availability, `IssueForSaleAsync`, `ReturnFromSaleAsync`, inventory account, cost corrections), idempotent by source key, called inside the caller's transaction; `StockRejectedException`.
+- Purchase & Inventory:
+  - `StockBalance.IssueForSale` (below zero at the average cost; at the last purchase cost when nothing is in stock), `ShortfallCorrection`/`ApplyCorrection` (goods arriving into negative stock: the units sold short get the new cost, the difference is a cost correction, the rest of the stock is valued at the new cost).
+  - Corrections applied on goods receipts, adjustments in and issue reversals (`StockLedger.CorrectShortfallAsync`, movement type `NegativeStockCorrection`, no quantity). New movement types `SaleIssue`, `SaleReturn`; `StockMovement.SourceKey` (unique when present).
+  - `Warehouse.AllowNegativeSales` (default on; on the warehouse screen). PI's own issues and adjustments still refuse negative stock.
+  - `SalesStockService` implements `IStockService`. The stock card shows sale and correction movements.
+- Accounting: `ISalesPostingGateway` (draft journals, find by source key) implemented by `SalesAccountingGateway`.
+- Sales:
+  - `Delivery` / `DeliveryLine` (`Entities/Deliveries.cs`, `DN-`): draft from an approved order (goods lines still to deliver; services are not delivered), one warehouse, delivery date not in the future; post (stock out through `IStockService`, cost per line, stock date = server date); cancel a draft; reverse a posted delivery as a whole while not invoiced (goods back at the same cost).
+  - `SalesOrder`: `RegisterDelivery`, `ReverseDelivery`, status Approved → Partly delivered → Delivered from the goods lines, `Close` (short, with a reason; refused while a draft delivery is open).
+  - `DeliveryService` (`IDeliveryService`), `SalesPostingBuilder` (pure), `SalesPostingService` (`ISalesPostingService`: deliveries, reversals and cost corrections as draft journals, Dr cost of goods sold / Cr Purchase & Inventory's inventory account, dated on the stock date).
+  - Web: `DeliveryController` (Index, Form, Details), `PostingController` ("Send to Accounting"), order screen (Deliver goods, deliveries, Close short), dashboard links, PI warehouse screen and stock card.
+- Migration `20261207074228_AddSalesDeliveries` (`pi.Warehouse.AllowNegativeSales` = 1 for existing warehouses, `pi.StockMovement.SourceKey` with its unique index, `sales.SalesOrder.CloseReason`, tables `sales.Delivery`, `sales.DeliveryLine`). **Not yet applied.**
+- Tests: PI `Services/SalesStockTests.cs` (11: below zero at average and at last purchase cost, correction up and down and partial, idempotency, warehouse refusal, services, returns, PI issues still refused, adjustment correction, balance arithmetic); Sales `DeliveryTests.cs` (10: form, posting and order status, over-delivery and double drafts, reversal, cancel and close, permission, cost-of-sales journals and idempotent sending, corrections, missing accounts, builder). 73 Sales, 121 PI and 238 Accounting tests pass. Not committed.
 
 ### 2026-12-07 (slice 4: quotations and sales orders)
 - Entities (`Erp.Modules.Sales/Entities/Documents.cs`): shared `SalesDocument` header (customer, date, notes, net, calculated VAT, VAT, total, custom VAT rate or amount with reason, who and when, row version) and `SalesLine` (item code/name/unit/kind and price, VAT-inclusive flag, discount, VAT code and rate, customer price id, net/VAT/total, all stored as sold). `Quotation` (`SQ-`; Draft → Sent → Accepted / Rejected / Cancelled; Expired from the valid-until date) and `SalesOrder` (`SO-`; Draft → Submitted → Approved; sent back to draft with a reason; cancelled with a reason; delivered/invoiced quantities on the lines, guarded by a row version, for slice 5).

@@ -34,6 +34,18 @@ namespace Erp.Modules.PurchaseInventory.Services
             });
 
         /// <summary>
+        /// Settles a shortfall worked out by <see cref="StockBalance.ShortfallCorrection"/> after goods came in: adjusts the balance and
+        /// writes a <see cref="StockMovementType.NegativeStockCorrection"/> movement (no quantity) for Sales to post to cost of sales.
+        /// </summary>
+        public static async Task CorrectShortfallAsync(IPurchaseInventoryUnitOfWork uow, StockBalance balance, decimal correction, DateTime date,
+            int referenceId, string referenceNumber, string? by)
+        {
+            if (correction == 0) return;
+            balance.ApplyCorrection(correction);
+            await RecordAsync(uow, balance, StockMovementType.NegativeStockCorrection, date, 0, 0, -correction, referenceId, referenceNumber, by);
+        }
+
+        /// <summary>
         /// Stock cannot leave on a date before the product's latest movement in that warehouse; otherwise a report "as of"
         /// an earlier date could show less than nothing.
         /// </summary>
