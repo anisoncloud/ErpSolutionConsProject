@@ -46,7 +46,22 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.LoginPath = "/Account/Login";
     options.AccessDeniedPath = "/Account/AccessDenied";
     options.ExpireTimeSpan = TimeSpan.FromHours(8);
+    // The POS API answers 401/403 instead of redirecting to the login page.
+    options.Events.OnRedirectToLogin = ctx =>
+    {
+        if (ctx.Request.Path.StartsWithSegments("/api")) ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        else ctx.Response.Redirect(ctx.RedirectUri);
+        return Task.CompletedTask;
+    };
+    options.Events.OnRedirectToAccessDenied = ctx =>
+    {
+        if (ctx.Request.Path.StartsWithSegments("/api")) ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+        else ctx.Response.Redirect(ctx.RedirectUri);
+        return Task.CompletedTask;
+    };
 });
+// The POS page sends the anti-forgery token in this header on API calls (forms keep using the hidden field).
+builder.Services.AddAntiforgery(options => options.HeaderName = "RequestVerificationToken");
 builder.Services.AddAccountingModule();
 builder.Services.AddPurchaseInventoryModule();
 builder.Services.AddHttpContextAccessor();
@@ -100,6 +115,10 @@ builder.Services.AddScoped<Erp.Modules.Sales.Services.ISalesInvoiceService, Erp.
 builder.Services.AddScoped<Erp.Modules.Sales.Services.ICustomerReceiptService, Erp.Modules.Sales.Services.CustomerReceiptService>();
 builder.Services.AddScoped<Erp.Modules.Sales.Services.ICreditNoteService, Erp.Modules.Sales.Services.CreditNoteService>();
 builder.Services.AddScoped<Erp.Modules.Sales.Services.ISalesReturnService, Erp.Modules.Sales.Services.SalesReturnService>();
+// POS: one service behind the device API (api/pos/v1) and the back-office terminal, session and sale screens.
+builder.Services.AddScoped<Erp.Modules.Sales.Services.PosService>();
+builder.Services.AddScoped<Erp.Modules.Sales.Services.IPosApiService>(sp => sp.GetRequiredService<Erp.Modules.Sales.Services.PosService>());
+builder.Services.AddScoped<Erp.Modules.Sales.Services.IPosAdminService>(sp => sp.GetRequiredService<Erp.Modules.Sales.Services.PosService>());
 builder.Services.AddScoped<Erp.Modules.Sales.Services.ISalesPostingService, Erp.Modules.Sales.Services.SalesPostingService>();
 // CRM customers -> Accounting parties. Accounting only sees CRM through Erp.Core contracts; ICrmCustomerQuery is optional.
 builder.Services.AddSingleton(builder.Configuration.GetSection("Accounting").Get<Erp.Modules.Accounting.Services.AccountingOptions>()

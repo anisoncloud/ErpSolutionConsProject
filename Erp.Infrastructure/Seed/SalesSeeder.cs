@@ -11,7 +11,10 @@ namespace Erp.Infrastructure.Seed
 {
     public static class SalesSeeder
     {
-        /// <summary>Idempotent: adds the walk-in customer when there is none, and grants the Sales and POS permissions to Admin (all but self-approval).</summary>
+        /// <summary>
+        /// Idempotent: adds the walk-in customer when there is none, a first POS terminal (T01, in the first active warehouse) when there is
+        /// none and a warehouse exists, and grants the Sales and POS permissions to Admin (all but self-approval).
+        /// </summary>
         public static async Task SeedAsync(IServiceProvider services)
         {
             var db = services.GetRequiredService<AppDbContext>();
@@ -19,6 +22,16 @@ namespace Erp.Infrastructure.Seed
             {
                 db.Set<Customer>().Add(Customer.CreateWalkIn("seed"));
                 await db.SaveChangesAsync();
+            }
+            if (!await db.Set<PosTerminal>().AnyAsync())
+            {
+                var warehouse = await db.Set<Erp.Modules.PurchaseInventory.Entities.Warehouse>()
+                    .Where(w => w.IsActive && !w.IsDeleted).OrderBy(w => w.Id).Select(w => (int?)w.Id).FirstOrDefaultAsync();
+                if (warehouse is int w)
+                {
+                    db.Set<PosTerminal>().Add(PosTerminal.Create("T01", "Counter 1", w, "T01", "seed"));
+                    await db.SaveChangesAsync();
+                }
             }
 
             var roles = services.GetRequiredService<RoleManager<ApplicationRole>>();

@@ -119,6 +119,12 @@ namespace Erp.Infrastructure.Data
         public IGenericRepository<Erp.Modules.Sales.Entities.SalesReturn> SalesReturns => _salesReturns ??= new GenericRepository<Erp.Modules.Sales.Entities.SalesReturn>(_context);
         private IGenericRepository<Erp.Modules.Sales.Entities.CreditNote>? _creditNotes;
         public IGenericRepository<Erp.Modules.Sales.Entities.CreditNote> CreditNotes => _creditNotes ??= new GenericRepository<Erp.Modules.Sales.Entities.CreditNote>(_context);
+        private IGenericRepository<Erp.Modules.Sales.Entities.PosTerminal>? _posTerminals;
+        public IGenericRepository<Erp.Modules.Sales.Entities.PosTerminal> PosTerminals => _posTerminals ??= new GenericRepository<Erp.Modules.Sales.Entities.PosTerminal>(_context);
+        private IGenericRepository<Erp.Modules.Sales.Entities.PosSession>? _posSessions;
+        public IGenericRepository<Erp.Modules.Sales.Entities.PosSession> PosSessions => _posSessions ??= new GenericRepository<Erp.Modules.Sales.Entities.PosSession>(_context);
+        private IGenericRepository<Erp.Modules.Sales.Entities.PosSale>? _posSales;
+        public IGenericRepository<Erp.Modules.Sales.Entities.PosSale> PosSales => _posSales ??= new GenericRepository<Erp.Modules.Sales.Entities.PosSale>(_context);
         private IPartyRepository? _parties;
         private IOpenItemRepository? _openItems;
         private IGenericRepository<Allocation>? _allocations;

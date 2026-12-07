@@ -16,5 +16,8 @@ namespace Erp.Modules.Sales.Repositories
         IGenericRepository<CustomerReceipt> CustomerReceipts { get; }
         IGenericRepository<SalesReturn> SalesReturns { get; }
         IGenericRepository<CreditNote> CreditNotes { get; }
+        IGenericRepository<PosTerminal> PosTerminals { get; }
+        IGenericRepository<PosSession> PosSessions { get; }
+        IGenericRepository<PosSale> PosSales { get; }
     }
 }

@@ -14,11 +14,12 @@ Built against `Erp.Modules.Sales-Development-Prompt.md` (read-only spec). After 
 | 5b | Sales invoices and their Accounting posting (VAT as charged); credit check counts unpaid invoices | Done (migration `AddSalesInvoices` applied; screens not tried in a browser) |
 | 5c | Customer receipts allocated to invoices, advances | Done (migration `AddSalesReceipts` applied; screens not tried in a browser) |
 | 6 | Returns and credit notes | Done (migration `AddSalesReturns` applied; screens not tried in a browser) |
-| 7 | POS foundation: terminals, sessions, versioned API, master-data download, client sale id, customer quick-add | Not started |
+| 7 | POS foundation: terminals, sessions, versioned API, master-data download, client sale id, customer quick-add | Done (migration `AddPosFoundation` applied; till page and screens not tried in a browser) |
 | 8 | POS sale screen, payments, receipt, X/Z reports, session posting | Not started |
 | 9 | Tests, README, offline design note | Not started |
 
 ## Decisions (2026-12-07, with the user)
+- **POS foundation (slice 7):** the POS API records the **whole sale** now (lines and VAT as charged, split payments, stock out, credit to a named customer who is then promoted, idempotent by client sale id); slice 8 adds the sale screen, receipt print, X/Z reports and Accounting. The till uses the **normal login cookie plus a device id** the browser makes once and keeps; a manager links the device to a terminal from the till page; POST calls carry the anti-forgery token in a header. Device tokens for real offline devices come with offline. Sessions close with a **blind count**: the cashier enters what was counted per method (cash, card, wallet) and sees expected and over/short only afterwards.
 - **Returns and credit notes (slice 6):** a return (`SR-`) makes its own credit note: approving the return puts the goods back into stock at the cost they left with and creates the credit note (`CN-`) for the same lines, approved with it. A credit note can also be made on its own, for invoiced quantities the customer keeps (or services). Both are maker-checker (Draft → Submitted → Approved by someone else; self-approval only with `Sales.Approval.Self`). An approved credit note first pays what its invoice still owes; the rest is customer credit, matched to other unpaid invoices from the credit note later and counted in the credit check. Refunds of money are left for later.
 - **Slice 5 is built in three parts** (5a, 5b, 5c), each tested, logged and committed separately.
 - **Stock dates for sales (spec section 4, "Backdating"):** a sales stock movement and its cost of sales are dated on the **server's date** when the stock moves; the sales document keeps its own date (delivery date, later the POS sale time). Purchase & Inventory's "no stock leaving before the latest movement" rule is unchanged. A sale recorded days late shows its stock and cost on the day it was recorded.
@@ -27,9 +28,9 @@ Built against `Erp.Modules.Sales-Development-Prompt.md` (read-only spec). After 
 
 ## Known gaps
 - Offline POS (local storage and sync) is deliberately not built; the online POS follows the offline-ready rules in spec section 5.
-- Customer promotion: approving a sales order (slice 4) and posting an invoice (slice 5b) promote a prospect. POS credit sales (slice 8) will call `CustomerPromotion.EnsureAsync` too.
+- Customer promotion: approving a sales order (slice 4) and posting an invoice (slice 5b) promote a prospect. POS credit sales (slice 7) call `CustomerPromotion.EnsureAsync` too.
 - Customer directory: CRM changes to a company (name, contact) are not copied to the directory entry after it is added (Accounting's party does get them through its own CRM handler). A deleted Accounting party leaves the directory entry pointing at it (same as suppliers). No name matching against hand-made Accounting customers (import them first, or a second party is created). Contacts are replaced as a whole on save (2 spare rows on the form). Balance, prices and documents on the details screen come with later slices. No merge tool for duplicate customers yet (planned with offline POS).
-- POS quick-add is not built yet (slice 7); `Customer.Create` already takes a client-made `ClientId` and `FindByPhoneAsync` is the duplicate check it will use.
+- POS quick-add (slice 7) uses `Customer.Create` with the till's `ClientId` and offers customers with the same phone first.
 - Settings hold no inventory account on purpose: the inventory side of cost of goods sold comes from Purchase & Inventory's posting settings through the stock contract (read when sending), so the two modules cannot disagree.
 - Roles: only `Admin` receives the `Sales.*` / `POS.*` permissions (all but `Sales.Approval.Self`). Other roles must be granted by hand.
 - `SalesAccountingGateway` (the real Accounting side) has no test of its own yet; the settings and pricing tests use a fake gateway.
@@ -70,9 +71,31 @@ Built against `Erp.Modules.Sales-Development-Prompt.md` (read-only spec). After 
   - Credit notes reach Accounting as sales credit note vouchers (VAT as credited, locked to Sales) keyed `CN:{id}`; each use of the credit is a match `CMATCH:{allocation id}`, sent once Accounting has posted the credit note and the invoice. A return's cost goes as a journal `SR:{id}` (Dr inventory, Cr cost of goods sold), on the stock date. A return into negative stock makes a cost correction in Purchase & Inventory, posted with the other corrections.
   - The order's delivered and invoiced quantities are not changed by returns: a returned item is not delivered or invoiced again on the same order.
   - No credit note print or Mushak 6.7 layout. The posting screen lists the newest 500 approved credit notes and 500 returns.
-- `IProductCatalogQuery.ListChangedSinceAsync` loads all matching products and sorts in memory (fine for a back-office catalog; revisit for POS sync in slice 7).
+- `IProductCatalogQuery.ListChangedSinceAsync` loads all matching products and sorts in memory (fine for a back-office catalog; revisit for POS sync if catalogs grow large).
+- POS foundation (slice 7):
+  - No sale screen, receipt print, X/Z report, POS returns or Accounting posting of POS sales and sessions yet (slice 8). POS sales are not on the Send to Accounting screen yet; their stock issues (and any cost corrections) are in Purchase & Inventory.
+  - "Changed since" pages by change time only: items changed in the same instant as a page's last item could be skipped across a page boundary (rare; a full download fixes it). Product and customer deletions come down as inactive or not at all (deleted customers are left out).
+  - A price, VAT rate or VAT code different from the server's beyond the tolerance (setting, default 0.01) is kept and flagged; there is no review/clear action yet. Refused instead: unknown products, services, quantities, figures that do not add up, VAT codes Accounting no longer has, a discount above the limit without `POS.Discount`, payments that do not cover the sale, card/wallet/credit over the total, credit to the walk-in customer.
+  - No credit-limit check on POS credit sales yet. A POS credit sale needs Accounting to promote the customer (as invoices do).
+  - The sale time from the device must fall within the session (5 minutes' grace) and not be in the future; stock is dated the server's date.
+  - Phone duplicates are found by digits only: `+8801711…` and `01711…` are not seen as the same number (a slice 2 rule).
+  - Device ids are not secret: anyone signed in with `POS.Sell` who copies a linked device id can sell on that terminal. Acceptable while the POS is online behind the login; offline devices will need their own credentials.
+  - The till page keeps the downloaded catalog in memory only (IndexedDB comes with offline). One device per terminal; moving a device frees its old terminal.
+  - In-memory tests cannot check the unique indexes that also guard against double sales (client sale id, receipt number per terminal, one open session per terminal, one terminal per device).
 
 ## Change log (newest first)
+
+### 2026-12-07 (slice 7: POS foundation)
+- Decisions recorded above (whole sale through the API now; login cookie and device id; blind count).
+- Entities (`Erp.Modules.Sales/Entities/Pos.cs`): `PosTerminal` (code, name, warehouse, receipt prefix, linked device), `PosSession` (`SES-`, float, open/closed, one open per terminal) with `PosSessionCount` (expected, counted, difference per method), `PosSale` (`POS-` official number, the device's receipt number `T01-000123`, `ClientSaleId`, device sale time and server receive time, customer, Accounting party for credit, net/VAT/total, change, needs review) with `PosSaleLine` (as charged, cost and stocked, price note) and `PosSalePayment` (cash, card, mobile wallet, credit, reference). `SalesSettings.PosPriceTolerance` (default 0.01).
+- `PosService` (`IPosApiService` for the till, `IPosAdminService` for the back office): bootstrap, device link, products / customers "changed since" in pages, VAT codes, customer quick-add (idempotent by client id, offers customers with the same phone first), open session, close session (blind count against float + takings), submit sale (idempotent by client sale id; checks the device's arithmetic, flags price/VAT differences, issues stock from the terminal's warehouse, promotes a credit customer; one transaction); terminals, sessions and sales for the back office.
+- POS API v1 (`Erp.Web/Controllers/Api/PosApiController.cs`, `api/pos/v1`): `bootstrap`, `device/link`, `products`, `customers` (GET and POST), `vatcodes`, `sessions/open`, `sessions/close`, `sales`. Device in the `X-Pos-Device` header; POSTs need the anti-forgery token in the `RequestVerificationToken` header; refusals are 400 `{ error }`; `/api` answers 401/403 instead of redirecting to the login page. Payment methods and item kinds are sent as text.
+- Till page (`Areas/Sales/Views/Pos/Index.cshtml`, full screen) with `wwwroot/js/pos/pos-api.js` (`posApi`: the only code that calls the server, for a later offline swap) and `pos-till.js` (device link, open/close session with the blind count, data download, customer quick-add).
+- Back office: `PosTerminalController` (list, form, unlink device), `PosSessionController` (list, details with counts and sales), `PosSaleController` (list with "flagged for review", details); dashboard links; settings field for the price tolerance.
+- Seed: a first terminal `T01` "Counter 1" in the first active warehouse when there is none.
+- Purchase & Inventory stock card: sale movements link to the POS sale, return or delivery by number (see `Erp.Modules.PurchaseInventory-Progress.md`; fixes the slice 6 return link too).
+- Migration `20261207100303_AddPosFoundation` (tables `sales.PosTerminal`, `sales.PosSession`, `sales.PosSessionCount`, `sales.PosSale`, `sales.PosSaleLine`, `sales.PosSalePayment`; `sales.Settings.PosPriceTolerance`). Applied (confirmed with `dotnet ef migrations list`).
+- Tests: `PosTests.cs` (7: device link, session with blind count, same sale twice, kept-as-charged and flags and refusals, payments and credit with promotion, quick-add, changed-since downloads). 106 Sales, 121 PI and 242 Accounting tests pass.
 
 ### 2026-12-07 (slice 6: returns and credit notes)
 - Decisions recorded above (the return makes its credit note; extra credit kept as customer credit; maker-checker).

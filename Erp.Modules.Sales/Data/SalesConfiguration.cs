@@ -19,6 +19,7 @@ namespace Erp.Modules.Sales.Data
             b.Property(x => x.SalesDiscountAccount).HasMaxLength(30).IsRequired();
             b.Property(x => x.CashOverShortAccount).HasMaxLength(30).IsRequired();
             b.Property(x => x.DiscountLimitPercent).HasPrecision(5, 2);
+            b.Property(x => x.PosPriceTolerance).HasPrecision(18, 4).HasDefaultValue(0.01m);
         }
 
         public void Configure(EntityTypeBuilder<SalesSequence> b)

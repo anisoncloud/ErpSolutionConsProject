@@ -43,7 +43,7 @@ namespace Erp.Modules.Sales.Services
                 ProductIncomeAccount = s.ProductIncomeAccount, ServiceIncomeAccount = s.ServiceIncomeAccount,
                 CostOfSalesAccount = s.CostOfSalesAccount, SalesDiscountAccount = s.SalesDiscountAccount,
                 CashOverShortAccount = s.CashOverShortAccount, DefaultVatCodeId = s.DefaultVatCodeId,
-                DiscountLimitPercent = s.DiscountLimitPercent, CreditLimitAction = s.CreditLimitAction, QuotationValidDays = s.QuotationValidDays
+                DiscountLimitPercent = s.DiscountLimitPercent, CreditLimitAction = s.CreditLimitAction, QuotationValidDays = s.QuotationValidDays, PosPriceTolerance = s.PosPriceTolerance
             };
         }
 
@@ -72,6 +72,7 @@ namespace Erp.Modules.Sales.Services
             settings.DiscountLimitPercent = dto.DiscountLimitPercent;
             settings.CreditLimitAction = dto.CreditLimitAction;
             settings.QuotationValidDays = dto.QuotationValidDays;
+            settings.PosPriceTolerance = dto.PosPriceTolerance;
             settings.UpdatedBy = _user.UserName;
             settings.UpdatedAt = DateTime.UtcNow;
             settings.Validate();

@@ -27,11 +27,14 @@ namespace Erp.Modules.Sales.Entities
         public CreditLimitAction CreditLimitAction { get; set; } = CreditLimitAction.Block;
         /// <summary>Default validity of a new quotation, in days.</summary>
         public int QuotationValidDays { get; set; } = 30;
+        /// <summary>A POS line charged more than this away from the server's price (with VAT, for the whole quantity) is flagged for review.</summary>
+        public decimal PosPriceTolerance { get; set; } = 0.01m;
 
         public void Validate()
         {
             if (DiscountLimitPercent is < 0 or > 100) throw new SalesDomainException("The discount limit must be between 0 and 100 percent.");
             if (QuotationValidDays is < 1 or > 365) throw new SalesDomainException("A quotation must be valid for 1 to 365 days.");
+            if (PosPriceTolerance is < 0 or > 1000) throw new SalesDomainException("The POS price tolerance must be between 0 and 1,000.");
             if (!Enum.IsDefined(CreditLimitAction)) throw new SalesDomainException("Choose what happens beyond the credit limit.");
             var required = new[] { ProductIncomeAccount, ServiceIncomeAccount, CostOfSalesAccount, CashOverShortAccount };
             if (required.Any(string.IsNullOrWhiteSpace)) throw new SalesDomainException("Choose every account (the discount account is optional).");

@@ -1,0 +1,44 @@
+@model List<Erp.Modules.Sales.DTOs.PosTerminalListDto>
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "POS terminals";
+}
+<div class="d-flex align-items-center mb-2">
+    <h5 class="mb-0">POS terminals</h5>
+    <div class="ms-auto d-flex gap-2">
+        <a class="btn btn-outline-secondary btn-sm" asp-controller="Pos" asp-action="Index">Open the till</a>
+        <a class="btn btn-primary btn-sm" asp-action="Create">New terminal</a>
+    </div>
+</div>
+<hr />
+<partial name="_Alerts" />
+<p class="text-muted small">A terminal is used from one device. To link a device, open the till page on it while signed in as someone who manages terminals, and choose the terminal there.</p>
+<table class="table table-sm table-hover align-middle">
+    <thead><tr><th>Code</th><th>Name</th><th>Warehouse</th><th>Receipt prefix</th><th>Device</th><th>Open session</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var t in Model)
+    {
+        <tr>
+            <td><a asp-action="Edit" asp-route-id="@t.Id">@t.Code</a></td>
+            <td>@t.Name</td>
+            <td>@t.Warehouse</td>
+            <td>@t.ReceiptPrefix</td>
+            <td class="small">
+                @if (t.DeviceId is null) { <span class="text-muted">not linked</span> }
+                else { <code>@t.DeviceId[..Math.Min(8, t.DeviceId.Length)]…</code> <span class="text-muted">by @t.DeviceLinkedBy, @t.DeviceLinkedAt?.ToLocalTime().ToString("yyyy-MM-dd")</span> }
+            </td>
+            <td>@t.OpenSession</td>
+            <td>@(t.IsActive ? "Active" : "Inactive")</td>
+            <td>
+                @if (t.DeviceId is not null)
+                {
+                    <form asp-action="Unlink" asp-route-id="@t.Id" method="post" onsubmit="return confirm('Unlink the device from @t.Code?')">
+                        <button class="btn btn-outline-danger btn-sm">Unlink device</button>
+                    </form>
+                }
+            </td>
+        </tr>
+    }
+    @if (Model.Count == 0) { <tr><td colspan="8" class="text-muted">No terminals yet.</td></tr> }
+    </tbody>
+</table>

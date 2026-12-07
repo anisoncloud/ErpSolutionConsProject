@@ -1,5 +1,6 @@
 namespace Erp.Core.Contracts.Inventory
 {
+    [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<CatalogItemKind>))]
     public enum CatalogItemKind
     {
         /// <summary>Kept in stock.</summary>

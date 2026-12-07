@@ -1,0 +1,49 @@
+@model Erp.Modules.Sales.DTOs.PosSaleDto
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = Model.Number;
+}
+<div class="d-flex align-items-center mb-2">
+    <h5 class="mb-0">POS sale @Model.Number <span class="text-muted">receipt @Model.ReceiptNumber</span> @if (Model.NeedsReview) { <span class="badge text-bg-warning">review</span> }</h5>
+    <a class="btn btn-outline-secondary btn-sm ms-auto" asp-action="Index">Back</a>
+</div>
+<hr />
+<dl class="row" style="max-width:52rem">
+    <dt class="col-sm-3">Customer</dt><dd class="col-sm-9"><a asp-controller="Customer" asp-action="Details" asp-route-id="@Model.CustomerId">@Model.Customer</a></dd>
+    <dt class="col-sm-3">Terminal / session</dt><dd class="col-sm-9">@Model.Terminal, <a asp-controller="PosSession" asp-action="Details" asp-route-id="@Model.SessionId">@Model.SessionNumber</a></dd>
+    <dt class="col-sm-3">Cashier</dt><dd class="col-sm-9">@Model.Cashier</dd>
+    <dt class="col-sm-3">Sold (device)</dt><dd class="col-sm-9">@Model.SoldAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</dd>
+    <dt class="col-sm-3">Received (server)</dt><dd class="col-sm-9">@Model.ReceivedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</dd>
+    <dt class="col-sm-3">Stock out on</dt><dd class="col-sm-9">@Model.StockDate?.ToString("yyyy-MM-dd")</dd>
+    <dt class="col-sm-3">Client sale id</dt><dd class="col-sm-9"><code>@Model.ClientSaleId</code></dd>
+</dl>
+<table class="table table-sm align-middle">
+    <thead><tr><th>Product</th><th class="text-end">Qty</th><th class="text-end">Price</th><th class="text-end">Discount</th><th class="text-end">VAT %</th><th class="text-end">Net</th><th class="text-end">VAT</th><th class="text-end">Total</th><th class="text-end">Cost</th><th>Note</th></tr></thead>
+    <tbody>
+    @foreach (var l in Model.Lines)
+    {
+        <tr class="@(l.PriceNote != null ? "table-warning" : "")">
+            <td>@l.ProductCode - @l.ProductName</td>
+            <td class="text-end">@l.Quantity.ToString("0.####") @l.UnitCode</td>
+            <td class="text-end">@l.UnitPrice.ToString("N2") @if (l.PriceIncludesVat) { <span class="text-muted small">incl.</span> }</td>
+            <td class="text-end">@(l.Discount == 0 ? "" : l.Discount.ToString("N2"))</td>
+            <td class="text-end">@l.VatRatePercent.ToString("0.##")</td>
+            <td class="text-end">@l.Net.ToString("N2")</td>
+            <td class="text-end">@l.Vat.ToString("N2")</td>
+            <td class="text-end">@l.Total.ToString("N2")</td>
+            <td class="text-end">@(l.Stocked ? l.Cost.ToString("N2") : "not stocked")</td>
+            <td class="small">@l.PriceNote</td>
+        </tr>
+    }
+    </tbody>
+    <tfoot>
+        <tr><th colspan="5" class="text-end">Totals</th><th class="text-end">@Model.Net.ToString("N2")</th><th class="text-end">@Model.Vat.ToString("N2")</th><th class="text-end">@Model.Total.ToString("N2")</th><th colspan="2"></th></tr>
+    </tfoot>
+</table>
+<h6>Payments</h6>
+<table class="table table-sm w-auto">
+    <tbody>
+    @foreach (var p in Model.Payments) { <tr><td>@p.Method</td><td class="text-end">@p.Amount.ToString("N2")</td><td class="text-muted">@p.Reference</td></tr> }
+    @if (Model.Change > 0) { <tr><td>Change given</td><td class="text-end">@Model.Change.ToString("N2")</td><td></td></tr> }
+    </tbody>
+</table>

@@ -11,5 +11,6 @@ namespace Erp.Modules.Sales.DTOs
         public decimal DiscountLimitPercent { get; set; } = 5;
         public Entities.CreditLimitAction CreditLimitAction { get; set; } = Entities.CreditLimitAction.Block;
         public int QuotationValidDays { get; set; } = 30;
+        public decimal PosPriceTolerance { get; set; } = 0.01m;
     }
 }

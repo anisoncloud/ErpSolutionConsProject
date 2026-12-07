@@ -46,7 +46,7 @@ namespace Erp.Modules.Sales.Data
             b.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
         }
 
-        private static void Line<T>(EntityTypeBuilder<T> b) where T : SalesLine
+        internal static void Line<T>(EntityTypeBuilder<T> b) where T : SalesLine
         {
             b.Property(x => x.ProductCode).HasMaxLength(40).IsRequired();
             b.Property(x => x.ProductName).HasMaxLength(150).IsRequired();

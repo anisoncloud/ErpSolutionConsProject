@@ -1,0 +1,37 @@
+@model Erp.Modules.Sales.DTOs.PosTerminalEditDto
+@using Erp.Core.Contracts.Inventory
+@{
+    Layout = "_Layout";
+    var isEdit = Model.Id != 0;
+    ViewData["Title"] = isEdit ? "Edit terminal" : "New terminal";
+    var warehouses = (IReadOnlyList<StockWarehouseDto>)ViewBag.Warehouses;
+}
+<h5>@ViewData["Title"]</h5>
+<hr />
+<form method="post" asp-action="@(isEdit ? "Edit" : "Create")" asp-route-id="@(isEdit ? Model.Id : null)" class="row g-3" style="max-width:48rem">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <div class="col-md-3"><label class="form-label">Code</label><input name="Code" value="@Model.Code" class="form-control" maxlength="20" placeholder="T01" /></div>
+    <div class="col-md-5"><label class="form-label">Name</label><input name="Name" value="@Model.Name" class="form-control" maxlength="100" placeholder="Counter 1" /></div>
+    <div class="col-md-4">
+        <label class="form-label">Receipt prefix</label><input name="ReceiptPrefix" value="@Model.ReceiptPrefix" class="form-control" maxlength="10" placeholder="T01" />
+        <div class="form-text">Receipts are numbered T01-000001 on the device. Fixed once the terminal has sold.</div>
+    </div>
+    <div class="col-md-6">
+        <label class="form-label">Sells from warehouse</label>
+        <select name="WarehouseId" class="form-select">
+            <option value="0">-- choose --</option>
+            @foreach (var w in warehouses) { <option value="@w.Id" selected="@(w.Id == Model.WarehouseId)">@w.Code - @w.Name</option> }
+        </select>
+    </div>
+    <div class="col-md-6 d-flex align-items-end">
+        <div class="form-check">
+            <input type="checkbox" name="IsActive" value="true" class="form-check-input" id="active" checked="@Model.IsActive" />
+            <input type="hidden" name="IsActive" value="false" />
+            <label class="form-check-label" for="active">Active</label>
+        </div>
+    </div>
+    <div class="col-12 d-flex gap-2">
+        <button class="btn btn-primary">Save</button>
+        <a class="btn btn-outline-secondary" asp-action="Index">Cancel</a>
+    </div>
+</form>

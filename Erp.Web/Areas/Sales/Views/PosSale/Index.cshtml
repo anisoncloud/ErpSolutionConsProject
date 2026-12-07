@@ -1,0 +1,16 @@
+@model List<Erp.Modules.Sales.DTOs.PosSaleListDto>
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "POS sales";
+}
+<h5>POS sales</h5>
+<hr />
+<form method="get" class="row g-2 mb-3" style="max-width:50rem">
+    <div class="col-md-6"><input name="term" value="@ViewBag.Term" class="form-control" placeholder="Number, receipt, customer or phone" /></div>
+    <div class="col-auto form-check mt-2 ms-2">
+        <input type="checkbox" name="review" value="true" class="form-check-input" id="review" checked="@((bool)ViewBag.Review)" />
+        <label class="form-check-label" for="review">Flagged for review only</label>
+    </div>
+    <div class="col-auto"><button class="btn btn-outline-primary">Search</button></div>
+</form>
+<partial name="_PosSaleTable" model="Model" />
