@@ -299,6 +299,14 @@ namespace Erp.Infrastructure.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
+                    b.Property<string>("SourceKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("SourceModule")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("datetime2");
 
@@ -315,6 +323,10 @@ namespace Erp.Infrastructure.Migrations
                     b.HasIndex("CreditItemId");
 
                     b.HasIndex("VoucherId");
+
+                    b.HasIndex("CompanyId", "SourceModule", "SourceKey")
+                        .IsUnique()
+                        .HasFilter("[SourceModule] IS NOT NULL AND [IsDeleted] = 0");
 
                     b.ToTable("Allocation", "acc", t =>
                         {
@@ -1386,6 +1398,9 @@ namespace Erp.Infrastructure.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("LockedToSource")
+                        .HasColumnType("bit");
+
                     b.Property<string>("Narration")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -1434,9 +1449,6 @@ namespace Erp.Infrastructure.Migrations
                     b.Property<string>("SubmittedBy")
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
-
-                    b.Property<bool>("TaxAsCharged")
-                        .HasColumnType("bit");
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("datetime2");
@@ -4781,6 +4793,104 @@ namespace Erp.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Erp.Modules.Sales.Entities.CustomerReceipt", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("AccountingPartyId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<string>("CancelReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("CashAccountCode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("CashAccountName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("CustomerId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("Method")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime?>("PostedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("PostedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTime>("ReceiptDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerId");
+
+                    b.HasIndex("Number")
+                        .IsUnique();
+
+                    b.ToTable("CustomerReceipt", "sales", t =>
+                        {
+                            t.HasCheckConstraint("CK_CustomerReceipt_Amount", "[Amount] > 0");
+                        });
+                });
+
             modelBuilder.Entity("Erp.Modules.Sales.Entities.Delivery", b =>
                 {
                     b.Property<int>("Id")
@@ -5168,6 +5278,60 @@ namespace Erp.Infrastructure.Migrations
                     b.ToTable("QuotationLine", "sales");
                 });
 
+            modelBuilder.Entity("Erp.Modules.Sales.Entities.ReceiptAllocation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<DateTime?>("AppliedOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("CustomerReceiptId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsApplied")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("SalesInvoiceId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerReceiptId");
+
+                    b.HasIndex("SalesInvoiceId");
+
+                    b.ToTable("ReceiptAllocation", "sales", t =>
+                        {
+                            t.HasCheckConstraint("CK_ReceiptAllocation_Amount", "[Amount] > 0");
+                        });
+                });
+
             modelBuilder.Entity("Erp.Modules.Sales.Entities.SalesInvoice", b =>
                 {
                     b.Property<int>("Id")
@@ -5220,6 +5384,10 @@ namespace Erp.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
+
+                    b.Property<decimal>("PaidAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
 
                     b.Property<DateTime?>("PostedAt")
                         .HasColumnType("datetime2");
@@ -5285,7 +5453,10 @@ namespace Erp.Infrastructure.Migrations
 
                     b.HasIndex("SalesOrderId");
 
-                    b.ToTable("SalesInvoice", "sales");
+                    b.ToTable("SalesInvoice", "sales", t =>
+                        {
+                            t.HasCheckConstraint("CK_SalesInvoice_Paid", "[PaidAmount] >= 0 AND [PaidAmount] <= [Total]");
+                        });
                 });
 
             modelBuilder.Entity("Erp.Modules.Sales.Entities.SalesInvoiceLine", b =>
@@ -6768,6 +6939,15 @@ namespace Erp.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Erp.Modules.Sales.Entities.CustomerReceipt", b =>
+                {
+                    b.HasOne("Erp.Modules.Sales.Entities.Customer", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Erp.Modules.Sales.Entities.Delivery", b =>
                 {
                     b.HasOne("Erp.Modules.Sales.Entities.Customer", null)
@@ -6813,6 +6993,21 @@ namespace Erp.Infrastructure.Migrations
                         .WithMany("Lines")
                         .HasForeignKey("QuotationId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Erp.Modules.Sales.Entities.ReceiptAllocation", b =>
+                {
+                    b.HasOne("Erp.Modules.Sales.Entities.CustomerReceipt", null)
+                        .WithMany("Allocations")
+                        .HasForeignKey("CustomerReceiptId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Erp.Modules.Sales.Entities.SalesInvoice", null)
+                        .WithMany()
+                        .HasForeignKey("SalesInvoiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
@@ -7071,6 +7266,11 @@ namespace Erp.Infrastructure.Migrations
             modelBuilder.Entity("Erp.Modules.Sales.Entities.Customer", b =>
                 {
                     b.Navigation("Contacts");
+                });
+
+            modelBuilder.Entity("Erp.Modules.Sales.Entities.CustomerReceipt", b =>
+                {
+                    b.Navigation("Allocations");
                 });
 
             modelBuilder.Entity("Erp.Modules.Sales.Entities.Delivery", b =>

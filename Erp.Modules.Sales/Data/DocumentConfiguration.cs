@@ -14,7 +14,9 @@ namespace Erp.Modules.Sales.Data
         IEntityTypeConfiguration<DeliveryLine>,
         IEntityTypeConfiguration<SalesInvoice>,
         IEntityTypeConfiguration<SalesInvoiceLine>,
-        IEntityTypeConfiguration<SalesInvoiceVat>
+        IEntityTypeConfiguration<SalesInvoiceVat>,
+        IEntityTypeConfiguration<CustomerReceipt>,
+        IEntityTypeConfiguration<ReceiptAllocation>
     {
         private const string Schema = SalesConfiguration.Schema;
 
@@ -101,11 +103,12 @@ namespace Erp.Modules.Sales.Data
 
         public void Configure(EntityTypeBuilder<SalesInvoice> b)
         {
-            b.ToTable("SalesInvoice", Schema);
+            b.ToTable("SalesInvoice", Schema, t => t.HasCheckConstraint("CK_SalesInvoice_Paid", "[PaidAmount] >= 0 AND [PaidAmount] <= [Total]"));
             Header(b);
             b.Property(x => x.DueDate).HasColumnType("date");
             b.Property(x => x.PostedBy).HasMaxLength(256);
             b.Property(x => x.CancelReason).HasMaxLength(300);
+            b.Property(x => x.PaidAmount).HasPrecision(18, 4);
             b.Ignore(x => x.Unpaid);
             b.HasIndex(x => x.SalesOrderId);
             b.HasOne<SalesOrder>().WithMany().HasForeignKey(x => x.SalesOrderId).OnDelete(DeleteBehavior.Restrict);
@@ -113,6 +116,37 @@ namespace Erp.Modules.Sales.Data
             b.Navigation(x => x.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
             b.HasMany(x => x.VatLines).WithOne().HasForeignKey(l => l.SalesInvoiceId).OnDelete(DeleteBehavior.Cascade);
             b.Navigation(x => x.VatLines).UsePropertyAccessMode(PropertyAccessMode.Field).HasField("_vat");
+        }
+
+        public void Configure(EntityTypeBuilder<CustomerReceipt> b)
+        {
+            b.ToTable("CustomerReceipt", Schema, t => t.HasCheckConstraint("CK_CustomerReceipt_Amount", "[Amount] > 0"));
+            b.Property(x => x.Number).HasMaxLength(30).IsRequired();
+            b.Property(x => x.ReceiptDate).HasColumnType("date");
+            b.Property(x => x.Reference).HasMaxLength(60);
+            b.Property(x => x.CashAccountCode).HasMaxLength(30).IsRequired();
+            b.Property(x => x.CashAccountName).HasMaxLength(150).IsRequired();
+            b.Property(x => x.Amount).HasPrecision(18, 4);
+            b.Property(x => x.Notes).HasMaxLength(1000);
+            b.Property(x => x.PostedBy).HasMaxLength(256);
+            b.Property(x => x.CancelReason).HasMaxLength(300);
+            b.Property(x => x.RowVersion).IsRowVersion();
+            b.Ignore(x => x.Allocated);
+            b.Ignore(x => x.Unallocated);
+            b.HasIndex(x => x.Number).IsUnique();
+            b.HasIndex(x => x.CustomerId);
+            b.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+            b.HasMany(x => x.Allocations).WithOne().HasForeignKey(a => a.CustomerReceiptId).OnDelete(DeleteBehavior.Cascade);
+            b.Navigation(x => x.Allocations).UsePropertyAccessMode(PropertyAccessMode.Field);
+        }
+
+        public void Configure(EntityTypeBuilder<ReceiptAllocation> b)
+        {
+            b.ToTable("ReceiptAllocation", Schema, t => t.HasCheckConstraint("CK_ReceiptAllocation_Amount", "[Amount] > 0"));
+            b.Property(x => x.Amount).HasPrecision(18, 4);
+            b.Property(x => x.AppliedOn).HasColumnType("date");
+            b.HasIndex(x => x.SalesInvoiceId);
+            b.HasOne<SalesInvoice>().WithMany().HasForeignKey(x => x.SalesInvoiceId).OnDelete(DeleteBehavior.Restrict);
         }
 
         public void Configure(EntityTypeBuilder<SalesInvoiceLine> b)

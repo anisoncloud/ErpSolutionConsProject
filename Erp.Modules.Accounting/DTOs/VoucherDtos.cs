@@ -49,6 +49,8 @@ namespace Erp.Modules.Accounting.DTOs
         /// Not set by the voucher screens.
         /// </summary>
         public List<ChargedTaxDto>? ChargedTaxes { get; set; }
+        /// <summary>Set by another module's gateway: the voucher must stay equal to that module's document (see <c>Voucher.LockedToSource</c>).</summary>
+        public bool LockToSource { get; set; }
     }
 
     public class ChargedTaxDto

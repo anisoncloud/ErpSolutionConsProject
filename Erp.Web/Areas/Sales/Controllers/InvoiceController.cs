@@ -13,8 +13,13 @@ namespace Erp.Web.Areas.Sales.Controllers
     public class InvoiceController : Controller
     {
         private readonly ISalesInvoiceService _invoices;
+        private readonly ICustomerReceiptService _receipts;
 
-        public InvoiceController(ISalesInvoiceService invoices) => _invoices = invoices;
+        public InvoiceController(ISalesInvoiceService invoices, ICustomerReceiptService receipts)
+        {
+            _invoices = invoices;
+            _receipts = receipts;
+        }
 
         [HttpGet]
         public async Task<IActionResult> Index(string? term, SalesInvoiceStatus? status)
@@ -28,7 +33,9 @@ namespace Erp.Web.Areas.Sales.Controllers
         public async Task<IActionResult> Details(int id)
         {
             var dto = await _invoices.GetAsync(id);
-            return dto is null ? NotFound() : View(dto);
+            if (dto is null) return NotFound();
+            dto.Payments = await _receipts.ListForInvoiceAsync(id);
+            return View(dto);
         }
 
         [HttpGet, Authorize(Policy = SalesPermissions.InvoiceManage)]

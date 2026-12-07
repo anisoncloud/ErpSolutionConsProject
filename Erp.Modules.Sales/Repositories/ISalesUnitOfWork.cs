@@ -13,5 +13,6 @@ namespace Erp.Modules.Sales.Repositories
         IGenericRepository<SalesOrder> SalesOrders { get; }
         IGenericRepository<Delivery> Deliveries { get; }
         IGenericRepository<SalesInvoice> SalesInvoices { get; }
+        IGenericRepository<CustomerReceipt> CustomerReceipts { get; }
     }
 }

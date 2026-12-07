@@ -1,0 +1,65 @@
+@model Erp.Modules.Sales.DTOs.ReceiptDto
+@using Erp.Modules.Sales.Security
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = Model.Number;
+    var canManage = (await Auth.AuthorizeAsync(User, SalesPermissions.ReceiptManage)).Succeeded;
+    var s = Model.Status;
+}
+<div class="d-flex align-items-center mb-2">
+    <h5 class="mb-0">Customer receipt @Model.Number <span class="badge text-bg-secondary">@s</span></h5>
+    <div class="ms-auto d-flex gap-2">
+        <a class="btn btn-outline-secondary btn-sm" asp-action="Index">Back</a>
+        @if (canManage && s == "Draft")
+        {
+            <a class="btn btn-warning btn-sm" asp-action="Edit" asp-route-id="@Model.Id">Edit</a>
+            <form asp-action="Post" method="post" class="d-inline" onsubmit="return confirm('Post this receipt?')">
+                <input type="hidden" name="id" value="@Model.Id" /><button class="btn btn-success btn-sm">Post</button>
+            </form>
+        }
+        @if (canManage && s == "Posted" && Model.Unallocated > 0 && Model.CustomerHasUnpaid)
+        {
+            <a class="btn btn-primary btn-sm" asp-action="Match" asp-route-id="@Model.Id">Match to invoices</a>
+        }
+    </div>
+</div>
+<hr />
+<partial name="_Alerts" />
+<dl class="row" style="max-width:52rem">
+    <dt class="col-sm-3">Customer</dt>
+    <dd class="col-sm-9"><a asp-controller="Customer" asp-action="Details" asp-route-id="@Model.CustomerId">@Model.CustomerName</a> @if (Model.CustomerIsProspect) { <span class="badge text-bg-light border">prospect: becomes a customer when posted</span> }</dd>
+    <dt class="col-sm-3">Date received</dt><dd class="col-sm-9">@Model.ReceiptDate.ToString("yyyy-MM-dd")</dd>
+    <dt class="col-sm-3">Method</dt><dd class="col-sm-9">@Model.Method @if (!string.IsNullOrEmpty(Model.Reference)) { <span class="text-muted">(@Model.Reference)</span> }</dd>
+    <dt class="col-sm-3">Into account</dt><dd class="col-sm-9">@Model.CashAccount</dd>
+    <dt class="col-sm-3">Amount</dt><dd class="col-sm-9">@Model.Amount.ToString("N2")</dd>
+    <dt class="col-sm-3">Matched</dt><dd class="col-sm-9">@Model.Matched.ToString("N2")</dd>
+    @if (s == "Posted") { <dt class="col-sm-3">Advance left</dt><dd class="col-sm-9">@Model.Unallocated.ToString("N2")</dd> }
+    @if (!string.IsNullOrEmpty(Model.Notes)) { <dt class="col-sm-3">Notes</dt><dd class="col-sm-9">@Model.Notes</dd> }
+    <dt class="col-sm-3">Recorded by</dt><dd class="col-sm-9">@Model.CreatedBy</dd>
+    @if (Model.PostedBy != null) { <dt class="col-sm-3">Posted by</dt><dd class="col-sm-9">@Model.PostedBy (@Model.PostedAt?.ToLocalTime().ToString("yyyy-MM-dd HH:mm"))</dd> }
+    @if (s == "Cancelled") { <dt class="col-sm-3">Cancelled because</dt><dd class="col-sm-9">@Model.CancelReason</dd> }
+</dl>
+<h6>Matched to invoices</h6>
+<table class="table table-sm w-auto">
+    <thead><tr><th>Invoice</th><th class="text-end">Amount</th><th>Applied</th></tr></thead>
+    <tbody>
+    @foreach (var a in Model.Allocations)
+    {
+        <tr>
+            <td><a asp-controller="Invoice" asp-action="Details" asp-route-id="@a.InvoiceId">@a.InvoiceNumber</a></td>
+            <td class="text-end">@a.Amount.ToString("N2")</td>
+            <td>@(a.IsApplied ? a.AppliedOn?.ToString("yyyy-MM-dd") : "when posted")</td>
+        </tr>
+    }
+    @if (Model.Allocations.Count == 0) { <tr><td colspan="3" class="text-muted">None: the whole amount is an advance.</td></tr> }
+    </tbody>
+</table>
+@if (canManage && s == "Draft")
+{
+    <form asp-action="Cancel" method="post" class="d-flex gap-2 mt-3" style="max-width:36rem" onsubmit="return confirm('Cancel this receipt?')">
+        <input type="hidden" name="id" value="@Model.Id" />
+        <input name="reason" class="form-control form-control-sm" placeholder="Reason for cancelling" />
+        <button class="btn btn-outline-danger btn-sm text-nowrap">Cancel receipt</button>
+    </form>
+}

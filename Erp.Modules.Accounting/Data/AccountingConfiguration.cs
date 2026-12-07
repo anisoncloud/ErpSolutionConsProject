@@ -229,6 +229,10 @@ namespace Erp.Modules.Accounting.Data
             b.HasIndex(x => x.VoucherId);
             b.HasIndex(x => x.ChargeItemId);
             b.HasIndex(x => x.CreditItemId);
+            b.Property(x => x.SourceModule).HasMaxLength(50);
+            b.Property(x => x.SourceKey).HasMaxLength(100);
+            b.HasIndex(x => new { x.CompanyId, x.SourceModule, x.SourceKey }).IsUnique()
+                .HasFilter("[SourceModule] IS NOT NULL AND [IsDeleted] = 0");
         }
     }
 

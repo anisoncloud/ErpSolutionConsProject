@@ -25,7 +25,7 @@ namespace Erp.Modules.Accounting.MappingDto
         {
             Id = v.Id, VoucherType = v.VoucherType, VoucherNo = v.VoucherNo, VoucherDate = v.VoucherDate,
             Reference = v.Reference, Narration = v.Narration, CurrencyCode = v.CurrencyCode, ExchangeRate = v.ExchangeRate,
-            Status = v.Status, IsEditable = v.IsEditable && !v.TaxAsCharged, CreatedBy = v.CreatedBy, CreatedAt = v.CreatedAt,
+            Status = v.Status, IsEditable = v.IsEditable && !v.LockedToSource, CreatedBy = v.CreatedBy, CreatedAt = v.CreatedAt,
             TotalDebit = v.TotalDebit, TotalCredit = v.TotalCredit,
             SubmittedBy = v.SubmittedBy, ApprovedBy = v.ApprovedBy, PostedBy = v.PostedBy, PostedAt = v.PostedAt,
             RejectionReason = v.RejectionReason, ReversesVoucherId = v.ReversesVoucherId, ReversedByVoucherId = v.ReversedByVoucherId,

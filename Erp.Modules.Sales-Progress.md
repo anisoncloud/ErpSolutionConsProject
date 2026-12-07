@@ -6,13 +6,13 @@ Built against `Erp.Modules.Sales-Development-Prompt.md` (read-only spec). After 
 
 | # | Slice | Status |
 |---|---|---|
-| 1 | Skeleton, permissions, settings | Done (migration `AddSalesModule` not yet applied; screens not tried in a browser) |
-| 2 | Customer directory, CRM link, promotion to Accounting customer | Done (migration `AddSalesCustomerDirectory` not yet applied; screens not tried in a browser) |
-| 3 | Item type, selling price, VAT code/inclusive flag, customer service prices, VAT calculator (stock contract moved to slice 5) | Done (migration `AddSalesPricing` not yet applied; screens not tried in a browser) |
-| 4 | Quotations and sales orders | Done (migration `AddSalesQuotationsOrders` not yet applied; screens not tried in a browser) |
-| 5a | Stock contract with negative stock, negative-stock cost correction, deliveries, cost-of-sales posting | Done (migration `AddSalesDeliveries` not yet applied; screens not tried in a browser) |
-| 5b | Sales invoices and their Accounting posting (VAT as charged); credit check counts unpaid invoices | Done (migration `AddSalesInvoices` not yet applied; screens not tried in a browser) |
-| 5c | Customer receipts allocated to invoices, advances | Not started |
+| 1 | Skeleton, permissions, settings | Done (migration `AddSalesModule` applied; screens not tried in a browser) |
+| 2 | Customer directory, CRM link, promotion to Accounting customer | Done (migration `AddSalesCustomerDirectory` applied; screens not tried in a browser) |
+| 3 | Item type, selling price, VAT code/inclusive flag, customer service prices, VAT calculator (stock contract moved to slice 5) | Done (migration `AddSalesPricing` applied; screens not tried in a browser) |
+| 4 | Quotations and sales orders | Done (migration `AddSalesQuotationsOrders` applied; screens not tried in a browser) |
+| 5a | Stock contract with negative stock, negative-stock cost correction, deliveries, cost-of-sales posting | Done (migration `AddSalesDeliveries` applied; screens not tried in a browser) |
+| 5b | Sales invoices and their Accounting posting (VAT as charged); credit check counts unpaid invoices | Done (migration `AddSalesInvoices` applied; screens not tried in a browser) |
+| 5c | Customer receipts allocated to invoices, advances | Done (migration `AddSalesReceipts` applied; screens not tried in a browser) |
 | 6 | Returns and credit notes | Not started |
 | 7 | POS foundation: terminals, sessions, versioned API, master-data download, client sale id, customer quick-add | Not started |
 | 8 | POS sale screen, payments, receipt, X/Z reports, session posting | Not started |
@@ -21,6 +21,7 @@ Built against `Erp.Modules.Sales-Development-Prompt.md` (read-only spec). After 
 ## Decisions (2026-12-07, with the user)
 - **Slice 5 is built in three parts** (5a, 5b, 5c), each tested, logged and committed separately.
 - **Stock dates for sales (spec section 4, "Backdating"):** a sales stock movement and its cost of sales are dated on the **server's date** when the stock moves; the sales document keeps its own date (delivery date, later the POS sale time). Purchase & Inventory's "no stock leaving before the latest movement" rule is unchanged. A sale recorded days late shows its stock and cost on the day it was recorded.
+- **Receipts (slice 5c):** a receipt reaches Accounting at once, unmatched (an advance there); each match of a receipt to an invoice is its own entry on Send to Accounting, sent once Accounting has posted both documents, and applied there at once. The money goes to a cash or bank account of Accounting's chosen on each receipt (method and reference are recorded too). A posted receipt's advance can be matched to any unpaid invoice of the customer later.
 - **Invoice VAT to Accounting (slice 5b):** Sales sends the VAT **as charged** (amount per tax code, including custom VAT and per-rate rounding) through a new sales-invoice call on Accounting, which checks the codes and posts those amounts, so the ledger matches the printed invoice. This changes the Accounting module.
 
 ## Known gaps
@@ -34,7 +35,7 @@ Built against `Erp.Modules.Sales-Development-Prompt.md` (read-only spec). After 
 - Pricing: one selling price per product (no price lists, no quantity breaks, no promotions). Customer prices are for services only. Product price changes apply at once (no future-dated product price); customer prices can start on a future date. Ending or replacing a price needs `Sales.Price.Manage`; no approval of price changes. Quotations and orders use `PricingService.PriceAsync` and `VatCalculator` (per-rate rounding); invoices (slice 5) and the POS (slice 8) will too.
 - VAT: a typed VAT amount (custom VAT) keeps every line's net and changes the total, also for VAT-inclusive lines. The rate comes from Accounting's tax code as it is today; a document will store the rate it used.
 - Quotations and orders (slice 4):
-  - The credit check counts unpaid invoices, plus what open approved orders still have to invoice, plus the order being approved. It runs at order approval only, not on save, submit or invoice posting. Until receipts exist (slice 5c) every posted invoice counts as unpaid in full; a closed order's delivered-but-not-invoiced goods are not counted.
+  - The credit check counts unpaid invoices less advances (receipts not matched), plus what open approved orders still have to invoice, plus the order being approved. It runs at order approval only, not on save, submit or invoice posting. A closed order's delivered-but-not-invoiced goods are not counted.
   - "Expired" is worked out from the valid-until date, not stored; the list filters it in memory (500 newest quotations).
   - The item picker is a plain drop-down of up to 1000 active items (no search-as-you-type), with 3 blank rows per save, as in PI.
   - An order is changed only as a draft (sending it back returns it to draft). No order amendment after approval, no printing, no PDF or email of a quotation yet.
@@ -55,9 +56,27 @@ Built against `Erp.Modules.Sales-Development-Prompt.md` (read-only spec). After 
   - A posted invoice cannot be cancelled or changed: credit notes come in slice 6. An invoice whose customer could not be made an Accounting customer (Accounting not available) cannot be sent until it is.
   - No invoice print or PDF, no Mushak 6.3 layout, no sales register yet. The order keeps its delivery status (there is no "invoiced" order status); the order screen lists its invoices.
   - In-memory tests cannot check transactions, row versions or the unique invoice number.
+- Receipts (slice 5c):
+  - A posted receipt cannot be changed, cancelled or reversed in Sales (a bounced cheque is not handled yet), and a match cannot be undone. If Accounting reverses a receipt or invoice voucher, Sales is not told.
+  - Matches between Sales and Accounting can disagree for a while: a match waits until Accounting has posted both documents, and an Accounting user can also match by hand there.
+  - One customer per receipt; no receipt across customers, no bank charges or discounts taken on payment, no write-off of small differences, no customer statement or aging in Sales (Accounting has them).
+  - Draft receipts' matches reserve nothing; posting re-checks what is unpaid. Matching an advance later is applied on that day.
+  - The cash/bank account list comes from Accounting; without Accounting a receipt cannot be recorded.
 - `IProductCatalogQuery.ListChangedSinceAsync` loads all matching products and sorts in memory (fine for a back-office catalog; revisit for POS sync in slice 7).
 
 ## Change log (newest first)
+
+### 2026-12-07 (slice 5c: customer receipts, matches, advances)
+- Decisions recorded above (receipts and matches sent separately; account chosen on each receipt; advances matched later).
+- Entities (`Erp.Modules.Sales/Entities/Receipts.cs`): `CustomerReceipt` (`RCV-`; method Cash / Bank transfer / Cheque / Mobile wallet / Card; reference required for cheque, transfer and wallet; Accounting cash/bank account code and name; amount; Draft → Posted / Cancelled; advance = posted amount not matched) and `ReceiptAllocation` (invoice, amount, applied, applied on). `SalesInvoice.PaidAmount`, `Unpaid` and `ApplyPayment`.
+- `CustomerReceiptService` (`ICustomerReceiptService`, needs `Sales.Receipt.Manage`): list, details, new form with the customer's unpaid invoices (oldest due first), save, post (re-checks and pays the invoices, promotes the customer, one transaction), cancel a draft, match an advance later (suggests oldest due first), payments of an invoice.
+- `SalesPostingService`: `RCV:{id}` (receipt voucher, unmatched) and `MATCH:{allocation id}` (waits, with the reason shown, until Accounting has posted the receipt and the invoice; "Send all" skips waiting matches). Rows show "Matched" once applied.
+- Credit check: unpaid invoices less advances.
+- Accounting (see `Erp.Modules.Accounting-Progress.md`): receipt and match calls, sourced allocations, `LockedToSource`.
+- Web: `ReceiptController` (Index, Form with customer reload, Details, Match), invoice screen (paid, unpaid, payments, "Record a receipt"), posting screen (matched / waiting), dashboard link.
+- Migration `20261207082044_AddSalesReceipts` (tables `sales.CustomerReceipt`, `sales.ReceiptAllocation`; `sales.SalesInvoice.PaidAmount` with a check constraint; `acc.Allocation` source columns and index; `acc.Voucher.TaxAsCharged` renamed `LockedToSource`). Applied.
+- All Sales migrations, `AddSalesModule` through `AddSalesReceipts`, are now applied to the local database (reported by the user, confirmed with `dotnet ef migrations list`); the "not yet applied" notes in the entries below are historical.
+- Tests: `ReceiptTests.cs` (8: matching and advance, refused matches, two drafts, advance matched later, recording rules and permission, sending receipt and waiting match, credit check with advances, entity rules); the fake Accounting now posts vouchers on request and checks matches. 91 Sales, 121 PI and 242 Accounting tests pass. Not committed.
 
 ### 2026-12-07 (slice 5b: sales invoices, VAT as charged, credit check)
 - Entities (`Erp.Modules.Sales/Entities/Invoices.cs`): `SalesInvoice` (`INV-`, one order, due date from the order's terms, Draft → Posted / Cancelled, Accounting party fixed when posted), `SalesInvoiceLine` (as sold, linked to its order line), `SalesInvoiceVat` (VAT per code: rate used, base, amount). `SalesOrder.Invoiceable` (goods: delivered, services: ordered, minus invoiced) and `RegisterInvoice`.

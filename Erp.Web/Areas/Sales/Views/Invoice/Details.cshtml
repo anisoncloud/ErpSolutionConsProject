@@ -6,6 +6,7 @@
     ViewData["Title"] = Model.Number;
     var canManage = (await Auth.AuthorizeAsync(User, SalesPermissions.InvoiceManage)).Succeeded;
     var canPost = (await Auth.AuthorizeAsync(User, SalesPermissions.InvoicePost)).Succeeded;
+    var canReceive = (await Auth.AuthorizeAsync(User, SalesPermissions.ReceiptManage)).Succeeded;
     var s = Model.Status;
 }
 <div class="d-flex align-items-center mb-2">
@@ -22,6 +23,10 @@
                 <input type="hidden" name="id" value="@Model.Id" /><button class="btn btn-success btn-sm">Post</button>
             </form>
         }
+        @if (canReceive && s == "Posted" && Model.Unpaid > 0)
+        {
+            <a class="btn btn-primary btn-sm" asp-controller="Receipt" asp-action="Create" asp-route-customerId="@Model.CustomerId">Record a receipt</a>
+        }
     </div>
 </div>
 <hr />
@@ -37,8 +42,23 @@
     <dt class="col-sm-3">Prepared by</dt><dd class="col-sm-9">@Model.CreatedBy</dd>
     @if (Model.PostedBy != null) { <dt class="col-sm-3">Posted by</dt><dd class="col-sm-9">@Model.PostedBy (@Model.PostedAt?.ToLocalTime().ToString("yyyy-MM-dd HH:mm"))</dd> }
     @if (s == "Cancelled") { <dt class="col-sm-3">Cancelled because</dt><dd class="col-sm-9">@Model.CancelReason</dd> }
+    @if (s == "Posted")
+    {
+        <dt class="col-sm-3">Paid</dt><dd class="col-sm-9">@Model.PaidAmount.ToString("N2")</dd>
+        <dt class="col-sm-3">Unpaid</dt><dd class="col-sm-9 @(Model.Unpaid > 0 && Model.DueDate < DateTime.Today ? "text-danger" : "")">@Model.Unpaid.ToString("N2")</dd>
+    }
 </dl>
 <partial name="_DocumentTotals" model="Model" />
+@if (Model.Payments.Count > 0)
+{
+    <h6>Payments</h6>
+    <ul class="list-unstyled">
+        @foreach (var p in Model.Payments)
+        {
+            <li><a asp-controller="Receipt" asp-action="Details" asp-route-id="@p.ReceiptId">@p.ReceiptNumber</a> <span class="text-muted">@p.AppliedOn?.ToString("yyyy-MM-dd")</span> @p.Amount.ToString("N2")</li>
+        }
+    </ul>
+}
 @if (canManage && s == "Draft")
 {
     <form asp-action="Cancel" method="post" class="d-flex gap-2 mt-3" style="max-width:36rem" onsubmit="return confirm('Cancel this invoice?')">

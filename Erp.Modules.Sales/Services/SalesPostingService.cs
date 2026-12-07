@@ -17,7 +17,7 @@ namespace Erp.Modules.Sales.Services
         bool Available { get; }
         Task<List<SalesPostingDto>> ListAsync(bool onlyNotSent);
         Task SendAsync(string key);
-        /// <summary>Sends everything not sent yet. Returns how many were sent; stops at the first refusal.</summary>
+        /// <summary>Sends everything not sent yet and not waiting. Returns how many were sent; stops at the first refusal.</summary>
         Task<int> SendAllAsync();
     }
 
@@ -52,8 +52,14 @@ namespace Erp.Modules.Sales.Services
             public string Stock => Need(Inventory, "Set the inventory account in Purchase & Inventory's posting settings first.");
         }
 
-        /// <summary>An entry and how it is sent: a journal, or (for an invoice) a sales voucher with VAT as charged.</summary>
-        private record Event(SalesPostingDto Row, Func<Accounts, Task> Send);
+        /// <summary>
+        /// An entry and how it is sent: a journal, a sales voucher with VAT as charged, a receipt, or a match. <see cref="DependsOn"/>: the
+        /// source keys (with document numbers) Accounting must have posted first.
+        /// </summary>
+        private record Event(SalesPostingDto Row, Func<Accounts, Task> Send, IReadOnlyList<(string Key, string Number)>? DependsOn = null)
+        {
+            public bool IsMatch => DependsOn is not null;
+        }
 
         private async Task<List<Event>> EventsAsync()
         {
@@ -79,6 +85,25 @@ namespace Erp.Modules.Sales.Services
                 events.Add(new Event(row, a => Gateway.CreateDraftSalesInvoiceAsync(InvoiceRequest(i, a))));
             }
 
+            // ---- receipts: the money, unmatched; then each match once Accounting has posted the receipt and the invoice
+            var receipts = await _uow.CustomerReceipts.Query().AsNoTracking().Include(r => r.Allocations)
+                .Where(r => !r.IsDeleted && r.Status == CustomerReceiptStatus.Posted)
+                .OrderByDescending(r => r.Id).Take(MaxDocuments).ToListAsync();
+            var invoiceIds = receipts.SelectMany(r => r.Allocations).Select(a => a.SalesInvoiceId).Distinct().ToList();
+            var invoiceNumbers = await _uow.SalesInvoices.Query().AsNoTracking().Where(i => invoiceIds.Contains(i.Id)).ToDictionaryAsync(i => i.Id, i => i.Number);
+            foreach (var r in receipts)
+            {
+                events.Add(new Event(Row($"RCV:{r.Id}", "Customer receipt", r.Number, "Receipt", r.Id, r.ReceiptDate, r.Amount),
+                    _ => Gateway.CreateDraftCustomerReceiptAsync(ReceiptRequest(r))));
+                foreach (var a in r.Allocations.Where(a => a.IsApplied))
+                {
+                    var invoiceNumber = invoiceNumbers.GetValueOrDefault(a.SalesInvoiceId, "?");
+                    var request = new SalesMatchRequest(Module, $"MATCH:{a.Id}", $"RCV:{r.Id}", $"INV:{a.SalesInvoiceId}", a.Amount, a.AppliedOn ?? r.ReceiptDate);
+                    events.Add(new Event(Row(request.SourceKey, $"Receipt matched to {invoiceNumber}", r.Number, "Receipt", r.Id, request.Date, a.Amount),
+                        _ => Gateway.MatchAsync(request), new[] { (request.ReceiptSourceKey, r.Number), (request.InvoiceSourceKey, invoiceNumber) }));
+                }
+            }
+
             // ---- deliveries: cost of the goods that left, on the day the stock moved
             var deliveries = await _uow.Deliveries.Query().AsNoTracking().Include(d => d.Lines)
                 .Where(d => !d.IsDeleted && (d.Status == DeliveryStatus.Posted || d.Status == DeliveryStatus.Reversed))
@@ -102,27 +127,38 @@ namespace Erp.Modules.Sales.Services
                         a => SalesPostingBuilder.CostOfSales(a.Cogs, a.Stock, amount));
                 }
 
-            // Stable: a document's entry stays before its reversal on the same day.
-            return events.OrderBy(e => e.Row.Date).ThenBy(e => e.Row.DocumentNumber).ToList();
+            // Stable: a document's entry stays before its reversal (and a receipt before its matches) on the same day.
+            return events.OrderBy(e => e.Row.Date).ThenBy(e => e.IsMatch).ThenBy(e => e.Row.DocumentNumber).ToList();
         }
 
         private async Task<List<Event>> WithStatusAsync()
         {
             var events = await EventsAsync();
             if (_accounting is null) return events;
-            var found = await _accounting.FindAsync(Module, events.Select(e => e.Row.Key).ToList());
+            var keys = events.Where(e => !e.IsMatch).Select(e => e.Row.Key)
+                .Concat(events.Where(e => e.IsMatch).SelectMany(e => e.DependsOn!.Select(d => d.Key))).Distinct().ToList();
+            var found = await _accounting.FindAsync(Module, keys);
+            var matched = await _accounting.FindMatchesAsync(Module, events.Where(e => e.IsMatch).Select(e => e.Row.Key).ToList());
             foreach (var e in events)
-                if (found.TryGetValue(e.Row.Key, out var v))
+            {
+                if (e.IsMatch)
+                {
+                    e.Row.Matched = matched.Contains(e.Row.Key);
+                    var waiting = e.DependsOn!.Where(d => !found.TryGetValue(d.Key, out var v) || v.Status != "Posted").Select(d => d.Number).ToList();
+                    if (!e.Row.Matched && waiting.Count > 0) e.Row.WaitingFor = $"Accounting has not posted {string.Join(" and ", waiting)} yet";
+                }
+                else if (found.TryGetValue(e.Row.Key, out var v))
                 {
                     e.Row.VoucherId = v.VoucherId;
                     e.Row.VoucherStatus = v.Status;
                     e.Row.VoucherNo = v.VoucherNo;
                 }
+            }
             return events;
         }
 
         public async Task<List<SalesPostingDto>> ListAsync(bool onlyNotSent) =>
-            (await WithStatusAsync()).Select(e => e.Row).Where(r => !onlyNotSent || r.VoucherId is null).ToList();
+            (await WithStatusAsync()).Select(e => e.Row).Where(r => !onlyNotSent || !r.Sent).ToList();
 
         private void RequireManage()
         {
@@ -156,6 +192,15 @@ namespace Erp.Modules.Sales.Services
                 $"Sales invoice {i.Number}", lines, vat);
         }
 
+        internal static SalesReceiptVoucherRequest ReceiptRequest(CustomerReceipt r)
+        {
+            if (r.AccountingPartyId is not int party)
+                throw new SalesDomainException("The customer is not in Accounting yet. Post an order or invoice for them again once Accounting is available.");
+            var reference = string.IsNullOrWhiteSpace(r.Reference) ? r.Number : $"{r.Number} {r.Reference}";
+            return new SalesReceiptVoucherRequest(Module, $"RCV:{r.Id}", party, r.ReceiptDate, r.CashAccountCode, r.Amount,
+                reference.Length > 100 ? reference[..100] : reference, $"Customer receipt {r.Number} ({ReceiptText.Of(r.Method)})");
+        }
+
         private static SalesInvoiceVoucherRequest InvoiceRequest(SalesInvoice i, Accounts a) =>
             InvoiceRequest(i, kind => kind == Core.Contracts.Inventory.CatalogItemKind.Service
                 ? a.Need(a.ServiceIncome, "Choose the service income account in Sales settings first.")
@@ -181,7 +226,8 @@ namespace Erp.Modules.Sales.Services
             RequireManage();
             var accounts = await AccountsAsync();
             var sent = 0;
-            foreach (var e in (await WithStatusAsync()).Where(x => x.Row.VoucherId is null))
+            // Matches still waiting for Accounting to post their receipt or invoice are left for a later run.
+            foreach (var e in (await WithStatusAsync()).Where(x => !x.Row.Sent && x.Row.WaitingFor is null))
             {
                 try { await SendAsync(e, accounts); }
                 catch (SalesDomainException ex) { throw new SalesDomainException($"{sent} sent, then stopped. {ex.Message}"); }

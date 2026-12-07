@@ -28,17 +28,26 @@ namespace Erp.Modules.Sales.Tests
             Task.FromResult<IReadOnlyList<CustomerPartyDto>>(Array.Empty<CustomerPartyDto>());
     }
 
-    /// <summary>Accounting's drafts: keeps what was sent (journals and invoices) and answers "already exists" by key.</summary>
+    /// <summary>
+    /// Accounting's drafts: keeps what was sent and answers "already exists" by key. A voucher is a draft until the test calls
+    /// <see cref="PostVoucher"/>; matches need both documents posted, as in Accounting.
+    /// </summary>
     internal class FakeAccounting : ISalesPostingGateway
     {
         public List<SystemVoucherRequest> Sent { get; } = new();
         public List<SalesInvoiceVoucherRequest> Invoices { get; } = new();
+        public List<SalesReceiptVoucherRequest> Receipts { get; } = new();
+        public List<SalesMatchRequest> Matches { get; } = new();
         private readonly List<string> _keys = new();
+        private readonly HashSet<string> _posted = new();
+
+        /// <summary>Accounting approves and posts the voucher sent under this key.</summary>
+        public void PostVoucher(string key) => _posted.Add(key);
 
         private SystemVoucherResult? Existing(string module, string key)
         {
             var i = _keys.IndexOf(module + "|" + key);
-            return i < 0 ? null : new SystemVoucherResult(i + 1, true, "Draft", null);
+            return i < 0 ? null : new SystemVoucherResult(i + 1, true, _posted.Contains(key) ? "Posted" : "Draft", null);
         }
 
         private SystemVoucherResult Add(string module, string key)
@@ -64,6 +73,28 @@ namespace Erp.Modules.Sales.Tests
             Invoices.Add(request);
             return Task.FromResult(Add(request.SourceModule, request.SourceKey));
         }
+
+        public Task<SystemVoucherResult> CreateDraftCustomerReceiptAsync(SalesReceiptVoucherRequest request)
+        {
+            if (Existing(request.SourceModule, request.SourceKey) is { } found) return Task.FromResult(found);
+            Receipts.Add(request);
+            return Task.FromResult(Add(request.SourceModule, request.SourceKey));
+        }
+
+        public Task MatchAsync(SalesMatchRequest request)
+        {
+            if (Matches.Any(m => m.SourceKey == request.SourceKey)) return Task.CompletedTask;
+            if (!_posted.Contains(request.ReceiptSourceKey) || !_posted.Contains(request.InvoiceSourceKey))
+                throw new AccountingRejectedException("Accounting has not posted both documents yet.");
+            Matches.Add(request);
+            return Task.CompletedTask;
+        }
+
+        public Task<IReadOnlySet<string>> FindMatchesAsync(string sourceModule, IReadOnlyCollection<string> sourceKeys) =>
+            Task.FromResult<IReadOnlySet<string>>(Matches.Where(m => m.SourceModule == sourceModule && sourceKeys.Contains(m.SourceKey)).Select(m => m.SourceKey).ToHashSet());
+
+        public Task<IReadOnlyList<PostingAccountDto>> ListCashAccountsAsync() =>
+            Task.FromResult<IReadOnlyList<PostingAccountDto>>(new[] { new PostingAccountDto("1110", "Cash in hand"), new PostingAccountDto("1120", "City Bank") });
 
         public Task<IReadOnlyDictionary<string, SystemVoucherResult>> FindAsync(string sourceModule, IReadOnlyCollection<string> sourceKeys) =>
             Task.FromResult<IReadOnlyDictionary<string, SystemVoucherResult>>(sourceKeys.Distinct()

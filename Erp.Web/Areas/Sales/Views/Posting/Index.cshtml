@@ -10,7 +10,7 @@
     <div class="ms-auto d-flex gap-2">
         <a class="btn btn-outline-secondary btn-sm" asp-controller="Settings" asp-action="Index">Sales accounts</a>
         <a class="btn btn-outline-secondary btn-sm" asp-action="Index" asp-route-all="@(!all)">@(all ? "Only not sent" : "Show sent too")</a>
-        @if (available && Model.Any(r => r.VoucherId == null))
+        @if (available && Model.Any(r => !r.Sent && r.WaitingFor == null))
         {
             <form asp-action="SendAll" method="post" class="d-inline" onsubmit="return confirm('Create a draft voucher for every entry not sent yet?')"><button class="btn btn-success btn-sm">Send all not sent</button></form>
         }
@@ -19,7 +19,7 @@
 <hr />
 <partial name="_Alerts" />
 @if (!available) { <div class="alert alert-warning">Accounting is not available.</div> }
-<p class="text-muted">Posted invoices become draft <b>sales vouchers</b>: the customer's receivable, income (goods and services to their own accounts) and output VAT exactly as the invoice charged it. The cost of delivered goods (and of reversed deliveries), and cost corrections for goods sold below zero, become draft journal vouchers: cost of goods sold against Purchase &amp; Inventory's inventory account, dated when the stock moved. Nothing affects the ledger until Accounting approves and posts it.</p>
+<p class="text-muted">Posted invoices become draft <b>sales vouchers</b>: the customer's receivable, income (goods and services to their own accounts) and output VAT exactly as the invoice charged it. The cost of delivered goods (and of reversed deliveries), and cost corrections for goods sold below zero, become draft journal vouchers: cost of goods sold against Purchase &amp; Inventory's inventory account, dated when the stock moved. Customer receipts become draft <b>receipt vouchers</b> (the money into the chosen cash or bank account, against the customer's receivable), unmatched; each match of a receipt to an invoice is its own entry, sent once Accounting has posted both, and is applied in Accounting at once. Nothing else affects the ledger until Accounting approves and posts it.</p>
 <table class="table table-sm table-hover align-middle">
     <thead><tr><th>Date</th><th>Document</th><th>What happened</th><th class="text-end">Value</th><th>In Accounting</th><th></th></tr></thead>
     <tbody>
@@ -31,7 +31,15 @@
             <td>@r.Description</td>
             <td class="text-end">@r.Amount.ToString("N2")</td>
             <td>
-                @if (r.VoucherId == null)
+                @if (r.Matched)
+                {
+                    <span class="badge text-bg-success">Matched</span>
+                }
+                else if (r.WaitingFor != null)
+                {
+                    <span class="text-muted">Waiting: @r.WaitingFor</span>
+                }
+                else if (r.VoucherId == null)
                 {
                     <span class="text-danger">Not sent</span>
                 }
@@ -41,7 +49,7 @@
                 }
             </td>
             <td class="text-end">
-                @if (available && r.VoucherId == null)
+                @if (available && !r.Sent && r.WaitingFor == null)
                 {
                     <form asp-action="Send" method="post"><input type="hidden" name="key" value="@r.Key" /><button class="btn btn-outline-success btn-sm">Send</button></form>
                 }

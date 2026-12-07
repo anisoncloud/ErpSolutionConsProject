@@ -114,6 +114,9 @@ namespace Erp.Modules.Sales.DTOs
         public DateTime? DueDate { get; set; }
         public string? PostedBy { get; set; }
         public DateTime? PostedAt { get; set; }
+        public decimal PaidAmount { get; set; }
+        public decimal Unpaid { get; set; }
+        public List<InvoicePaymentDto> Payments { get; set; } = new();
     }
 
     public class DocumentListItemDto

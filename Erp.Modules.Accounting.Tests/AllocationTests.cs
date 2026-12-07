@@ -44,6 +44,17 @@ namespace Erp.Modules.Accounting.Tests
         }
 
         [Fact]
+        public void A_match_asked_for_by_another_module_keeps_its_source_once()
+        {
+            var party = Customer(1);
+            var a = Allocation.Manual(null, Receipt(party, 300), Invoice(party, 500), 300, new DateTime(2026, 7, 5), "bob");
+            a.SetSource("Sales", "MATCH:7");
+            Assert.Equal(("Sales", "MATCH:7", true), (a.SourceModule, a.SourceKey, a.IsApplied));
+            Assert.Throws<AccountingDomainException>(() => a.SetSource("Sales", "MATCH:8"));
+            Assert.Throws<AccountingDomainException>(() => Allocation.Manual(null, Receipt(party, 300), Invoice(party, 500), 300, DateTime.Today, "b").SetSource(" ", "x"));
+        }
+
+        [Fact]
         public void Open_item_takes_the_amount_from_the_party_line()
         {
             var item = Invoice(Customer(1), 500);

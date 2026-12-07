@@ -50,21 +50,93 @@ namespace Erp.Modules.Accounting.Services
                     }).ToList(),
                     ChargedTaxes = request.Vat.Select(v => new ChargedTaxDto { TaxCodeId = v.VatCodeId, Base = v.Base, Amount = v.Amount, RatePercent = v.RatePercent }).ToList()
                 };
-
-                // One transaction, so a draft never exists without its source key (which would let it be sent twice).
-                var id = await _uow.ExecuteInTransactionAsync(async () =>
-                {
-                    var voucherId = await _vouchers.SaveDraftAsync(dto);
-                    var voucher = await _uow.Vouchers.GetWithLinesAsync(voucherId, _user.CompanyId)
-                                  ?? throw new AccountingDomainException("The voucher was not created.");
-                    voucher.SetSource(request.SourceModule, request.SourceKey);
-                    return voucherId;
-                });
-                return new SystemVoucherResult(id, false, VoucherStatus.Draft.ToString(), null);
+                return await SaveWithSourceAsync(dto, request.SourceModule, request.SourceKey);
             }
             catch (AccountingDomainException ex) { throw new AccountingRejectedException(ex.Message); }
             catch (DbUpdateException) { throw new AccountingRejectedException("Accounting could not save the voucher. Please try again."); }
         }
+
+        /// <summary>One transaction, so a draft never exists without its source key (which would let it be sent twice).</summary>
+        private async Task<SystemVoucherResult> SaveWithSourceAsync(VoucherSaveDto dto, string module, string key)
+        {
+            dto.LockToSource = true;
+            var id = await _uow.ExecuteInTransactionAsync(async () =>
+            {
+                var voucherId = await _vouchers!.SaveDraftAsync(dto);
+                var voucher = await _uow.Vouchers.GetWithLinesAsync(voucherId, _user.CompanyId)
+                              ?? throw new AccountingDomainException("The voucher was not created.");
+                voucher.SetSource(module, key);
+                return voucherId;
+            });
+            return new SystemVoucherResult(id, false, VoucherStatus.Draft.ToString(), null);
+        }
+
+        public async Task<SystemVoucherResult> CreateDraftCustomerReceiptAsync(SalesReceiptVoucherRequest request)
+        {
+            if (_integration is null || _vouchers is null) throw new AccountingRejectedException("Accounting cannot take receipts here.");
+            try
+            {
+                _user.Require(Security.AccountingPermissions.VoucherCreate);
+                var existing = await _integration.FindAsync(request.SourceModule, request.SourceKey);
+                if (existing != null) return existing;
+                var cash = (await _uow.Accounts.ListAsync(_user.CompanyId))
+                    .FirstOrDefault(a => string.Equals(a.Code, request.CashAccountCode, StringComparison.OrdinalIgnoreCase))
+                    ?? throw new AccountingDomainException($"No account with code '{request.CashAccountCode}'.");
+                var dto = new VoucherSaveDto
+                {
+                    VoucherType = VoucherType.Receipt, VoucherDate = request.Date, CashAccountId = cash.Id, PartyId = request.CustomerPartyId,
+                    PartyAmount = request.Amount, Reference = request.Reference, Narration = request.Narration
+                };
+                return await SaveWithSourceAsync(dto, request.SourceModule, request.SourceKey);
+            }
+            catch (AccountingDomainException ex) { throw new AccountingRejectedException(ex.Message); }
+            catch (DbUpdateException) { throw new AccountingRejectedException("Accounting could not save the voucher. Please try again."); }
+        }
+
+        public async Task MatchAsync(SalesMatchRequest request)
+        {
+            try
+            {
+                _user.Require(Security.AccountingPermissions.VoucherPost);
+                var module = request.SourceModule.Trim();
+                if ((await FindMatchesAsync(module, new[] { request.SourceKey })).Count > 0) return;
+                var vouchers = await FindAsync(module, new[] { request.ReceiptSourceKey, request.InvoiceSourceKey });
+                async Task<OpenItem> ItemFor(string key, string what)
+                {
+                    if (!vouchers.TryGetValue(key, out var v)) throw new AccountingDomainException($"The {what} has not been sent to Accounting yet.");
+                    if (v.Status != VoucherStatus.Posted.ToString()) throw new AccountingDomainException($"Accounting has not posted the {what} yet.");
+                    return await _uow.OpenItems.GetByVoucherAsync(v.VoucherId) ?? throw new AccountingDomainException($"The {what} has no open item in Accounting.");
+                }
+                var credit = await ItemFor(request.ReceiptSourceKey, "receipt");
+                var charge = await ItemFor(request.InvoiceSourceKey, "invoice");
+                await _uow.ExecuteInTransactionAsync(async () =>
+                {
+                    var allocation = Allocation.Manual(_user.CompanyId, credit, charge, request.Amount, request.Date, _user.UserName);
+                    allocation.SetSource(module, request.SourceKey);
+                    await _uow.Allocations.AddAsync(allocation);
+                    await _uow.SaveChangesAsync();
+                });
+            }
+            catch (AccountingDomainException ex) { throw new AccountingRejectedException(ex.Message); }
+            catch (DbUpdateException) { throw new AccountingRejectedException("Accounting could not save the match. Please try again."); }
+        }
+
+        public async Task<IReadOnlySet<string>> FindMatchesAsync(string sourceModule, IReadOnlyCollection<string> sourceKeys)
+        {
+            if (sourceKeys.Count == 0) return new HashSet<string>();
+            var company = _user.CompanyId;
+            var keys = sourceKeys.ToList();
+            var found = await _uow.Allocations.Query().AsNoTracking()
+                .Where(a => !a.IsDeleted && a.IsApplied && a.CompanyId == company && a.SourceModule == sourceModule && keys.Contains(a.SourceKey!))
+                .Select(a => a.SourceKey!).ToListAsync();
+            return found.ToHashSet();
+        }
+
+        public async Task<IReadOnlyList<PostingAccountDto>> ListCashAccountsAsync() =>
+            (await _uow.Accounts.ListAsync(_user.CompanyId))
+                .Where(a => a.CanReceivePostings && (a.IsCashAccount || a.IsBankAccount))
+                .OrderBy(a => a.Code, StringComparer.Ordinal)
+                .Select(a => new PostingAccountDto(a.Code, a.Name)).ToList();
 
         public async Task<SystemVoucherResult> CreateDraftJournalAsync(SystemVoucherRequest request)
         {

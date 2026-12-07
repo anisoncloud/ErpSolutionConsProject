@@ -99,5 +99,10 @@ namespace Erp.Modules.Sales.DTOs
         public int? VoucherId { get; set; }
         public string? VoucherStatus { get; set; }
         public string? VoucherNo { get; set; }
+        /// <summary>A receipt's match to an invoice that Accounting has applied (a match has no voucher of its own).</summary>
+        public bool Matched { get; set; }
+        /// <summary>Why it cannot be sent yet (a match waits until Accounting has posted its receipt and invoice).</summary>
+        public string? WaitingFor { get; set; }
+        public bool Sent => VoucherId is not null || Matched;
     }
 }

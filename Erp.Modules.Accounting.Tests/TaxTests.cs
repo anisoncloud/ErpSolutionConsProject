@@ -210,7 +210,7 @@ namespace Erp.Modules.Accounting.Tests
         {
             var lines = PartyVoucherRules.Build(VoucherType.Sales, 7, 100, Day, new[] { new CounterLine(10, 1000) });
             var v = Voucher.Create(null, VoucherType.Sales, Day, null, null, "BDT", 1m, lines, "a");
-            v.MarkTaxAsCharged();
+            v.LockToSource();
             var ex = Assert.Throws<AccountingDomainException>(() => v.UpdateDraft(Day, null, null, "BDT", 1m, lines, "a"));
             Assert.Contains("Delete the draft", ex.Message);
         }

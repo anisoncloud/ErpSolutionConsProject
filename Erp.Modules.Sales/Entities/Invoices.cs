@@ -45,6 +45,8 @@ namespace Erp.Modules.Sales.Entities
         /// <summary>The Accounting customer the invoice is sent to, fixed when posted.</summary>
         public int? AccountingPartyId { get; private set; }
         public string? CancelReason { get; private set; }
+        /// <summary>What customer receipts have paid of it (their matches).</summary>
+        public decimal PaidAmount { get; private set; }
         public IReadOnlyCollection<SalesInvoiceLine> Lines => _lines;
         public IReadOnlyCollection<SalesInvoiceVat> VatLines => _vat;
         protected override IEnumerable<SalesLine> AllLines => _lines;
@@ -111,9 +113,18 @@ namespace Erp.Modules.Sales.Entities
             Touch(by);
         }
 
-        /// <summary>
-        /// What the customer still owes on it. Receipts (slice 5c) will reduce this; until then a posted invoice is unpaid in full.
-        /// </summary>
-        public decimal Unpaid => Status == SalesInvoiceStatus.Posted ? Total : 0;
+        /// <summary>What the customer still owes on it.</summary>
+        public decimal Unpaid => Status == SalesInvoiceStatus.Posted ? Total - PaidAmount : 0;
+
+        /// <summary>A receipt's match pays part of a posted invoice of the same customer.</summary>
+        public void ApplyPayment(int customerId, decimal amount, string? by)
+        {
+            if (Status != SalesInvoiceStatus.Posted) throw new SalesDomainException($"{Number} is not posted, so it cannot be paid.");
+            if (customerId != CustomerId) throw new SalesDomainException($"{Number} belongs to another customer.");
+            if (amount <= 0) throw new SalesDomainException("A matched amount must be greater than zero.");
+            if (amount > Unpaid) throw new SalesDomainException($"{Number}: only {Unpaid:N2} is unpaid.");
+            PaidAmount += amount;
+            Touch(by);
+        }
     }
 }

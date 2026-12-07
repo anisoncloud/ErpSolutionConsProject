@@ -100,6 +100,7 @@ namespace Erp.Modules.Sales.Services
             dto.InvoiceOrderId = order.Id; dto.OrderNumber = order.Number; dto.DueDate = i.DueDate; dto.PaymentTermsDays = order.PaymentTermsDays;
             dto.CustomerReference = order.CustomerReference; dto.DeliveryAddress = order.DeliveryAddress;
             dto.PostedBy = i.PostedBy; dto.PostedAt = i.PostedAt; dto.CancelReason = i.CancelReason;
+            dto.PaidAmount = i.PaidAmount; dto.Unpaid = i.Unpaid;
             return dto;
         }
 

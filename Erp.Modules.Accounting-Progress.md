@@ -43,6 +43,14 @@ The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The so
 
 ## Change log (newest first)
 
+### 2026-12-07 (for Sales slice 5c: customer receipts and their matches)
+- Contract (`ISalesPostingGateway`): `CreateDraftCustomerReceiptAsync(SalesReceiptVoucherRequest)` (draft **Receipt** voucher with the customer party and the chosen cash/bank account, unmatched, idempotent by source key `RCV:{id}`); `MatchAsync(SalesMatchRequest)` (matches a posted receipt to a posted invoice, found by their source keys, as an applied `Allocation`, idempotent by `MATCH:{id}`; needs `VoucherPost`, like a manual match); `FindMatchesAsync`; `ListCashAccountsAsync` (active postable cash and bank accounts). Implemented by `SalesAccountingGateway`.
+- `Allocation.SourceModule` / `SourceKey` + `SetSource` (unique per company when set, not counting deleted rows).
+- `Voucher.TaxAsCharged` renamed `LockedToSource` (`LockToSource()`), now also set on Sales receipts; `VoucherSaveDto.LockToSource` lets a gateway ask for it. Such a voucher cannot be edited in Accounting (delete the draft and send again from its module).
+- Migration `20261207082044_AddSalesReceipts` (renames the column, adds the allocation source columns and index, with the Sales receipt tables). Applied to the local database, as are the earlier Sales migrations (`AddSalesCustomerDirectory`, `AddSalesInvoices`), confirmed with `dotnet ef migrations list`.
+- Gaps: an Accounting user can still reverse a posted Sales receipt or invoice voucher (after removing its matches by reversal); Sales is not told. `MatchAsync` has no service-level test (no DB fixture in this project).
+- Tests: `AllocationTests` +1 (a match's source is set once). 242 Accounting tests pass. Not committed yet.
+
 ### 2026-12-07 (for Sales slice 5b: sales invoices with VAT as charged)
 - Contract: `ISalesPostingGateway.CreateDraftSalesInvoiceAsync(SalesInvoiceVoucherRequest)` with `SalesInvoiceVoucherLine` (income account code, net, VAT code) and `SalesInvoiceVat` (code, base, amount, rate used), in `Erp.Core/Contracts/Accounting/SalesAccountingContracts.cs`.
 - `SalesAccountingGateway` implements it (now optionally takes `IVoucherService`): a draft **Sales** voucher for the customer party (Dr receivable for the gross, Cr income per line, Cr output VAT per code), source module `Sales`, key `INV:{id}`, idempotent; saved and given its source key in one transaction. Rejections come back as `AccountingRejectedException`.

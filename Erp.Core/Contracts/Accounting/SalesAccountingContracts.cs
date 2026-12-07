@@ -17,6 +17,19 @@ namespace Erp.Core.Contracts.Accounting
         string? Reference, string? Narration, IReadOnlyList<SalesInvoiceVoucherLine> Lines, IReadOnlyList<SalesInvoiceVat> Vat);
 
     /// <summary>
+    /// Money received from a customer, proposed as a draft <b>receipt</b>: Dr the cash/bank account, Cr the customer's receivable. It is
+    /// sent unmatched (an advance in Accounting); its matches to invoices follow as <see cref="SalesMatchRequest"/>s.
+    /// </summary>
+    public record SalesReceiptVoucherRequest(string SourceModule, string SourceKey, int CustomerPartyId, DateTime Date, string CashAccountCode,
+        decimal Amount, string? Reference, string? Narration);
+
+    /// <summary>
+    /// Part of a receipt matched to an invoice, both already sent and <b>posted</b> in Accounting (found by their source keys). Applied at once
+    /// on the customer's open items; idempotent by <see cref="SourceModule"/> + <see cref="SourceKey"/>.
+    /// </summary>
+    public record SalesMatchRequest(string SourceModule, string SourceKey, string ReceiptSourceKey, string InvoiceSourceKey, decimal Amount, DateTime Date);
+
+    /// <summary>
     /// Sending Sales' entries to Accounting as <b>draft</b> vouchers, idempotent by source module + key, and reading their state live
     /// (as <see cref="IPurchaseAccountingGateway"/> does). Refusals come as <see cref="AccountingRejectedException"/>.
     /// </summary>
@@ -30,6 +43,14 @@ namespace Erp.Core.Contracts.Accounting
         Task<SystemVoucherResult> CreateDraftSalesInvoiceAsync(SalesInvoiceVoucherRequest request);
         /// <summary>The vouchers that exist (not deleted) for these source keys, by key.</summary>
         Task<IReadOnlyDictionary<string, SystemVoucherResult>> FindAsync(string sourceModule, IReadOnlyCollection<string> sourceKeys);
+        /// <summary>A customer receipt as a draft receipt voucher, unmatched. Accounting will not let it be edited (delete and send again).</summary>
+        Task<SystemVoucherResult> CreateDraftCustomerReceiptAsync(SalesReceiptVoucherRequest request);
+        /// <summary>Matches a posted receipt to a posted invoice of the same customer. Needs Accounting's posting permission.</summary>
+        Task MatchAsync(SalesMatchRequest request);
+        /// <summary>Which of these match keys Accounting has applied.</summary>
+        Task<IReadOnlySet<string>> FindMatchesAsync(string sourceModule, IReadOnlyCollection<string> sourceKeys);
+        /// <summary>Active cash and bank accounts a receipt can go to.</summary>
+        Task<IReadOnlyList<PostingAccountDto>> ListCashAccountsAsync();
     }
 
     /// <summary>

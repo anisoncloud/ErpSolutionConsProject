@@ -175,7 +175,7 @@ namespace Erp.Modules.Accounting.Services
             {
                 var voucher = Voucher.Create(_user.CompanyId, dto.VoucherType, dto.VoucherDate, dto.Reference, dto.Narration,
                     dto.CurrencyCode, dto.ExchangeRate, lines, _user.UserName);
-                if (dto.ChargedTaxes is not null) voucher.MarkTaxAsCharged();
+                if (dto.ChargedTaxes is not null || dto.LockToSource) voucher.LockToSource();
                 await _uow.Vouchers.AddAsync(voucher);
                 await _uow.SaveChangesAsync(); // need the generated Id for the audit row
                 await _audit.LogAsync("Create", Entity, voucher.Id, after: Snapshot(voucher));
