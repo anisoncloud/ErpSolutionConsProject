@@ -104,7 +104,7 @@ Built against `Erp.Modules.Sales-Development-Prompt.md` (read-only spec). After 
   - `FakeParties` can list Accounting customers; `Erp.Modules.Sales.csproj` makes internals visible to the test project (for `SalesPostingService.TillDocument`).
 - `Erp.Modules.Sales/README.md` (new): architecture and contracts, customers, prices and VAT, back-office flow, the till and its API, rules, Accounting entries and source keys, setting up, permissions, testing, not built.
 - `Erp.Modules.Sales/POS-Offline-Design.md` (new): what is already offline-ready, the parts to add (service worker, IndexedDB store and outbox, two-back-end `posApi`, sync worker), server changes (device token and cashier PIN, sessions with client ids, batch sync, refused-items log, tie-break cursors and tombstones), rules while offline (credit, returns, sessions, receipt numbers), duplicate customers and the merge tool (including Accounting parties and client ids), order of work, testing.
-- No migration. 118 Sales, 121 PI and 242 Accounting tests pass.
+- No migration. 118 Sales, 121 PI and 242 Accounting tests pass. Commit `6c369cf` (branch `sales-pos-spec`).
 
 ### 2026-12-07 (slice 8: POS sale screen, returns, X/Z reports, session posting)
 - Decisions recorded above (sales voucher per session; refunds from the drawer; credit limit as orders).
