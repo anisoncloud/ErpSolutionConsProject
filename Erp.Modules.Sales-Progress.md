@@ -40,7 +40,7 @@ Built against `Erp.Modules.Sales-Development-Prompt.md` (read-only spec). After 
 - `VatCalculator` (pure): before-VAT and VAT-inclusive lines, discounts, rounding per line (POS) or per rate with the difference given to the largest line (back office), totals by rate, custom VAT (one rate for all lines, or a typed amount), net + VAT = total always.
 - Web: service prices on the customer details screen (current/history, set, end).
 - Migration `20261207070213_AddSalesPricing` (adds `pi.Product.IsService`, `PriceIncludesVat`, `SalesVatCodeId` with the data step above; creates `sales.CustomerPrice`). **Not yet applied.**
-- Tests: `VatCalculatorTests.cs` (13), `PricingTests.cs` (9, with the real PI catalog query), PI `SellingFieldsTests.cs` (4). 50 Sales, 110 PI and 238 Accounting tests pass. Not committed.
+- Tests: `VatCalculatorTests.cs` (13), `PricingTests.cs` (9, with the real PI catalog query), PI `SellingFieldsTests.cs` (4). 50 Sales, 110 PI and 238 Accounting tests pass. Commit `c47bfd8` (branch `sales-pos-spec`).
 
 ### 2026-12-07 (slice 2: customer directory, CRM link, promotion to Accounting customer)
 - `Customer` and `CustomerContact` (`Entities/Customers.cs`, `Data/CustomerConfiguration.cs`, tables `sales.Customer`, `sales.CustomerContact`). Code given automatically (`CUS-00001`) when blank; `PhoneKey` (digits only) for duplicate checks; `ClientId` GUID (unique) for later POS/offline creation; `CrmCompanyId` and `AccountingPartyId` soft links (unique filtered indexes); `IsWalkIn` (one only, keeps code `WALK-IN`, cannot be deactivated, never promoted). Credit limit and payment terms on the customer.
