@@ -196,6 +196,8 @@ namespace Erp.Modules.Accounting.Data
             b.HasIndex(x => new { x.CompanyId, x.Kind, x.CrmCompanyId }).IsUnique().HasFilter("[IsDeleted] = 0 AND [CrmCompanyId] IS NOT NULL");
             // One party per directory supplier. No foreign key: Purchase & Inventory is optional.
             b.HasIndex(x => new { x.CompanyId, x.Kind, x.PurchaseSupplierId }).IsUnique().HasFilter("[IsDeleted] = 0 AND [PurchaseSupplierId] IS NOT NULL");
+            // One party per sales directory customer. No foreign key: Sales is optional.
+            b.HasIndex(x => new { x.CompanyId, x.Kind, x.SalesCustomerId }).IsUnique().HasFilter("[IsDeleted] = 0 AND [SalesCustomerId] IS NOT NULL");
         }
     }
 

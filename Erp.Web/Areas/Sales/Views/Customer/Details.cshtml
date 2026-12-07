@@ -1,0 +1,71 @@
+@model Erp.Modules.Sales.DTOs.CustomerDetailsDto
+@using Erp.Modules.Sales.DTOs
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = Model.Name;
+    var canManage = (await Auth.AuthorizeAsync(User, Erp.Modules.Sales.Security.SalesPermissions.CustomerManage)).Succeeded;
+}
+<h5>
+    @Model.Code - @Model.Name
+    @if (Model.IsWalkIn) { <span class="badge text-bg-info">Walk-in</span> }
+    else if (Model.Stage == CustomerStage.Customer) { <span class="badge text-bg-success">Customer</span> }
+    else { <span class="badge text-bg-secondary">Prospect</span> }
+    @if (Model.CrmCompanyId is not null) { <span class="badge text-bg-light border">CRM</span> }
+    @if (!Model.IsActive) { <span class="badge text-bg-light border">inactive</span> }
+</h5>
+<hr />
+<partial name="_Alerts" />
+@if (Model.IsWalkIn)
+{
+    <div class="alert alert-light border py-2">Used for cash sales to people you do not record. It is never added to Accounting and cannot buy on credit.</div>
+}
+else if (Model.Stage == CustomerStage.Prospect)
+{
+    <div class="alert alert-light border py-2">Not sold to on credit yet. It becomes a customer, and is added to Accounting, on its first confirmed order or credit sale.</div>
+}
+else
+{
+    <div class="alert alert-light border py-2">
+        Customer since @Model.BecameCustomerAt?.ToLocalTime().ToString("dd MMM yyyy").
+        <a asp-area="Accounting" asp-controller="Party" asp-action="Statement" asp-route-id="@Model.AccountingPartyId">Open in Accounting</a>
+    </div>
+}
+<dl class="row" style="max-width:56rem">
+    <dt class="col-sm-3">Address</dt><dd class="col-sm-9">@Model.Address</dd>
+    <dt class="col-sm-3">Phone / email</dt><dd class="col-sm-9">@Model.Phone @(Model.Email is null ? "" : " / " + Model.Email)</dd>
+    <dt class="col-sm-3">TIN / BIN</dt><dd class="col-sm-9">@Model.Tin @(Model.Bin is null ? "" : " / " + Model.Bin)</dd>
+    <dt class="col-sm-3">Payment terms</dt><dd class="col-sm-9">@Model.PaymentTermsDays days</dd>
+    <dt class="col-sm-3">Credit limit</dt><dd class="col-sm-9">@(Model.CreditLimit == 0 ? "No limit" : Model.CreditLimit.ToString("N2"))</dd>
+    @if (Model.CrmCompanyId is int crm)
+    {
+        <dt class="col-sm-3">CRM company</dt><dd class="col-sm-9">#@crm</dd>
+    }
+    <dt class="col-sm-3">Notes</dt><dd class="col-sm-9">@Model.Notes</dd>
+    <dt class="col-sm-3">Entered</dt><dd class="col-sm-9">@Model.CreatedAt.ToLocalTime().ToString("dd MMM yyyy") by @Model.CreatedBy</dd>
+</dl>
+@if (canManage)
+{
+    <div class="mb-3">
+        <a class="btn btn-warning btn-sm" asp-action="Edit" asp-route-id="@Model.Id">Edit</a>
+        @if (!Model.IsWalkIn)
+        {
+            <form method="post" asp-action="SetActive" asp-route-id="@Model.Id" asp-route-active="@(!Model.IsActive)" class="d-inline">
+                <button class="btn btn-outline-secondary btn-sm">@(Model.IsActive ? "Deactivate" : "Activate")</button>
+            </form>
+        }
+    </div>
+}
+
+<h6 class="mt-4">Contacts</h6>
+<table class="table table-sm" style="max-width:56rem">
+    <thead><tr><th>Name</th><th>Designation</th><th>Phone</th><th>Email</th></tr></thead>
+    <tbody>
+    @foreach (var c in Model.Contacts)
+    {
+        <tr><td>@c.Name @if (c.IsPrimary) { <span class="badge text-bg-primary">primary</span> }</td><td>@c.Designation</td><td>@c.Phone</td><td>@c.Email</td></tr>
+    }
+    @if (Model.Contacts.Count == 0) { <tr><td colspan="4" class="text-muted">No contact yet.</td></tr> }
+    </tbody>
+</table>
+<p class="text-muted small">Prices, documents and the balance are shown here as those slices are added.</p>

@@ -1225,6 +1225,9 @@ namespace Erp.Infrastructure.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
+                    b.Property<int?>("SalesCustomerId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Tin")
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
@@ -1250,6 +1253,10 @@ namespace Erp.Infrastructure.Migrations
                     b.HasIndex("CompanyId", "Kind", "PurchaseSupplierId")
                         .IsUnique()
                         .HasFilter("[IsDeleted] = 0 AND [PurchaseSupplierId] IS NOT NULL");
+
+                    b.HasIndex("CompanyId", "Kind", "SalesCustomerId")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0 AND [SalesCustomerId] IS NOT NULL");
 
                     b.ToTable("Party", "acc", t =>
                         {
@@ -4496,6 +4503,187 @@ namespace Erp.Infrastructure.Migrations
                     b.ToTable("Warehouse", "pi");
                 });
 
+            modelBuilder.Entity("Erp.Modules.Sales.Entities.Customer", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("AccountingPartyId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime?>("BecameCustomerAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Bin")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<Guid>("ClientId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal>("CreditLimit")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<int?>("CrmCompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsWalkIn")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("PaymentTermsDays")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("PhoneKey")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Tin")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountingPartyId")
+                        .IsUnique()
+                        .HasFilter("[AccountingPartyId] IS NOT NULL AND [IsDeleted] = 0");
+
+                    b.HasIndex("ClientId")
+                        .IsUnique();
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.HasIndex("CrmCompanyId")
+                        .IsUnique()
+                        .HasFilter("[CrmCompanyId] IS NOT NULL AND [IsDeleted] = 0");
+
+                    b.HasIndex("IsWalkIn")
+                        .IsUnique()
+                        .HasFilter("[IsWalkIn] = 1 AND [IsDeleted] = 0");
+
+                    b.HasIndex("Name");
+
+                    b.HasIndex("PhoneKey");
+
+                    b.ToTable("Customer", "sales", t =>
+                        {
+                            t.HasCheckConstraint("CK_Customer_CreditLimit", "[CreditLimit] >= 0");
+
+                            t.HasCheckConstraint("CK_Customer_Terms", "[PaymentTermsDays] >= 0 AND [PaymentTermsDays] <= 365");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Modules.Sales.Entities.CustomerContact", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("CustomerId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Designation")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsPrimary")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerId");
+
+                    b.ToTable("CustomerContact", "sales");
+                });
+
             modelBuilder.Entity("Erp.Modules.Sales.Entities.SalesSequence", b =>
                 {
                     b.Property<int>("Id")
@@ -5533,6 +5721,15 @@ namespace Erp.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Erp.Modules.Sales.Entities.CustomerContact", b =>
+                {
+                    b.HasOne("Erp.Modules.Sales.Entities.Customer", null)
+                        .WithMany("Contacts")
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Erp.Modules.TPM.Entities.ProjectTask", b =>
                 {
                     b.HasOne("Erp.Modules.TPM.Entities.ProjectItem", "ProjectItem")
@@ -5721,6 +5918,11 @@ namespace Erp.Infrastructure.Migrations
                     b.Navigation("Lines");
 
                     b.Navigation("NegotiationNotes");
+                });
+
+            modelBuilder.Entity("Erp.Modules.Sales.Entities.Customer", b =>
+                {
+                    b.Navigation("Contacts");
                 });
 
             modelBuilder.Entity("Erp.Modules.TPM.Entities.ProjectItem", b =>

@@ -1,0 +1,49 @@
+@model List<Erp.Modules.Sales.DTOs.CrmCompanyChoice>
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Add a customer from CRM";
+}
+<h5>Add a customer from CRM</h5>
+<p class="text-muted small mb-2">
+    The company's name, address and primary contact are copied into the directory. If CRM already made an Accounting customer for it
+    (when it was won), the new entry is linked to that one and is a customer straight away.
+</p>
+<hr />
+<partial name="_Alerts" />
+@if (!(bool)ViewBag.CrmAvailable)
+{
+    <div class="alert alert-warning">The CRM module is not available.</div>
+}
+else
+{
+    <form method="get" class="row g-2 mb-3" style="max-width:40rem">
+        <div class="col"><input name="term" value="@ViewBag.Term" class="form-control" placeholder="Company name" /></div>
+        <div class="col-auto"><button class="btn btn-outline-primary">Search</button></div>
+    </form>
+    <table class="table table-sm align-middle" style="max-width:72rem">
+        <thead><tr><th>CRM company</th><th>Phone</th><th>Email</th><th>Address</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var c in Model)
+        {
+            <tr class="@(c.IsActive ? "" : "text-muted")">
+                <td>@c.Name @if (!c.IsActive) { <span class="badge text-bg-light border">inactive</span> }</td>
+                <td>@c.Phone</td><td>@c.Email</td><td>@c.Address</td>
+                <td class="text-end">
+                    @if (c.CustomerId is int id)
+                    {
+                        <a class="btn btn-outline-secondary btn-sm" asp-action="Details" asp-route-id="@id">In the directory</a>
+                    }
+                    else
+                    {
+                        <form method="post" asp-action="AddFromCrm" asp-route-crmCompanyId="@c.CrmCompanyId" class="d-inline">
+                            <button class="btn btn-primary btn-sm">Add</button>
+                        </form>
+                    }
+                </td>
+            </tr>
+        }
+        @if (Model.Count == 0) { <tr><td colspan="5" class="text-muted">No CRM company found.</td></tr> }
+        </tbody>
+    </table>
+}
+<a class="btn btn-outline-secondary" asp-action="Index">Back to the directory</a>

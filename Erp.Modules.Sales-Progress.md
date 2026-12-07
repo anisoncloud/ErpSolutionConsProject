@@ -7,7 +7,7 @@ Built against `Erp.Modules.Sales-Development-Prompt.md` (read-only spec). After 
 | # | Slice | Status |
 |---|---|---|
 | 1 | Skeleton, permissions, settings | Done (migration `AddSalesModule` not yet applied; screens not tried in a browser) |
-| 2 | Customer directory, CRM link, promotion to Accounting customer | Not started |
+| 2 | Customer directory, CRM link, promotion to Accounting customer | Done (migration `AddSalesCustomerDirectory` not yet applied; screens not tried in a browser) |
 | 3 | Item type, selling price, VAT code/inclusive flag, customer service prices, VAT calculator, stock contract (negative stock) | Not started |
 | 4 | Quotations and sales orders | Not started |
 | 5 | Deliveries, invoices, receipts, Accounting posting, negative-stock cost correction | Not started |
@@ -19,12 +19,24 @@ Built against `Erp.Modules.Sales-Development-Prompt.md` (read-only spec). After 
 ## Known gaps
 - Offline POS (local storage and sync) is deliberately not built; the online POS follows the offline-ready rules in spec section 5.
 - Open in the plan: how sales issues get around PI's "no stock leaving before the latest movement" rule (spec section 4).
-- Walk-in customer: not in slice 1 (the spec lists it under settings) because there is no customer table yet; it is seeded with the customer directory in slice 2.
+- Customer directory: nothing promotes a prospect yet. `CustomerPromotion.EnsureAsync` is ready and tested, and is called by confirmed orders (slice 4), credit invoices (slice 5) and POS credit sales (slice 8).
+- Customer directory: CRM changes to a company (name, contact) are not copied to the directory entry after it is added (Accounting's party does get them through its own CRM handler). A deleted Accounting party leaves the directory entry pointing at it (same as suppliers). No name matching against hand-made Accounting customers (import them first, or a second party is created). Contacts are replaced as a whole on save (2 spare rows on the form). Balance, prices and documents on the details screen come with later slices. No merge tool for duplicate customers yet (planned with offline POS).
+- POS quick-add is not built yet (slice 7); `Customer.Create` already takes a client-made `ClientId` and `FindByPhoneAsync` is the duplicate check it will use.
 - Settings hold no inventory account on purpose: the inventory side of cost of goods sold will come from Purchase & Inventory's posting settings through the stock contract (slice 5), so the two modules cannot disagree.
 - Roles: only `Admin` receives the `Sales.*` / `POS.*` permissions (all but `Sales.Approval.Self`). Other roles must be granted by hand.
 - `SalesAccountingGateway` (the real Accounting side) has no test of its own yet; the settings tests use a fake gateway.
 
 ## Change log (newest first)
+
+### 2026-12-07 (slice 2: customer directory, CRM link, promotion to Accounting customer)
+- `Customer` and `CustomerContact` (`Entities/Customers.cs`, `Data/CustomerConfiguration.cs`, tables `sales.Customer`, `sales.CustomerContact`). Code given automatically (`CUS-00001`) when blank; `PhoneKey` (digits only) for duplicate checks; `ClientId` GUID (unique) for later POS/offline creation; `CrmCompanyId` and `AccountingPartyId` soft links (unique filtered indexes); `IsWalkIn` (one only, keeps code `WALK-IN`, cannot be deactivated, never promoted). Credit limit and payment terms on the customer.
+- Walk-in customer moved here from slice 1: seeded by `SalesSeeder` when missing.
+- `CustomerDirectoryService`: list (prospects/customers/inactive, search by name, code, email, contact or phone digits), details, save (a phone another customer has is refused unless "Save anyway"; contact changes of a customer copied to Accounting), activate/deactivate, `FindByPhoneAsync`, CRM search and **add from CRM** (copies name, address, primary contact; linked at once to the party CRM made when the company was won), **import from Accounting** (customer parties not in the directory come in linked; a prospect with the same CRM company is linked instead of duplicated).
+- `CustomerPromotion` (`Request`, `EnsureAsync`): prospect → customer by creating or reusing the Accounting party, in the caller's transaction. Refuses the walk-in and inactive customers.
+- Accounting: `Party.SalesCustomerId` + `LinkSalesCustomer` (unique filtered index per company/kind), contract `ISalesCustomerPartyService` / `SalesCustomerPartyRequest` / `CustomerPartyDto` in `SalesAccountingContracts.cs`, implemented by `Erp.Modules.Accounting/Services/SalesCustomerPartyService.cs` (reuses the CRM party of the same company; else creates on `Accounting:DefaultReceivableControlAccountCode` or the only active receivable control account; sets the CRM link on the new party so CRM's "won" handler finds it; audited as SalesCreate/SalesLink/SalesUpdate).
+- Web: `CustomerController` (`Sales.Customer.View`, writes need `Sales.Customer.Manage`), views Customer/Index, Form, Details, Crm; dashboard link. Registrations in `Program.cs`.
+- Migration `20261207065058_AddSalesCustomerDirectory` (adds `acc.Party.SalesCustomerId` + index, creates `sales.Customer`, `sales.CustomerContact`). **Not yet applied.**
+- Tests: `CustomerDirectoryTests.cs` (16 tests, real `SalesCustomerPartyService` and chart template on the in-memory database: codes, contacts, permission, duplicate phone, walk-in rules, promotion and idempotency, code clash, inactive, two receivable accounts, no Accounting, contact flow-back, add from CRM with and without a won party, CRM search, import, list filters). 28 Sales, 106 PI and 238 Accounting tests pass. Not committed.
 
 ### 2026-12-07 (slice 1: skeleton, permissions, settings)
 - New project `Erp.Modules.Sales` (same layout as PurchaseInventory), added to `Erp.Solution.slnx`, referenced by Erp.Infrastructure and Erp.Web. Schema `sales`.

@@ -17,6 +17,11 @@ namespace Erp.Modules.Accounting.Entities
         /// or linked to. A soft link, like <see cref="CrmCompanyId"/>.
         /// </summary>
         public int? PurchaseSupplierId { get; private set; }
+        /// <summary>
+        /// The Sales customer-directory entry this customer party was created for (on its first sale) or linked to. A soft link, like
+        /// <see cref="CrmCompanyId"/>.
+        /// </summary>
+        public int? SalesCustomerId { get; private set; }
         public PartyKind Kind { get; private set; }
         public string Code { get; private set; } = string.Empty;
         public string Name { get; private set; } = string.Empty;
@@ -84,6 +89,18 @@ namespace Erp.Modules.Accounting.Entities
             if (PurchaseSupplierId == purchaseSupplierId) return;
             if (PurchaseSupplierId is not null) throw new AccountingDomainException("This supplier is already linked to another purchase supplier.");
             PurchaseSupplierId = purchaseSupplierId;
+            UpdatedBy = by;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
+        /// <summary>Links this customer to a Sales directory customer. Idempotent for the same one; another is refused.</summary>
+        public void LinkSalesCustomer(int salesCustomerId, string? by)
+        {
+            if (Kind != PartyKind.Customer) throw new AccountingDomainException("Only a customer can be linked to a sales customer.");
+            if (salesCustomerId <= 0) throw new AccountingDomainException("The sales customer is not valid.");
+            if (SalesCustomerId == salesCustomerId) return;
+            if (SalesCustomerId is not null) throw new AccountingDomainException("This customer is already linked to another sales customer.");
+            SalesCustomerId = salesCustomerId;
             UpdatedBy = by;
             UpdatedAt = DateTime.UtcNow;
         }

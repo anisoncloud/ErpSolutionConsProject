@@ -14,4 +14,35 @@ namespace Erp.Core.Contracts.Accounting
         /// <summary>Active output VAT codes, effective today, with a ledger account.</summary>
         Task<IReadOnlyList<SalesTaxCodeDto>> ListSalesTaxCodesAsync();
     }
+
+    /// <summary>
+    /// A customer from the Sales directory that Accounting should know as a customer party. <see cref="SourceCustomerId"/> is the
+    /// directory id and makes the request idempotent. <see cref="CrmCompanyId"/>, when set, lets Accounting reuse the party CRM already
+    /// created for that company instead of making a second one.
+    /// </summary>
+    public record SalesCustomerPartyRequest(int SourceCustomerId, int? CrmCompanyId, string Code, string Name, string? ContactPerson,
+        string? Phone, string? Email, string? Address, string? Tin, string? Bin, decimal CreditLimit, int PaymentTermsDays, bool IsActive = true);
+
+    /// <summary>An Accounting customer party as Sales sees it. <see cref="Id"/> is the party id.</summary>
+    public record CustomerPartyDto(int Id, string Code, string Name, string? ContactPerson, string? Phone, string? Email, string? Address,
+        string? Tin, string? Bin, decimal CreditLimit, int PaymentTermsDays, bool IsActive, int? CrmCompanyId, int? SalesCustomerId);
+
+    /// <summary>
+    /// Creates and links Accounting customer parties for Sales directory customers. Implemented by Accounting. It does not open a
+    /// transaction of its own, so callers can include it in theirs. Refusals are <see cref="AccountingRejectedException"/>.
+    /// </summary>
+    public interface ISalesCustomerPartyService
+    {
+        /// <summary>
+        /// The party linked to this directory customer; else the unlinked party of its CRM company, now linked; else a new party on
+        /// the receivable control account.
+        /// </summary>
+        Task<int> EnsureAsync(SalesCustomerPartyRequest request, CancellationToken ct = default);
+        /// <summary>Links an existing customer party to a directory customer (import, or a CRM company that already has a party).</summary>
+        Task LinkAsync(int partyId, int sourceCustomerId, CancellationToken ct = default);
+        /// <summary>Copies the name and contact fields to the linked party. Never credit limit, terms, TIN/BIN or the control account.</summary>
+        Task UpdateContactAsync(int partyId, SalesCustomerPartyRequest request, CancellationToken ct = default);
+        /// <summary>Every customer party, active or not.</summary>
+        Task<IReadOnlyList<CustomerPartyDto>> ListCustomersAsync(CancellationToken ct = default);
+    }
 }

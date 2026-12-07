@@ -84,6 +84,9 @@ builder.Services.AddSalesModule();
 builder.Services.AddScoped<Erp.Modules.Sales.Services.ISalesUserContext, Erp.Web.Services.WebSalesUserContext>();
 builder.Services.AddScoped<Erp.Core.Contracts.Accounting.ISalesAccountingGateway, Erp.Modules.Accounting.Services.SalesAccountingGateway>();
 builder.Services.AddScoped<Erp.Modules.Sales.Services.ISalesSettingsService, Erp.Modules.Sales.Services.SalesSettingsService>();
+// Customer directory: a prospect becomes an Accounting customer on its first credit sale (ISalesCustomerPartyService); CRM companies can be added.
+builder.Services.AddScoped<Erp.Core.Contracts.Accounting.ISalesCustomerPartyService, Erp.Modules.Accounting.Services.SalesCustomerPartyService>();
+builder.Services.AddScoped<Erp.Modules.Sales.Services.ICustomerDirectoryService, Erp.Modules.Sales.Services.CustomerDirectoryService>();
 // CRM customers -> Accounting parties. Accounting only sees CRM through Erp.Core contracts; ICrmCustomerQuery is optional.
 builder.Services.AddSingleton(builder.Configuration.GetSection("Accounting").Get<Erp.Modules.Accounting.Services.AccountingOptions>()
                               ?? new Erp.Modules.Accounting.Services.AccountingOptions());
