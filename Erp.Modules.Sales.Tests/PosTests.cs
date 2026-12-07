@@ -16,7 +16,7 @@ namespace Erp.Modules.Sales.Tests
     /// Slice 7: terminals and their devices, sessions with a blind cash count, the POS API's downloads, customer quick-add and sales recorded
     /// once by client sale id, as charged (differences flagged). EF in-memory: no transactions, row versions or unique indexes.
     /// </summary>
-    public class PosTests
+    public partial class PosTests
     {
         private const int Vat15 = 3;
         private const string Device = "device-0001";

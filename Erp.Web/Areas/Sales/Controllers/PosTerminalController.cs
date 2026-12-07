@@ -121,7 +121,38 @@ namespace Erp.Web.Areas.Sales.Controllers
     [Authorize(Policy = SalesPermissions.PosSell)]
     public class PosController : Controller
     {
+        private readonly IPosAdminService _pos;
+        private readonly ISalesSettingsService _settings;
+
+        public PosController(IPosAdminService pos, ISalesSettingsService settings)
+        {
+            _pos = pos;
+            _settings = settings;
+        }
+
         [HttpGet]
         public IActionResult Index() => View();
+
+        /// <summary>X report (session open) or Z report (closed), 80 mm, for printing.</summary>
+        [HttpGet]
+        public async Task<IActionResult> Report(int id)
+        {
+            var report = await _pos.ReportAsync(id);
+            if (report is null) return NotFound();
+            ViewBag.Header = (await _settings.GetAsync()).ReceiptHeader;
+            return View(report);
+        }
+
+        /// <summary>A copy of a sale's receipt, 80 mm, for printing again.</summary>
+        [HttpGet]
+        public async Task<IActionResult> Receipt(int id)
+        {
+            var sale = await _pos.GetSaleAsync(id);
+            if (sale is null) return NotFound();
+            var settings = await _settings.GetAsync();
+            ViewBag.Header = settings.ReceiptHeader;
+            ViewBag.Footer = settings.ReceiptFooter;
+            return View(sale);
+        }
     }
 }

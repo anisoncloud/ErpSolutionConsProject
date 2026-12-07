@@ -5,6 +5,13 @@
     ViewData["Title"] = "Sales settings";
     var accounts = (IReadOnlyList<PostingAccountDto>)ViewBag.Accounts;
     var vatCodes = (IReadOnlyList<SalesTaxCodeDto>)ViewBag.VatCodes;
+    var cashAccounts = (IReadOnlyList<PostingAccountDto>)ViewBag.CashAccounts;
+    var parties = (IReadOnlyList<CustomerPartyDto>)ViewBag.Parties;
+    var tillAccounts = new (string Name, string? Value, string Label)[]
+    {
+        ("PosCashAccount", Model.PosCashAccount, "Cash takings into"), ("PosCardAccount", Model.PosCardAccount, "Card takings into"),
+        ("PosWalletAccount", Model.PosWalletAccount, "Mobile wallet takings into")
+    };
     var fields = new (string Name, string? Value, string Label, string Help, bool Optional)[]
     {
         ("ProductIncomeAccount", Model.ProductIncomeAccount, "Sales of goods", "Income from stock products.", false),
@@ -63,6 +70,33 @@
         <label class="form-label">POS price tolerance</label>
         <input name="PosPriceTolerance" value="@Model.PosPriceTolerance.ToString("0.##")" class="form-control" />
         <div class="form-text">A till line charged further than this from the price here (with VAT) is kept but flagged for review.</div>
+    </div>
+    <div class="col-12"><h6 class="mb-0 mt-2">Point of sale</h6></div>
+    <div class="col-12">
+        <label class="form-label">Walk-in customer in Accounting</label>
+        <select name="PosWalkInPartyId" class="form-select">
+            <option value="">-- choose --</option>
+            @foreach (var p in parties) { <option value="@p.Id" selected="@(p.Id == Model.PosWalkInPartyId)">@p.Code - @p.Name</option> }
+        </select>
+        <div class="form-text">Each closed session's cash sales are invoiced to this Accounting customer (set one up in Accounting, e.g. "Cash sales").</div>
+    </div>
+    @foreach (var f in tillAccounts)
+    {
+        <div class="col-md-4">
+            <label class="form-label">@f.Label</label>
+            <select name="@f.Name" class="form-select">
+                <option value="">-- none --</option>
+                @foreach (var a in cashAccounts) { <option value="@a.Code" selected="@(a.Code == f.Value)">@a.Code - @a.Name</option> }
+            </select>
+        </div>
+    }
+    <div class="col-md-6">
+        <label class="form-label">Receipt header</label>
+        <textarea name="ReceiptHeader" class="form-control" rows="3" maxlength="500" placeholder="Shop name&#10;Address&#10;BIN">@Model.ReceiptHeader</textarea>
+    </div>
+    <div class="col-md-6">
+        <label class="form-label">Receipt footer</label>
+        <textarea name="ReceiptFooter" class="form-control" rows="3" maxlength="500" placeholder="Thank you!">@Model.ReceiptFooter</textarea>
     </div>
     <div class="col-12 d-flex gap-2">
         <button class="btn btn-primary">Save</button>

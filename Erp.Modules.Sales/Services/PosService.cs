@@ -24,6 +24,10 @@ namespace Erp.Modules.Sales.Services
         Task<PosSessionInfo> OpenSessionAsync(string deviceId, PosOpenSessionDto dto);
         Task<PosSessionResultDto> CloseSessionAsync(string deviceId, PosCloseSessionDto dto);
         Task<PosSaleResultDto> SubmitSaleAsync(string deviceId, PosSaleInput sale);
+        /// <summary>A sale by its receipt number (any terminal), to take goods back against.</summary>
+        Task<PosReturnableSaleDto> FindSaleForReturnAsync(string receiptNumber);
+        Task<PosReturnResultDto> SubmitReturnAsync(string deviceId, PosReturnInput input);
+        Task<PosSessionReportDto?> ReportAsync(int sessionId);
     }
 
     /// <summary>Back office: terminals and their devices, sessions and POS sales.</summary>
@@ -38,6 +42,7 @@ namespace Erp.Modules.Sales.Services
         Task<PosSessionResultDto?> GetSessionAsync(int id);
         Task<List<PosSaleListDto>> ListSalesAsync(string? term, int? sessionId, bool reviewOnly);
         Task<PosSaleDto?> GetSaleAsync(int id);
+        Task<PosSessionReportDto?> ReportAsync(int sessionId);
     }
 
     public class PosService : IPosApiService, IPosAdminService
@@ -104,9 +109,12 @@ namespace Erp.Modules.Sales.Services
             var linkable = terminal is null && _user.HasPermission(SalesPermissions.PosTerminalManage)
                 ? (await _uow.PosTerminals.Query().AsNoTracking().Where(t => t.IsActive && !t.IsDeleted).OrderBy(t => t.Code).ToListAsync()).Select(Info).ToList()
                 : new List<PosTerminalInfo>();
+            var lastReceipt = terminal is null ? null : await _uow.PosSales.Query().AsNoTracking().Where(x => x.PosTerminalId == terminal.Id)
+                .OrderByDescending(x => x.ReceiptNumber.Length).ThenByDescending(x => x.ReceiptNumber).Select(x => x.ReceiptNumber).FirstOrDefaultAsync();
             return new PosBootstrapDto(ApiVersion, DateTime.UtcNow, _user.UserName, deviceId,
                 terminal is null ? null : Info(terminal), session is null ? null : Info(session), walkIn,
-                settings?.DiscountLimitPercent ?? 0, settings?.PosPriceTolerance ?? 0, permissions, linkable);
+                settings?.DiscountLimitPercent ?? 0, settings?.PosPriceTolerance ?? 0, permissions, linkable,
+                lastReceipt, settings?.ReceiptHeader, settings?.ReceiptFooter);
         }
 
         public async Task<PosTerminalInfo> LinkDeviceAsync(string deviceId, int terminalId)
@@ -214,13 +222,27 @@ namespace Erp.Modules.Sales.Services
             });
         }
 
-        /// <summary>What should be in the drawer per method: the float plus cash taken (less change), and the card and wallet payments.</summary>
+        private static readonly PosPaymentMethod[] DrawerMethods = { PosPaymentMethod.Cash, PosPaymentMethod.Card, PosPaymentMethod.MobileWallet };
+
+        /// <summary>
+        /// What should be in the drawer per method: the float plus cash taken (less change), and the card and wallet payments, less what returns
+        /// in this session gave back.
+        /// </summary>
         private async Task<Dictionary<PosPaymentMethod, decimal>> ExpectedAsync(PosSession s)
         {
-            var sales = await _uow.PosSales.Query().AsNoTracking().Include(x => x.Payments).Where(x => x.PosSessionId == s.Id && !x.IsDeleted).ToListAsync();
-            var expected = Enum.GetValues<PosPaymentMethod>().Where(m => m != PosPaymentMethod.Credit).ToDictionary(m => m, m => sales.Sum(x => x.Takings(m)));
+            var (sales, returns) = await SessionDocumentsAsync(s.Id);
+            var expected = DrawerMethods.ToDictionary(m => m, m => sales.Sum(x => x.Takings(m)) - returns.Where(r => r.RefundMethod == m).Sum(r => r.Total));
             expected[PosPaymentMethod.Cash] += s.OpeningFloat;
             return expected;
+        }
+
+        private async Task<(List<PosSale> Sales, List<PosReturn> Returns)> SessionDocumentsAsync(int sessionId)
+        {
+            var sales = await _uow.PosSales.Query().AsNoTracking().Include(x => x.Lines).Include(x => x.Payments)
+                .Where(x => x.PosSessionId == sessionId && !x.IsDeleted).ToListAsync();
+            var returns = await _uow.PosReturns.Query().AsNoTracking().Include(x => x.Lines)
+                .Where(x => x.PosSessionId == sessionId && !x.IsDeleted).ToListAsync();
+            return (sales, returns);
         }
 
         public async Task<PosSessionResultDto> CloseSessionAsync(string deviceId, PosCloseSessionDto dto)
@@ -272,7 +294,11 @@ namespace Erp.Modules.Sales.Services
                     sale.SetPayments(input.Payments.Select(p => (p.Method, p.Amount, p.Reference)), customer.IsWalkIn, by);
                     if (input.Total != sale.Total)
                         throw new SalesDomainException($"The sale total ({input.Total:N2}) is not the sum of its lines ({sale.Total:N2}).");
-                    if (sale.CreditAmount > 0) sale.Promoted(await CustomerPromotion.EnsureAsync(_uow, _parties, customer.Id, by));
+                    if (sale.CreditAmount > 0)
+                    {
+                        if (await CreditCheck.CheckAsync(_uow, customer, sale.CreditAmount, "sale") is { } warning) sale.FlagForReview(warning);
+                        sale.Promoted(await CustomerPromotion.EnsureAsync(_uow, _parties, customer.Id, by));
+                    }
                     await _uow.PosSales.AddAsync(sale);
                     await _uow.SaveChangesAsync();
 
@@ -365,6 +391,101 @@ namespace Erp.Modules.Sales.Services
                 sale.AddLine(new PricedLine(item.Id, item.Code, item.Name, item.UnitCode, item.Kind, l.Quantity, l.UnitPrice, l.PriceIncludesVat,
                     l.Discount, l.VatCodeId, l.VatRatePercent, null, l.Net, l.Vat, l.Total), notes.Count == 0 ? null : string.Join("; ", notes), by);
             }
+        }
+
+        public async Task<PosReturnableSaleDto> FindSaleForReturnAsync(string receiptNumber)
+        {
+            Require(SalesPermissions.PosReturn);
+            var number = (receiptNumber ?? "").Trim().ToUpperInvariant();
+            if (number.Length == 0) throw new SalesDomainException("Enter the receipt number.");
+            var s = await _uow.PosSales.Query().AsNoTracking().Include(x => x.Lines).Include(x => x.Payments)
+                        .FirstOrDefaultAsync(x => (x.ReceiptNumber == number || x.Number == number) && !x.IsDeleted)
+                    ?? throw new SalesDomainException($"No sale has receipt {number}.");
+            var customer = (await DocumentViews.CustomerNamesAsync(_uow, new[] { s.CustomerId })).GetValueOrDefault(s.CustomerId)?.Name ?? "";
+            return new PosReturnableSaleDto(s.Id, s.Number, s.ReceiptNumber, s.SoldAt, s.CustomerId, customer, s.Total, s.CreditAmount > 0, s.CreditLeft,
+                s.Lines.OrderBy(l => l.Id).Select(l => new PosReturnableLineDto(l.Id, l.ProductCode, l.ProductName, l.UnitCode, l.Quantity, l.ReturnedQuantity,
+                    l.UnitPrice, l.PriceIncludesVat, l.Total)).ToList());
+        }
+
+        public async Task<PosReturnResultDto> SubmitReturnAsync(string deviceId, PosReturnInput input)
+        {
+            Require(SalesPermissions.PosReturn);
+            if (input.ClientReturnId == Guid.Empty) throw new SalesDomainException("The return has no client return id.");
+            if (await ExistingReturnAsync(input.ClientReturnId) is { } first) return first;
+            var lines = input.Lines.Where(l => l.Quantity != 0).ToList();
+            if (lines.Select(l => l.PosSaleLineId).Distinct().Count() != lines.Count) throw new SalesDomainException("A sale line appears more than once.");
+            var by = _user.UserName;
+            var stock = Stock;
+            try
+            {
+                var id = await InTransactionAsync(async () =>
+                {
+                    var terminal = await RequireTerminalAsync(deviceId);
+                    var session = await _uow.PosSessions.Query().FirstOrDefaultAsync(x => x.Id == input.SessionId && !x.IsDeleted)
+                                  ?? throw new SalesDomainException("The session was not found.");
+                    var sale = await _uow.PosSales.Query().Include(x => x.Lines).Include(x => x.Payments).FirstOrDefaultAsync(x => x.Id == input.PosSaleId && !x.IsDeleted)
+                               ?? throw new SalesDomainException("The sale was not found.");
+                    var now = DateTime.UtcNow;
+                    var returnedAt = DateTime.SpecifyKind(input.ReturnedAt == default ? now : input.ReturnedAt, DateTimeKind.Utc);
+                    var r = PosReturn.Create(input.ClientReturnId, await DocumentNumbers.NextAsync(_uow, "PSR", "PSR", DateTime.Today, by), terminal, session, sale,
+                        lines.ToDictionary(l => l.PosSaleLineId, l => l.Quantity), input.RefundMethod, input.Reason, returnedAt, now, by);
+                    await _uow.PosReturns.AddAsync(r);
+                    await _uow.SaveChangesAsync();
+
+                    // Back into the till's warehouse at the cost the goods left with.
+                    var back = r.Lines.Where(l => l.Stocked).OrderBy(l => l.Id)
+                        .Select(l => new SaleReturnRequest($"POSR:{r.Id}:{l.Id}", l.ProductId, terminal.WarehouseId, l.Quantity, l.Cost, r.Id, r.Number)).ToList();
+                    if (back.Count > 0) await stock.ReturnFromSaleAsync(back, by);
+                    r.SetStock(DateTime.Today);
+                    await _uow.SaveChangesAsync();
+                    return r.Id;
+                });
+                return (await ExistingReturnAsync(input.ClientReturnId, again: false))!;
+            }
+            catch (SalesDomainException)
+            {
+                if (await ExistingReturnAsync(input.ClientReturnId) is { } recorded) return recorded;
+                throw;
+            }
+        }
+
+        private async Task<PosReturnResultDto?> ExistingReturnAsync(Guid clientReturnId, bool again = true)
+        {
+            var r = await _uow.PosReturns.Query().AsNoTracking().Include(x => x.Lines).FirstOrDefaultAsync(x => x.ClientReturnId == clientReturnId);
+            if (r is null) return null;
+            var sale = await _uow.PosSales.Query().AsNoTracking().FirstAsync(x => x.Id == r.PosSaleId);
+            var customer = (await DocumentViews.CustomerNamesAsync(_uow, new[] { r.CustomerId })).GetValueOrDefault(r.CustomerId)?.Name ?? "";
+            return ReturnDto(r, sale, customer, again);
+        }
+
+        private static PosReturnResultDto ReturnDto(PosReturn r, PosSale sale, string customer, bool again) =>
+            new(r.Id, r.ClientReturnId, r.Number, sale.Number, sale.ReceiptNumber, r.ReturnedAt, customer, r.RefundMethod, r.Net, r.Vat, r.Total, r.Reason,
+                r.Lines.OrderBy(l => l.Id).Select(l => new PosReturnLineDto(l.ProductCode, l.ProductName, l.UnitCode, l.Quantity, l.VatRatePercent, l.Net, l.Vat,
+                    l.Total, l.Cost, l.Stocked)).ToList(), again);
+
+        public async Task<PosSessionReportDto?> ReportAsync(int sessionId)
+        {
+            var s = await _uow.PosSessions.Query().AsNoTracking().Include(x => x.Counts).FirstOrDefaultAsync(x => x.Id == sessionId && !x.IsDeleted);
+            if (s is null) return null;
+            var terminal = await _uow.PosTerminals.Query().AsNoTracking().FirstAsync(t => t.Id == s.PosTerminalId);
+            var (sales, returns) = await SessionDocumentsAsync(s.Id);
+            var expected = await ExpectedAsync(s);
+            var rates = sales.SelectMany(x => x.Lines).Select(l => (l.VatRatePercent, l.Net, l.Vat))
+                .Concat(returns.SelectMany(x => x.Lines).Select(l => (l.VatRatePercent, -l.Net, -l.Vat)))
+                .GroupBy(x => x.VatRatePercent).OrderBy(g => g.Key).Select(g => new PosRateDto(g.Key, g.Sum(x => x.Item2), g.Sum(x => x.Item3))).ToList();
+            var closed = s.Status == PosSessionStatus.Closed;
+            var methods = DrawerMethods.Select(m =>
+            {
+                var count = s.Counts.FirstOrDefault(c => c.Method == m);
+                return new PosMethodDto(m, sales.Sum(x => x.Takings(m)), returns.Where(r => r.RefundMethod == m).Sum(r => r.Total),
+                    closed && count is not null ? count.Expected : expected[m], count?.Counted, count?.Difference);
+            }).ToList();
+            var salesTotal = sales.Sum(x => x.Total);
+            var returnsTotal = returns.Sum(x => x.Total);
+            return new PosSessionReportDto(s.Id, s.Number, terminal.Code, terminal.Name, closed, s.OpenedAt, s.CreatedBy ?? "", s.ClosedAt, s.ClosedBy,
+                DateTime.UtcNow, s.OpeningFloat, sales.Count, salesTotal, sales.SelectMany(x => x.Lines).Sum(l => l.Discount), returns.Count, returnsTotal,
+                salesTotal - returnsTotal, sales.Sum(x => x.CreditAmount) - returns.Where(r => r.RefundMethod == PosPaymentMethod.Credit).Sum(r => r.Total),
+                sales.Count(x => x.NeedsReview), rates, methods, closed ? s.Difference : null);
         }
 
         private static decimal Gross(decimal price, bool includesVat, decimal rate) => includesVat ? price : VatCalculator.Money(price * (100 + rate) / 100);
@@ -492,11 +613,13 @@ namespace Erp.Modules.Sales.Services
             var customer = (await DocumentViews.CustomerNamesAsync(_uow, new[] { s.CustomerId })).GetValueOrDefault(s.CustomerId)?.Name ?? "";
             var session = await _uow.PosSessions.Query().AsNoTracking().Where(x => x.Id == s.PosSessionId).Select(x => x.Number).FirstOrDefaultAsync() ?? "?";
             var codes = await TerminalCodesAsync();
+            var returns = await _uow.PosReturns.Query().AsNoTracking().Include(x => x.Lines).Where(x => x.PosSaleId == s.Id && !x.IsDeleted).OrderBy(x => x.Id).ToListAsync();
             return new PosSaleDto(s.Id, s.ClientSaleId, s.Number, s.ReceiptNumber, codes.GetValueOrDefault(s.PosTerminalId, "?"), s.PosSessionId, session,
                 s.CustomerId, customer, s.CreatedBy, s.SoldAt, s.ReceivedAt, s.StockDate, s.Net, s.Vat, s.Total, s.Change, s.NeedsReview,
                 s.Lines.OrderBy(l => l.Id).Select(l => new PosSaleLineDto(l.ProductCode, l.ProductName, l.UnitCode, l.Quantity, l.UnitPrice, l.PriceIncludesVat,
                     l.Discount, l.VatRatePercent, l.Net, l.Vat, l.Total, l.Cost, l.Stocked, l.PriceNote)).ToList(),
-                s.Payments.OrderBy(p => p.Id).Select(p => new PosSalePaymentDto(p.Method, p.Amount, p.Reference)).ToList());
+                s.Payments.OrderBy(p => p.Id).Select(p => new PosSalePaymentDto(p.Method, p.Amount, p.Reference)).ToList(),
+                s.ReviewNote, returns.Select(r => ReturnDto(r, s, customer, false)).ToList());
         }
     }
 }

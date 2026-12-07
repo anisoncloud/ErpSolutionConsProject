@@ -15,6 +15,10 @@ namespace Erp.Modules.Sales.Services
         Task<SalesSettingsDto> GetAsync();
         Task<IReadOnlyList<PostingAccountDto>> ListAccountsAsync();
         Task<IReadOnlyList<SalesTaxCodeDto>> ListVatCodesAsync();
+        /// <summary>Accounting's cash and bank accounts, for the till's payment methods.</summary>
+        Task<IReadOnlyList<PostingAccountDto>> ListCashAccountsAsync();
+        /// <summary>Accounting's customers, for the walk-in party.</summary>
+        Task<IReadOnlyList<CustomerPartyDto>> ListCustomerPartiesAsync();
         Task SaveAsync(SalesSettingsDto dto);
     }
 
@@ -23,13 +27,24 @@ namespace Erp.Modules.Sales.Services
         private readonly ISalesUnitOfWork _uow;
         private readonly ISalesUserContext _user;
         private readonly ISalesAccountingGateway? _accounting;
+        private readonly ISalesPostingGateway? _posting;
+        private readonly ISalesCustomerPartyService? _parties;
 
-        public SalesSettingsService(ISalesUnitOfWork uow, ISalesUserContext user, ISalesAccountingGateway? accounting = null)
+        public SalesSettingsService(ISalesUnitOfWork uow, ISalesUserContext user, ISalesAccountingGateway? accounting = null,
+            ISalesPostingGateway? posting = null, ISalesCustomerPartyService? parties = null)
         {
             _uow = uow;
             _user = user;
             _accounting = accounting;
+            _posting = posting;
+            _parties = parties;
         }
+
+        public async Task<IReadOnlyList<PostingAccountDto>> ListCashAccountsAsync() =>
+            _posting is null ? Array.Empty<PostingAccountDto>() : await _posting.ListCashAccountsAsync();
+
+        public async Task<IReadOnlyList<CustomerPartyDto>> ListCustomerPartiesAsync() =>
+            _parties is null ? Array.Empty<CustomerPartyDto>() : await _parties.ListCustomersAsync();
 
         public bool Available => _accounting is not null;
 
@@ -43,7 +58,9 @@ namespace Erp.Modules.Sales.Services
                 ProductIncomeAccount = s.ProductIncomeAccount, ServiceIncomeAccount = s.ServiceIncomeAccount,
                 CostOfSalesAccount = s.CostOfSalesAccount, SalesDiscountAccount = s.SalesDiscountAccount,
                 CashOverShortAccount = s.CashOverShortAccount, DefaultVatCodeId = s.DefaultVatCodeId,
-                DiscountLimitPercent = s.DiscountLimitPercent, CreditLimitAction = s.CreditLimitAction, QuotationValidDays = s.QuotationValidDays, PosPriceTolerance = s.PosPriceTolerance
+                DiscountLimitPercent = s.DiscountLimitPercent, CreditLimitAction = s.CreditLimitAction, QuotationValidDays = s.QuotationValidDays, PosPriceTolerance = s.PosPriceTolerance,
+                PosWalkInPartyId = s.PosWalkInPartyId, PosCashAccount = s.PosCashAccount, PosCardAccount = s.PosCardAccount, PosWalletAccount = s.PosWalletAccount,
+                ReceiptHeader = s.ReceiptHeader, ReceiptFooter = s.ReceiptFooter
             };
         }
 
@@ -73,6 +90,12 @@ namespace Erp.Modules.Sales.Services
             settings.CreditLimitAction = dto.CreditLimitAction;
             settings.QuotationValidDays = dto.QuotationValidDays;
             settings.PosPriceTolerance = dto.PosPriceTolerance;
+            settings.PosWalkInPartyId = dto.PosWalkInPartyId;
+            settings.PosCashAccount = (dto.PosCashAccount ?? "").Trim();
+            settings.PosCardAccount = (dto.PosCardAccount ?? "").Trim();
+            settings.PosWalletAccount = (dto.PosWalletAccount ?? "").Trim();
+            settings.ReceiptHeader = string.IsNullOrWhiteSpace(dto.ReceiptHeader) ? null : dto.ReceiptHeader.Trim();
+            settings.ReceiptFooter = string.IsNullOrWhiteSpace(dto.ReceiptFooter) ? null : dto.ReceiptFooter.Trim();
             settings.UpdatedBy = _user.UserName;
             settings.UpdatedAt = DateTime.UtcNow;
             settings.Validate();
@@ -82,6 +105,17 @@ namespace Erp.Modules.Sales.Services
                                   settings.SalesDiscountAccount, settings.CashOverShortAccount }
                 .FirstOrDefault(c => c.Length > 0 && !known.Contains(c));
             if (missing is not null) throw new SalesDomainException($"The account '{missing}' cannot be posted to.");
+
+            // The till's accounts and walk-in party are optional here; sending a session to Accounting needs them.
+            var tillAccounts = new[] { settings.PosCashAccount, settings.PosCardAccount, settings.PosWalletAccount }.Where(c => c.Length > 0).ToList();
+            if (tillAccounts.Count > 0)
+            {
+                var cash = (await ListCashAccountsAsync()).Select(a => a.Code).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var notCash = tillAccounts.FirstOrDefault(c => !cash.Contains(c));
+                if (notCash is not null) throw new SalesDomainException($"The account '{notCash}' is not a cash or bank account.");
+            }
+            if (settings.PosWalkInPartyId is int party && (await ListCustomerPartiesAsync()).All(p => p.Id != party))
+                throw new SalesDomainException("The walk-in customer for the till is not an Accounting customer.");
 
             if (!(await Gateway.ListSalesTaxCodesAsync()).Any(t => t.Id == settings.DefaultVatCodeId))
                 throw new SalesDomainException("The default VAT code is not an active output VAT code with a ledger account.");

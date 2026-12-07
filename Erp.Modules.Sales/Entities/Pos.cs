@@ -164,6 +164,8 @@ namespace Erp.Modules.Sales.Entities
         public bool Stocked { get; set; }
         /// <summary>Set when what was charged differs from the server's price or VAT beyond the tolerance: kept, but flagged for review.</summary>
         public string? PriceNote { get; set; }
+        /// <summary>What till returns have taken back of this line.</summary>
+        public decimal ReturnedQuantity { get; set; }
     }
 
     public class PosSalePayment : BaseEntity
@@ -201,6 +203,12 @@ namespace Erp.Modules.Sales.Entities
         public decimal Total { get; private set; }
         public decimal Change { get; private set; }
         public bool NeedsReview { get; private set; }
+        /// <summary>Why the whole sale needs review (e.g. sold on credit over the customer's limit); line price differences are on the lines.</summary>
+        public string? ReviewNote { get; private set; }
+        /// <summary>Of <see cref="CreditAmount"/>, what returns have taken off what the customer owes.</summary>
+        public decimal CreditReturned { get; private set; }
+        /// <summary>Guards returns against the same sale made at the same moment.</summary>
+        public byte[] RowVersion { get; private set; } = Array.Empty<byte>();
         public IReadOnlyCollection<PosSaleLine> Lines => _lines;
         public IReadOnlyCollection<PosSalePayment> Payments => _payments;
         public decimal CreditAmount => _payments.Where(p => p.Method == PosPaymentMethod.Credit).Sum(p => p.Amount);
@@ -266,11 +274,148 @@ namespace Erp.Modules.Sales.Entities
 
         public void Promoted(int? accountingPartyId) => AccountingPartyId = accountingPartyId;
 
+        public void FlagForReview(string note)
+        {
+            NeedsReview = true;
+            ReviewNote = note.Length > 500 ? note[..500] : note;
+        }
+
+        /// <summary>What a return can still take off the customer's credit.</summary>
+        public decimal CreditLeft => CreditAmount - CreditReturned;
+
+        internal void ReturnCredit(decimal amount)
+        {
+            if (amount > CreditLeft) throw new SalesDomainException($"Only {CreditLeft:N2} of this sale is still owed on credit.");
+            CreditReturned += amount;
+        }
+
         public void SetCost(PosSaleLine line, decimal cost, bool stocked, DateTime date)
         {
             line.Cost = cost;
             line.Stocked = stocked;
             StockDate = date.Date;
         }
+    }
+
+    public class PosReturnLine : BaseEntity
+    {
+        public int PosReturnId { get; set; }
+        public int PosSaleLineId { get; set; }
+        public int ProductId { get; set; }
+        public string ProductCode { get; set; } = string.Empty;
+        public string ProductName { get; set; } = string.Empty;
+        public string UnitCode { get; set; } = string.Empty;
+        public Erp.Core.Contracts.Inventory.CatalogItemKind Kind { get; set; }
+        public decimal Quantity { get; set; }
+        public int VatCodeId { get; set; }
+        public decimal VatRatePercent { get; set; }
+        public decimal Net { get; set; }
+        public decimal Vat { get; set; }
+        public decimal Total { get; set; }
+        /// <summary>The cost the goods come back at: their share of what the sale line left stock with.</summary>
+        public decimal Cost { get; set; }
+        public bool Stocked { get; set; }
+    }
+
+    /// <summary>
+    /// Goods brought back to the till against a POS sale (<c>sales.PosReturn</c>, <c>PSR-</c>), at the sale's prices and VAT and the cost the
+    /// goods left with. Refunded from the current session's drawer (cash, card or wallet), or, for a sale owed on credit, taken off what the
+    /// customer owes. Recorded once per <see cref="ClientReturnId"/>.
+    /// </summary>
+    public class PosReturn : BaseEntity
+    {
+        private readonly List<PosReturnLine> _lines = new();
+
+        private PosReturn() { }
+
+        public Guid ClientReturnId { get; private set; }
+        public string Number { get; private set; } = string.Empty;
+        public int PosTerminalId { get; private set; }
+        public int PosSessionId { get; private set; }
+        public int PosSaleId { get; private set; }
+        public int CustomerId { get; private set; }
+        public int? AccountingPartyId { get; private set; }
+        public DateTime ReturnedAt { get; private set; }
+        public DateTime ReceivedAt { get; private set; }
+        public DateTime? StockDate { get; private set; }
+        public string Reason { get; private set; } = string.Empty;
+        public PosPaymentMethod RefundMethod { get; private set; }
+        public decimal Net { get; private set; }
+        public decimal Vat { get; private set; }
+        public decimal Total { get; private set; }
+        public IReadOnlyCollection<PosReturnLine> Lines => _lines;
+        public decimal TotalCost => _lines.Where(l => l.Stocked).Sum(l => l.Cost);
+
+        /// <summary>
+        /// Takes the quantities back from <paramref name="sale"/>: each line's net, VAT, total and cost are its share for the quantity
+        /// returned so far, less what earlier returns took, so the returns of a line add up to it exactly.
+        /// </summary>
+        public static PosReturn Create(Guid clientReturnId, string number, PosTerminal terminal, PosSession session, PosSale sale,
+            IReadOnlyDictionary<int, decimal> quantities, PosPaymentMethod refundMethod, string? reason, DateTime returnedAt, DateTime receivedAt, string? by)
+        {
+            if (clientReturnId == Guid.Empty) throw new SalesDomainException("The return has no client return id.");
+            if (session.Status != PosSessionStatus.Open || session.PosTerminalId != terminal.Id)
+                throw new SalesDomainException("The session is not open on this terminal.");
+            var r = new PosReturn
+            {
+                ClientReturnId = clientReturnId, Number = number, PosTerminalId = terminal.Id, PosSessionId = session.Id, PosSaleId = sale.Id,
+                CustomerId = sale.CustomerId, AccountingPartyId = sale.AccountingPartyId, ReturnedAt = returnedAt, ReceivedAt = receivedAt,
+                Reason = DocumentRules.Reason(reason, "take goods back", 300), RefundMethod = refundMethod, CreatedBy = by
+            };
+            if (quantities.Keys.Any(id => sale.Lines.All(l => l.Id != id))) throw new SalesDomainException("A line is not on this sale.");
+            foreach (var l in sale.Lines.Where(l => quantities.TryGetValue(l.Id, out var q) && q != 0).OrderBy(l => l.Id))
+            {
+                var q = quantities[l.Id];
+                if (q < 0 || decimal.Round(q, 4) != q) throw new SalesDomainException("A quantity must be positive, with at most 4 decimals.");
+                if (q > l.Quantity - l.ReturnedQuantity)
+                    throw new SalesDomainException($"Only {l.Quantity - l.ReturnedQuantity:0.####} of {l.ProductCode} is left to return on this sale.");
+                decimal Part(decimal amount) => Share(amount, l.ReturnedQuantity + q, l.Quantity) - Share(amount, l.ReturnedQuantity, l.Quantity);
+                var net = Part(l.Net);
+                var vat = Part(l.Vat);
+                r._lines.Add(new PosReturnLine
+                {
+                    PosSaleLineId = l.Id, ProductId = l.ProductId, ProductCode = l.ProductCode, ProductName = l.ProductName, UnitCode = l.UnitCode,
+                    Kind = l.Kind, Quantity = q, VatCodeId = l.VatCodeId, VatRatePercent = l.VatRatePercent, Net = net, Vat = vat, Total = net + vat,
+                    Cost = Part(l.Cost), Stocked = l.Stocked, CreatedBy = by
+                });
+                l.ReturnedQuantity += q;
+            }
+            if (r._lines.Count == 0) throw new SalesDomainException("Enter a quantity on at least one line.");
+            // The sale row changes too, so its row version stops two returns of the same goods at once.
+            sale.UpdatedAt = receivedAt;
+            sale.UpdatedBy = by;
+            r.Net = r._lines.Sum(l => l.Net);
+            r.Vat = r._lines.Sum(l => l.Vat);
+            r.Total = r._lines.Sum(l => l.Total);
+
+            // A sale owed on credit is returned against what the customer owes; others are refunded from the drawer.
+            if (sale.CreditAmount > 0)
+            {
+                if (refundMethod != PosPaymentMethod.Credit)
+                    throw new SalesDomainException("This sale was on credit: the return is taken off what the customer owes.");
+                if (r.Total > sale.CreditLeft)
+                    throw new SalesDomainException($"Only {sale.CreditLeft:N2} of this sale is still owed on credit; return the rest at the back office.");
+                sale.ReturnCredit(r.Total);
+            }
+            else if (refundMethod is not (PosPaymentMethod.Cash or PosPaymentMethod.Card or PosPaymentMethod.MobileWallet))
+                throw new SalesDomainException("Choose how the money is given back: cash, card or mobile wallet.");
+            return r;
+        }
+
+        public void SetStock(DateTime date) => StockDate = date.Date;
+
+        private static decimal Share(decimal amount, decimal part, decimal whole) =>
+            whole == 0 || part >= whole ? amount : Math.Round(amount * part / whole, 2, MidpointRounding.AwayFromZero);
+    }
+}
+
+namespace Erp.Modules.Sales.Entities
+{
+    public static class PosText
+    {
+        public static string Of(PosPaymentMethod m) => m switch
+        {
+            PosPaymentMethod.Cash => "cash", PosPaymentMethod.Card => "card", PosPaymentMethod.MobileWallet => "mobile wallet", _ => "credit"
+        };
     }
 }

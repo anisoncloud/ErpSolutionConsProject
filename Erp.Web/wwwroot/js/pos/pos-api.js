@@ -75,6 +75,12 @@
         /** { sessionId, cash, card, mobileWallet, notes } → the session with expected, counted and difference per method */
         closeSession: count => call('POST', '/sessions/close', count),
         /** A complete sale with its clientSaleId; sending it again returns the first result. */
-        submitSale: sale => call('POST', '/sales', sale)
+        submitSale: sale => call('POST', '/sales', sale),
+        /** A sale by its receipt number, with what can still be returned. */
+        findSale: receipt => call('GET', '/sales/lookup?receipt=' + encodeURIComponent(receipt)),
+        /** A return with its clientReturnId; sending it again returns the first result. */
+        submitReturn: ret => call('POST', '/returns', ret),
+        /** X report (open session) or Z report (closed). */
+        report: sessionId => call('GET', `/sessions/${sessionId}/report`)
     };
 })(window);

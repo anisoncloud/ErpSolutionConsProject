@@ -13,7 +13,9 @@ namespace Erp.Modules.Sales.DTOs
     public record PosBootstrapDto(
         string ApiVersion, DateTime ServerTimeUtc, string? UserName, string DeviceId,
         PosTerminalInfo? Terminal, PosSessionInfo? Session, int WalkInCustomerId, decimal DiscountLimitPercent, decimal PriceTolerance,
-        IReadOnlyList<string> Permissions, IReadOnlyList<PosTerminalInfo> LinkableTerminals);
+        IReadOnlyList<string> Permissions, IReadOnlyList<PosTerminalInfo> LinkableTerminals,
+        /// <summary>The highest receipt number this terminal has sent, so a device can carry on from it.</summary>
+        string? LastReceiptNumber, string? ReceiptHeader, string? ReceiptFooter);
 
     /// <summary>A page of changes: <see cref="NextSince"/> goes into the next call; <see cref="More"/> says whether to call again now.</summary>
     public record PosPage<T>(IReadOnlyList<T> Items, DateTime? NextSince, bool More);
@@ -105,6 +107,48 @@ namespace Erp.Modules.Sales.DTOs
     public record PosSaleResultDto(int Id, Guid ClientSaleId, string Number, string ReceiptNumber, decimal Total, decimal Change, bool NeedsReview,
         bool AlreadyRecorded);
 
+    /// <summary>A sale found by its receipt number, with what each line can still be returned.</summary>
+    public record PosReturnableLineDto(int PosSaleLineId, string ProductCode, string ProductName, string UnitCode, decimal Quantity, decimal Returned,
+        decimal UnitPrice, bool PriceIncludesVat, decimal Total);
+
+    public record PosReturnableSaleDto(int Id, string Number, string ReceiptNumber, DateTime SoldAt, int CustomerId, string Customer, decimal Total,
+        bool OnCredit, decimal CreditLeft, IReadOnlyList<PosReturnableLineDto> Lines);
+
+    public class PosReturnLineInput
+    {
+        public int PosSaleLineId { get; set; }
+        public decimal Quantity { get; set; }
+    }
+
+    public class PosReturnInput
+    {
+        public Guid ClientReturnId { get; set; }
+        public int SessionId { get; set; }
+        public int PosSaleId { get; set; }
+        public PosPaymentMethod RefundMethod { get; set; }
+        public string? Reason { get; set; }
+        public DateTime ReturnedAt { get; set; }
+        public List<PosReturnLineInput> Lines { get; set; } = new();
+    }
+
+    public record PosReturnLineDto(string ProductCode, string ProductName, string UnitCode, decimal Quantity, decimal VatRatePercent, decimal Net, decimal Vat,
+        decimal Total, decimal Cost, bool Stocked);
+
+    /// <summary>The recorded return (for the slip). <see cref="AlreadyRecorded"/>: the same client return id was sent before.</summary>
+    public record PosReturnResultDto(int Id, Guid ClientReturnId, string Number, string SaleNumber, string SaleReceiptNumber, DateTime ReturnedAt,
+        string Customer, PosPaymentMethod RefundMethod, decimal Net, decimal Vat, decimal Total, string Reason, IReadOnlyList<PosReturnLineDto> Lines,
+        bool AlreadyRecorded);
+
+    public record PosRateDto(decimal RatePercent, decimal Net, decimal Vat);
+
+    public record PosMethodDto(PosPaymentMethod Method, decimal Takings, decimal Refunds, decimal Expected, decimal? Counted, decimal? Difference);
+
+    /// <summary>X report (session open: so far) or Z report (session closed: final, with the count).</summary>
+    public record PosSessionReportDto(int Id, string Number, string Terminal, string TerminalName, bool IsFinal, DateTime OpenedAt, string OpenedBy,
+        DateTime? ClosedAt, string? ClosedBy, DateTime PrintedAt, decimal OpeningFloat, int Sales, decimal SalesTotal, decimal Discounts, int Returns,
+        decimal ReturnsTotal, decimal NetTotal, decimal CreditSales, int Flagged, IReadOnlyList<PosRateDto> VatByRate, IReadOnlyList<PosMethodDto> Methods,
+        decimal? Difference);
+
     // ---- back office
 
     public class PosTerminalEditDto
@@ -133,5 +177,6 @@ namespace Erp.Modules.Sales.DTOs
 
     public record PosSaleDto(int Id, Guid ClientSaleId, string Number, string ReceiptNumber, string Terminal, int SessionId, string SessionNumber,
         int CustomerId, string Customer, string? Cashier, DateTime SoldAt, DateTime ReceivedAt, DateTime? StockDate, decimal Net, decimal Vat, decimal Total,
-        decimal Change, bool NeedsReview, IReadOnlyList<PosSaleLineDto> Lines, IReadOnlyList<PosSalePaymentDto> Payments);
+        decimal Change, bool NeedsReview, IReadOnlyList<PosSaleLineDto> Lines, IReadOnlyList<PosSalePaymentDto> Payments,
+        string? ReviewNote = null, IReadOnlyList<PosReturnResultDto>? Returns = null);
 }

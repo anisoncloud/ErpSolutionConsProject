@@ -10,7 +10,9 @@ namespace Erp.Modules.Sales.Data
         IEntityTypeConfiguration<PosSessionCount>,
         IEntityTypeConfiguration<PosSale>,
         IEntityTypeConfiguration<PosSaleLine>,
-        IEntityTypeConfiguration<PosSalePayment>
+        IEntityTypeConfiguration<PosSalePayment>,
+        IEntityTypeConfiguration<PosReturn>,
+        IEntityTypeConfiguration<PosReturnLine>
     {
         private const string Schema = SalesConfiguration.Schema;
 
@@ -72,7 +74,11 @@ namespace Erp.Modules.Sales.Data
             b.Property(x => x.Vat).HasPrecision(18, 4);
             b.Property(x => x.Total).HasPrecision(18, 4);
             b.Property(x => x.Change).HasPrecision(18, 4);
+            b.Property(x => x.ReviewNote).HasMaxLength(500);
+            b.Property(x => x.CreditReturned).HasPrecision(18, 4);
+            b.Property(x => x.RowVersion).IsRowVersion();
             b.Ignore(x => x.CreditAmount);
+            b.Ignore(x => x.CreditLeft);
             b.HasIndex(x => x.ClientSaleId).IsUnique();
             b.HasIndex(x => x.Number).IsUnique();
             b.HasIndex(x => new { x.PosTerminalId, x.ReceiptNumber }).IsUnique();
@@ -94,6 +100,45 @@ namespace Erp.Modules.Sales.Data
             DocumentConfiguration.Line(b);
             b.Property(x => x.Cost).HasPrecision(18, 4);
             b.Property(x => x.PriceNote).HasMaxLength(300);
+            b.Property(x => x.ReturnedQuantity).HasPrecision(18, 4);
+        }
+
+        public void Configure(EntityTypeBuilder<PosReturn> b)
+        {
+            b.ToTable("PosReturn", Schema, t => t.HasCheckConstraint("CK_PosReturn_Total", "[Total] >= 0 AND [Net] + [Vat] = [Total]"));
+            b.Property(x => x.Number).HasMaxLength(30).IsRequired();
+            b.Property(x => x.Reason).HasMaxLength(300).IsRequired();
+            b.Property(x => x.StockDate).HasColumnType("date");
+            b.Property(x => x.Net).HasPrecision(18, 4);
+            b.Property(x => x.Vat).HasPrecision(18, 4);
+            b.Property(x => x.Total).HasPrecision(18, 4);
+            b.Ignore(x => x.TotalCost);
+            b.HasIndex(x => x.ClientReturnId).IsUnique();
+            b.HasIndex(x => x.Number).IsUnique();
+            b.HasIndex(x => x.PosSessionId);
+            b.HasIndex(x => x.PosSaleId);
+            b.HasOne<PosTerminal>().WithMany().HasForeignKey(x => x.PosTerminalId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<PosSession>().WithMany().HasForeignKey(x => x.PosSessionId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<PosSale>().WithMany().HasForeignKey(x => x.PosSaleId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+            b.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.PosReturnId).OnDelete(DeleteBehavior.Cascade);
+            b.Navigation(x => x.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
+        }
+
+        public void Configure(EntityTypeBuilder<PosReturnLine> b)
+        {
+            b.ToTable("PosReturnLine", Schema, t => t.HasCheckConstraint("CK_PosReturnLine_Quantity", "[Quantity] > 0"));
+            b.Property(x => x.ProductCode).HasMaxLength(40).IsRequired();
+            b.Property(x => x.ProductName).HasMaxLength(150).IsRequired();
+            b.Property(x => x.UnitCode).HasMaxLength(20).IsRequired();
+            b.Property(x => x.Quantity).HasPrecision(18, 4);
+            b.Property(x => x.VatRatePercent).HasPrecision(5, 2);
+            b.Property(x => x.Net).HasPrecision(18, 4);
+            b.Property(x => x.Vat).HasPrecision(18, 4);
+            b.Property(x => x.Total).HasPrecision(18, 4);
+            b.Property(x => x.Cost).HasPrecision(18, 4);
+            b.HasIndex(x => x.PosSaleLineId);
+            b.HasOne<PosSaleLine>().WithMany().HasForeignKey(x => x.PosSaleLineId).OnDelete(DeleteBehavior.Restrict);
         }
 
         public void Configure(EntityTypeBuilder<PosSalePayment> b)

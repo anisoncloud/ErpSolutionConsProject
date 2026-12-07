@@ -12,5 +12,11 @@ namespace Erp.Modules.Sales.DTOs
         public Entities.CreditLimitAction CreditLimitAction { get; set; } = Entities.CreditLimitAction.Block;
         public int QuotationValidDays { get; set; } = 30;
         public decimal PosPriceTolerance { get; set; } = 0.01m;
+        public int? PosWalkInPartyId { get; set; }
+        public string? PosCashAccount { get; set; }
+        public string? PosCardAccount { get; set; }
+        public string? PosWalletAccount { get; set; }
+        public string? ReceiptHeader { get; set; }
+        public string? ReceiptFooter { get; set; }
     }
 }

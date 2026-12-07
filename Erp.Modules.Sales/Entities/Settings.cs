@@ -29,12 +29,28 @@ namespace Erp.Modules.Sales.Entities
         public int QuotationValidDays { get; set; } = 30;
         /// <summary>A POS line charged more than this away from the server's price (with VAT, for the whole quantity) is flagged for review.</summary>
         public decimal PosPriceTolerance { get; set; } = 0.01m;
+        /// <summary>Accounting customer the till's cash sales are invoiced to, one sales voucher per closed session (the walk-in customer itself is never promoted).</summary>
+        public int? PosWalkInPartyId { get; set; }
+        /// <summary>Accounting cash/bank accounts the till's takings go into, per payment method.</summary>
+        public string PosCashAccount { get; set; } = string.Empty;
+        public string PosCardAccount { get; set; } = string.Empty;
+        public string PosWalletAccount { get; set; } = string.Empty;
+        /// <summary>Printed at the top of a till receipt (shop name, address, BIN), and at the bottom.</summary>
+        public string? ReceiptHeader { get; set; }
+        public string? ReceiptFooter { get; set; }
+
+        /// <summary>The account a payment method's takings go into (credit has none).</summary>
+        public string? PosAccount(PosPaymentMethod m) => m switch
+        {
+            PosPaymentMethod.Cash => PosCashAccount, PosPaymentMethod.Card => PosCardAccount, PosPaymentMethod.MobileWallet => PosWalletAccount, _ => null
+        };
 
         public void Validate()
         {
             if (DiscountLimitPercent is < 0 or > 100) throw new SalesDomainException("The discount limit must be between 0 and 100 percent.");
             if (QuotationValidDays is < 1 or > 365) throw new SalesDomainException("A quotation must be valid for 1 to 365 days.");
             if (PosPriceTolerance is < 0 or > 1000) throw new SalesDomainException("The POS price tolerance must be between 0 and 1,000.");
+            if ((ReceiptHeader?.Length ?? 0) > 500 || (ReceiptFooter?.Length ?? 0) > 500) throw new SalesDomainException("The receipt header and footer can be up to 500 characters each.");
             if (!Enum.IsDefined(CreditLimitAction)) throw new SalesDomainException("Choose what happens beyond the credit limit.");
             var required = new[] { ProductIncomeAccount, ServiceIncomeAccount, CostOfSalesAccount, CashOverShortAccount };
             if (required.Any(string.IsNullOrWhiteSpace)) throw new SalesDomainException("Choose every account (the discount account is optional).");

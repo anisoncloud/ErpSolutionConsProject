@@ -8,90 +8,174 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>POS</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
-    <style>
-        body { background: #f4f5f7; }
-        .pos-card { max-width: 46rem; }
-        .pos-big { font-size: 1.25rem; }
-    </style>
+    <link rel="stylesheet" href="~/css/pos-slip.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/pos-till.css" asp-append-version="true" />
 </head>
 <body>
     @Html.AntiForgeryToken()
-    <nav class="navbar navbar-dark bg-dark px-3">
-        <span class="navbar-brand">POS <small id="terminal" class="text-secondary"></small></span>
-        <span class="text-light small" id="who"></span>
-        <a class="btn btn-outline-light btn-sm" asp-area="Sales" asp-controller="Dashboard" asp-action="Index">Back office</a>
+    <nav class="navbar navbar-dark bg-dark px-3 py-1 no-print">
+        <span class="navbar-brand">POS <small id="terminal" class="text-secondary"></small> <small id="session-label" class="text-success"></small></span>
+        <div class="d-flex gap-2 align-items-center">
+            <span class="text-light small me-2" id="who"></span>
+            <button id="btn-return" class="btn btn-outline-light btn-sm d-none" title="Return (F7)">Return</button>
+            <button id="btn-x" class="btn btn-outline-light btn-sm d-none">X report</button>
+            <button id="btn-close" class="btn btn-outline-warning btn-sm d-none">Close session</button>
+            <button id="btn-sync" class="btn btn-outline-light btn-sm d-none" title="Download product and customer changes">Sync</button>
+            <a class="btn btn-outline-light btn-sm" asp-area="Sales" asp-controller="Dashboard" asp-action="Index">Back office</a>
+        </div>
     </nav>
-    <main class="container py-3">
-        <div id="message" class="alert d-none pos-card"></div>
+    <main class="container-fluid py-2 no-print">
+        <div id="message" class="alert d-none mb-2"></div>
+        <div id="pending" class="alert alert-warning d-none mb-2">
+            A sale was not confirmed by the server (<span id="pending-info"></span>).
+            <button id="pending-retry" class="btn btn-warning btn-sm ms-2">Send it again</button>
+        </div>
 
-        <section id="link" class="card pos-card mb-3 d-none">
+        <!-- device not linked -->
+        <section id="link" class="card pos-panel d-none">
             <div class="card-body">
                 <h5>This device is not linked to a terminal</h5>
                 <p class="mb-2">Device id: <code id="device"></code></p>
-                <div id="link-form" class="d-none">
-                    <div class="input-group" style="max-width:28rem">
-                        <select id="link-terminal" class="form-select"></select>
-                        <button id="link-button" class="btn btn-primary">Link this device</button>
-                    </div>
+                <div id="link-form" class="input-group d-none" style="max-width:28rem">
+                    <select id="link-terminal" class="form-select"></select>
+                    <button id="link-button" class="btn btn-primary">Link this device</button>
                 </div>
                 <p id="link-ask" class="text-muted mb-0 d-none">Ask someone who manages terminals to sign in here and link it.</p>
             </div>
         </section>
 
-        <section id="session" class="card pos-card mb-3 d-none">
+        <!-- no session -->
+        <section id="open" class="card pos-panel d-none">
             <div class="card-body">
-                <div id="session-closed" class="d-none">
-                    <h5>No session is open</h5>
-                    <div class="input-group" style="max-width:24rem">
-                        <span class="input-group-text">Cash float</span>
-                        <input id="float" class="form-control text-end" inputmode="decimal" value="0" />
-                        <button id="open-button" class="btn btn-success">Open session</button>
-                    </div>
+                <h5>No session is open</h5>
+                <div id="open-form" class="input-group" style="max-width:24rem">
+                    <span class="input-group-text">Cash float</span>
+                    <input id="float" class="form-control text-end" inputmode="decimal" value="0" />
+                    <button id="open-button" class="btn btn-success">Open session</button>
                 </div>
-                <div id="session-open" class="d-none">
-                    <h5>Session <span id="session-number"></span> <span class="badge text-bg-success">open</span></h5>
-                    <p class="text-muted" id="session-info"></p>
-                    <p class="mb-2">The sale screen comes in the next step. To close, count what is in the drawer:</p>
-                    <div class="row g-2" style="max-width:36rem">
-                        <div class="col-4"><label class="form-label small">Cash</label><input id="count-cash" class="form-control text-end" inputmode="decimal" /></div>
-                        <div class="col-4"><label class="form-label small">Card slips</label><input id="count-card" class="form-control text-end" inputmode="decimal" /></div>
-                        <div class="col-4"><label class="form-label small">Mobile wallet</label><input id="count-wallet" class="form-control text-end" inputmode="decimal" /></div>
-                        <div class="col-12"><input id="count-notes" class="form-control" maxlength="500" placeholder="Notes (optional)" /></div>
-                        <div class="col-12"><button id="close-button" class="btn btn-danger">Close session</button></div>
+                <p id="open-ask" class="text-muted mb-0 d-none">Ask someone who manages sessions to open one.</p>
+                <div id="closed-result" class="d-none mt-3"></div>
+            </div>
+        </section>
+
+        <!-- close session: blind count -->
+        <section id="close" class="card pos-panel d-none">
+            <div class="card-body">
+                <h5>Close session <span id="close-number"></span></h5>
+                <p class="text-muted">Count the drawer and enter what is there. What was expected is shown after closing.</p>
+                <div class="row g-2" style="max-width:36rem">
+                    <div class="col-4"><label class="form-label small">Cash</label><input id="count-cash" class="form-control text-end" inputmode="decimal" /></div>
+                    <div class="col-4"><label class="form-label small">Card slips</label><input id="count-card" class="form-control text-end" inputmode="decimal" /></div>
+                    <div class="col-4"><label class="form-label small">Mobile wallet</label><input id="count-wallet" class="form-control text-end" inputmode="decimal" /></div>
+                    <div class="col-12"><input id="count-notes" class="form-control" maxlength="500" placeholder="Notes (optional)" /></div>
+                    <div class="col-12 d-flex gap-2">
+                        <button id="close-button" class="btn btn-danger">Close session</button>
+                        <button class="btn btn-outline-secondary" data-back>Back to selling</button>
                     </div>
-                </div>
-                <div id="session-result" class="d-none mt-3">
-                    <h6>Session <span id="result-number"></span> closed</h6>
-                    <table class="table table-sm w-auto"><thead><tr><th>Method</th><th class="text-end">Expected</th><th class="text-end">Counted</th><th class="text-end">Over / short</th></tr></thead><tbody id="result-rows"></tbody></table>
                 </div>
             </div>
         </section>
 
-        <section id="data" class="card pos-card mb-3 d-none">
+        <!-- return -->
+        <section id="return" class="card pos-panel d-none">
             <div class="card-body">
-                <h5>Data on this device</h5>
-                <p class="mb-2" id="data-info">Not downloaded yet.</p>
-                <button id="sync-button" class="btn btn-outline-primary btn-sm">Download changes</button>
+                <h5>Return goods</h5>
+                <div class="input-group mb-2" style="max-width:26rem">
+                    <input id="return-receipt" class="form-control" placeholder="Receipt number, e.g. T01-000123" />
+                    <button id="return-find" class="btn btn-outline-primary">Find</button>
+                </div>
+                <div id="return-sale" class="d-none">
+                    <p class="mb-1"><b id="return-title"></b> <span class="text-muted" id="return-info"></span></p>
+                    <table class="table table-sm align-middle">
+                        <thead><tr><th>Product</th><th class="text-end">Sold</th><th class="text-end">Returned</th><th class="text-end">Line total</th><th style="width:8rem">Return now</th></tr></thead>
+                        <tbody id="return-lines"></tbody>
+                    </table>
+                    <div class="row g-2" style="max-width:40rem">
+                        <div class="col-md-5">
+                            <select id="return-method" class="form-select">
+                                <option value="Cash">Refund in cash</option><option value="Card">Refund to card</option><option value="MobileWallet">Refund to mobile wallet</option>
+                            </select>
+                            <div id="return-credit" class="form-text d-none">Sold on credit: taken off what the customer owes.</div>
+                        </div>
+                        <div class="col-md-7"><input id="return-reason" class="form-control" maxlength="300" placeholder="Reason" /></div>
+                        <div class="col-12 d-flex gap-2">
+                            <button id="return-button" class="btn btn-danger">Take back and refund</button>
+                            <button class="btn btn-outline-secondary" data-back>Back to selling</button>
+                        </div>
+                    </div>
+                </div>
             </div>
         </section>
 
-        <section id="quick-add" class="card pos-card mb-3 d-none">
-            <div class="card-body">
-                <h5>Add a customer</h5>
-                <div class="row g-2">
-                    <div class="col-md-5"><input id="qa-name" class="form-control" placeholder="Name" maxlength="150" /></div>
-                    <div class="col-md-4"><input id="qa-phone" class="form-control" placeholder="Phone" maxlength="30" inputmode="tel" /></div>
-                    <div class="col-md-3"><input id="qa-bin" class="form-control" placeholder="BIN (optional)" maxlength="30" /></div>
-                    <div class="col-12"><button id="qa-button" class="btn btn-outline-success btn-sm">Add</button></div>
+        <!-- selling -->
+        <section id="sell" class="d-none">
+            <div class="row g-2">
+                <div class="col-lg-5">
+                    <input id="search" class="form-control form-control-lg" placeholder="Scan or search a product (F2)" autocomplete="off" />
+                    <div id="results" class="list-group pos-results mt-1"></div>
                 </div>
-                <div id="qa-same" class="mt-2 d-none">
-                    <p class="mb-1">Customers with this phone already exist:</p>
-                    <ul id="qa-same-list" class="mb-2"></ul>
-                    <button id="qa-anyway" class="btn btn-outline-warning btn-sm">Add a new one anyway</button>
+                <div class="col-lg-7">
+                    <div class="d-flex gap-2 mb-2 align-items-center">
+                        <div class="position-relative flex-grow-1">
+                            <input id="customer" class="form-control" placeholder="Customer: walk-in (type name, phone or code)" autocomplete="off" />
+                            <div id="customer-results" class="list-group pos-dropdown"></div>
+                        </div>
+                        <button id="customer-clear" class="btn btn-outline-secondary btn-sm" title="Back to walk-in">Walk-in</button>
+                        <button id="customer-add" class="btn btn-outline-success btn-sm d-none">New customer</button>
+                    </div>
+                    <div id="quick-add" class="card card-body mb-2 d-none">
+                        <div class="row g-2">
+                            <div class="col-md-5"><input id="qa-name" class="form-control form-control-sm" placeholder="Name" maxlength="150" /></div>
+                            <div class="col-md-4"><input id="qa-phone" class="form-control form-control-sm" placeholder="Phone" maxlength="30" inputmode="tel" /></div>
+                            <div class="col-md-3"><input id="qa-bin" class="form-control form-control-sm" placeholder="BIN (optional)" maxlength="30" /></div>
+                            <div class="col-12 d-flex gap-2"><button id="qa-button" class="btn btn-success btn-sm">Add and choose</button><button id="qa-cancel" class="btn btn-outline-secondary btn-sm">Cancel</button></div>
+                        </div>
+                        <div id="qa-same" class="mt-2 d-none small">
+                            <div class="mb-1">Customers with this phone already exist (choose one, or add anyway):</div>
+                            <div id="qa-same-list" class="list-group mb-1"></div>
+                            <button id="qa-anyway" class="btn btn-outline-warning btn-sm">Add a new one anyway</button>
+                        </div>
+                    </div>
+                    <table class="table table-sm align-middle bg-white pos-cart">
+                        <thead><tr><th>Item</th><th style="width:6.5rem">Qty</th><th class="text-end">Price</th><th style="width:6.5rem">Discount</th><th class="text-end">Total</th><th></th></tr></thead>
+                        <tbody id="cart"></tbody>
+                    </table>
+                    <div class="d-flex justify-content-between align-items-end">
+                        <div class="small text-muted" id="vat-summary"></div>
+                        <div class="text-end">
+                            <div class="pos-total">Total <span id="total">0.00</span></div>
+                            <div class="d-flex gap-2 justify-content-end mt-1">
+                                <button id="clear" class="btn btn-outline-secondary">Clear</button>
+                                <button id="pay" class="btn btn-success btn-lg">Pay (F9)</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- payment -->
+        <section id="payment" class="card pos-panel d-none">
+            <div class="card-body">
+                <h5>Payment <span class="text-muted" id="pay-customer"></span></h5>
+                <div class="pos-total mb-2">To pay <span id="pay-total"></span></div>
+                <table class="table table-sm w-auto align-middle">
+                    <tbody>
+                        <tr><td>Cash received</td><td><input id="pay-cash" class="form-control text-end" inputmode="decimal" /></td><td></td></tr>
+                        <tr><td>Card</td><td><input id="pay-card" class="form-control text-end" inputmode="decimal" /></td><td><input id="pay-card-ref" class="form-control" placeholder="Slip / last 4" maxlength="60" /></td></tr>
+                        <tr><td>Mobile wallet</td><td><input id="pay-wallet" class="form-control text-end" inputmode="decimal" /></td><td><input id="pay-wallet-ref" class="form-control" placeholder="Transaction id" maxlength="60" /></td></tr>
+                        <tr id="pay-credit-row"><td>On credit</td><td><input id="pay-credit" class="form-control text-end" inputmode="decimal" /></td><td class="small text-muted">owed by the customer</td></tr>
+                    </tbody>
+                </table>
+                <div class="pos-total mb-2" id="pay-change"></div>
+                <div class="d-flex gap-2">
+                    <button id="pay-complete" class="btn btn-success btn-lg">Complete sale</button>
+                    <button class="btn btn-outline-secondary" data-back>Back</button>
                 </div>
             </div>
         </section>
     </main>
+    <div id="print-area"><div class="slip" id="slip"></div></div>
     <script src="~/js/pos/pos-api.js" asp-append-version="true"></script>
     <script src="~/js/pos/pos-till.js" asp-append-version="true"></script>
 </body>

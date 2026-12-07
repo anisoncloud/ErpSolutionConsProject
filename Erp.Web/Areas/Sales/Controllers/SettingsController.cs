@@ -46,6 +46,8 @@ namespace Erp.Web.Areas.Sales.Controllers
             ViewBag.Available = _settings.Available;
             ViewBag.Accounts = await _settings.ListAccountsAsync();
             ViewBag.VatCodes = await _settings.ListVatCodesAsync();
+            ViewBag.CashAccounts = await _settings.ListCashAccountsAsync();
+            ViewBag.Parties = await _settings.ListCustomerPartiesAsync();
         }
     }
 }

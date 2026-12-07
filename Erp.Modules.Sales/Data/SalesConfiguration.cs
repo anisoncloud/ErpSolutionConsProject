@@ -20,6 +20,11 @@ namespace Erp.Modules.Sales.Data
             b.Property(x => x.CashOverShortAccount).HasMaxLength(30).IsRequired();
             b.Property(x => x.DiscountLimitPercent).HasPrecision(5, 2);
             b.Property(x => x.PosPriceTolerance).HasPrecision(18, 4).HasDefaultValue(0.01m);
+            b.Property(x => x.PosCashAccount).HasMaxLength(30).IsRequired().HasDefaultValue("");
+            b.Property(x => x.PosCardAccount).HasMaxLength(30).IsRequired().HasDefaultValue("");
+            b.Property(x => x.PosWalletAccount).HasMaxLength(30).IsRequired().HasDefaultValue("");
+            b.Property(x => x.ReceiptHeader).HasMaxLength(500);
+            b.Property(x => x.ReceiptFooter).HasMaxLength(500);
         }
 
         public void Configure(EntityTypeBuilder<SalesSequence> b)

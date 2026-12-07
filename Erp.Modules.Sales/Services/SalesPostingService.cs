@@ -44,8 +44,11 @@ namespace Erp.Modules.Sales.Services
         private ISalesPostingGateway Gateway => _accounting ?? throw new SalesDomainException("Accounting is not available.");
 
         /// <summary>The accounts from Sales settings and Purchase &amp; Inventory; each entry checks the ones it needs.</summary>
-        private record Accounts(string? CostOfSales, string? Inventory, string? ProductIncome, string? ServiceIncome)
+        private record Accounts(string? CostOfSales, string? Inventory, string? ProductIncome, string? ServiceIncome, SalesSettings? Settings = null)
         {
+            public int WalkInParty => Settings?.PosWalkInPartyId ?? throw new SalesDomainException("Choose the till's walk-in customer in Sales settings first.");
+            public string Till(PosPaymentMethod m) => Need(Settings?.PosAccount(m), $"Choose the account for {PosText.Of(m)} takings in Sales settings first.");
+            public string OverShort => Need(Settings?.CashOverShortAccount, "Choose the cash over/short account in Sales settings first.");
             public string Need(string? code, string what) =>
                 string.IsNullOrWhiteSpace(code) ? throw new SalesDomainException(what) : code;
             public string Cogs => Need(CostOfSales, "Choose the cost-of-sales account in Sales settings first.");
@@ -134,6 +137,8 @@ namespace Erp.Modules.Sales.Services
                     a => SalesPostingBuilder.CostOfSales(a.Cogs, a.Stock, -cost));
             }
 
+            await TillEventsAsync(events, Row, Add);
+
             // ---- deliveries: cost of the goods that left, on the day the stock moved
             var deliveries = await _uow.Deliveries.Query().AsNoTracking().Include(d => d.Lines)
                 .Where(d => !d.IsDeleted && (d.Status == DeliveryStatus.Posted || d.Status == DeliveryStatus.Reversed))
@@ -199,7 +204,7 @@ namespace Erp.Modules.Sales.Services
         {
             var settings = await _uow.SalesSettings.Query().AsNoTracking().FirstOrDefaultAsync();
             var inventory = _stock is null ? null : await _stock.InventoryAccountAsync();
-            return new Accounts(settings?.CostOfSalesAccount, inventory, settings?.ProductIncomeAccount, settings?.ServiceIncomeAccount);
+            return new Accounts(settings?.CostOfSalesAccount, inventory, settings?.ProductIncomeAccount, settings?.ServiceIncomeAccount, settings);
         }
 
         /// <summary>
@@ -257,6 +262,158 @@ namespace Erp.Modules.Sales.Services
             InvoiceRequest(i, kind => kind == Core.Contracts.Inventory.CatalogItemKind.Service
                 ? a.Need(a.ServiceIncome, "Choose the service income account in Sales settings first.")
                 : a.Need(a.ProductIncome, "Choose the product income account in Sales settings first."));
+
+        private static readonly PosPaymentMethod[] DrawerMethods = { PosPaymentMethod.Cash, PosPaymentMethod.Card, PosPaymentMethod.MobileWallet };
+
+        private static DateTime LocalDate(DateTime utc) => DateTime.SpecifyKind(utc, DateTimeKind.Utc).ToLocalTime().Date;
+
+        /// <summary>
+        /// The till, per closed session (dated the day it closed): its cash sales as one sales voucher to the walk-in customer (VAT as charged,
+        /// by code), the takings per payment method as receipts matched to it, its cash refunds as a credit note matched to it, the cost of goods
+        /// sold less returned, and the cash over/short. Sales on credit go one by one to their customer (their paid part as matched receipts), and
+        /// so do returns against them (a credit note matched to the sale).
+        /// </summary>
+        private async Task TillEventsAsync(List<Event> events, Func<string, string, string, string, int?, DateTime, decimal, SalesPostingDto> Row,
+            Action<string, string, string, string, int?, DateTime, decimal, Func<Accounts, List<SystemVoucherLine>>> Add)
+        {
+            var sessions = await _uow.PosSessions.Query().AsNoTracking().Include(x => x.Counts)
+                .Where(x => !x.IsDeleted && x.Status == PosSessionStatus.Closed).OrderByDescending(x => x.Id).Take(MaxDocuments).ToListAsync();
+            if (sessions.Count == 0) return;
+            var ids = sessions.Select(x => x.Id).ToList();
+            var sales = await _uow.PosSales.Query().AsNoTracking().Include(x => x.Lines).Include(x => x.Payments)
+                .Where(x => ids.Contains(x.PosSessionId) && !x.IsDeleted).ToListAsync();
+            var returns = await _uow.PosReturns.Query().AsNoTracking().Include(x => x.Lines)
+                .Where(x => ids.Contains(x.PosSessionId) && !x.IsDeleted).ToListAsync();
+            var returnedIds = returns.Select(r => r.PosSaleId).Distinct().ToList();
+            var saleNumbers = await _uow.PosSales.Query().AsNoTracking().Where(x => returnedIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.Number);
+            var creditCustomers = sales.Where(x => x.CreditAmount > 0).Select(x => x.CustomerId).Distinct().ToList();
+            var terms = await _uow.Customers.Query().AsNoTracking().Where(c => creditCustomers.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.PaymentTermsDays);
+
+            foreach (var s in sessions.OrderBy(x => x.Id))
+            {
+                var date = LocalDate(s.ClosedAt ?? s.OpenedAt);
+                var mySales = sales.Where(x => x.PosSessionId == s.Id).ToList();
+                var myReturns = returns.Where(x => x.PosSessionId == s.Id).ToList();
+                var cashSales = mySales.Where(x => x.CreditAmount == 0).ToList();
+                var cashReturns = myReturns.Where(x => x.RefundMethod != PosPaymentMethod.Credit).ToList();
+                var invoiceKey = $"POSS:{s.Id}";
+                var sold = cashSales.Sum(x => x.Total);
+                var refunded = cashReturns.Sum(x => x.Total);
+                var saleLines = cashSales.SelectMany(x => x.Lines).Select(l => new TillLine(l.Kind, l.VatCodeId, l.VatRatePercent, l.Net, l.Vat)).ToList();
+                var returnLines = cashReturns.SelectMany(x => x.Lines).Select(l => new TillLine(l.Kind, l.VatCodeId, l.VatRatePercent, l.Net, l.Vat)).ToList();
+
+                if (sold > 0)
+                    events.Add(new Event(Row(invoiceKey, "Till cash sales", s.Number, "PosSession", s.Id, date, sold),
+                        a => Gateway.CreateDraftSalesInvoiceAsync(TillDocument(invoiceKey, a.WalkInParty, date, date, s.Number, $"Till cash sales, session {s.Number}",
+                            saleLines, kind => Income(a, kind)))));
+                var creditKey = $"POSCN:{s.Id}";
+                if (refunded > 0)
+                    events.Add(new Event(Row(creditKey, "Till refunds (credit note)", s.Number, "PosSession", s.Id, date, refunded),
+                        a => Gateway.CreateDraftSalesCreditNoteAsync(TillDocument(creditKey, a.WalkInParty, date, date, s.Number, $"Till refunds, session {s.Number}",
+                            returnLines, kind => Income(a, kind)))));
+
+                foreach (var m in DrawerMethods)
+                {
+                    var amount = cashSales.Sum(x => x.Takings(m)) - cashReturns.Where(r => r.RefundMethod == m).Sum(r => r.Total);
+                    var key = $"POSR:{s.Id}:{m}";
+                    if (amount < 0)
+                    {
+                        events.Add(new Event(Row(key, $"Till {PosText.Of(m)} takings", s.Number, "PosSession", s.Id, date, amount),
+                            _ => throw new SalesDomainException($"{PosText.Of(m)} refunds are more than {PosText.Of(m)} takings in this session; enter the refund in Accounting by hand.")));
+                        continue;
+                    }
+                    if (amount == 0) continue;
+                    events.Add(new Event(Row(key, $"Till {PosText.Of(m)} takings", s.Number, "PosSession", s.Id, date, amount),
+                        a => Gateway.CreateDraftCustomerReceiptAsync(new SalesReceiptVoucherRequest(Module, key, a.WalkInParty, date, a.Till(m), amount, s.Number,
+                            $"Till {PosText.Of(m)} takings, session {s.Number}"))));
+                    if (sold > 0)
+                    {
+                        var match = new SalesMatchRequest(Module, $"POSM:{s.Id}:{m}", key, invoiceKey, amount, date);
+                        events.Add(new Event(Row(match.SourceKey, $"Till {PosText.Of(m)} takings matched", s.Number, "PosSession", s.Id, date, amount),
+                            _ => Gateway.MatchAsync(match), new[] { (key, s.Number), (invoiceKey, s.Number) }));
+                    }
+                }
+                if (refunded > 0 && sold > 0)
+                {
+                    var match = new SalesMatchRequest(Module, $"POSMC:{s.Id}", creditKey, invoiceKey, Math.Min(refunded, sold), date);
+                    events.Add(new Event(Row(match.SourceKey, "Till refunds matched", s.Number, "PosSession", s.Id, date, match.Amount),
+                        _ => Gateway.MatchAsync(match), new[] { (creditKey, s.Number), (invoiceKey, s.Number) }));
+                }
+
+                var cost = mySales.SelectMany(x => x.Lines).Where(l => l.Stocked).Sum(l => l.Cost) - myReturns.Sum(r => r.TotalCost);
+                Add($"POSCOGS:{s.Id}", "Till cost of goods sold", s.Number, "PosSession", s.Id, date, cost, a => SalesPostingBuilder.CostOfSales(a.Cogs, a.Stock, cost));
+                var counts = s.Counts.Where(c => c.Difference != 0).ToList();
+                Add($"POSOS:{s.Id}", "Till cash over/short", s.Number, "PosSession", s.Id, date, counts.Sum(c => Math.Abs(c.Difference)),
+                    a => SalesPostingBuilder.Lines(counts.SelectMany(c => new[] { (a.Till(c.Method), c.Difference), (a.OverShort, -c.Difference) }).ToArray()));
+
+                // Sales on credit, one by one: an invoice to the customer, and what was paid at the till as receipts matched to it.
+                foreach (var p in mySales.Where(x => x.CreditAmount > 0))
+                {
+                    var day = LocalDate(p.ReceivedAt);
+                    var key = $"POSI:{p.Id}";
+                    var lines = p.Lines.Select(l => new TillLine(l.Kind, l.VatCodeId, l.VatRatePercent, l.Net, l.Vat)).ToList();
+                    var due = day.AddDays(terms.GetValueOrDefault(p.CustomerId));
+                    events.Add(new Event(Row(key, "Till sale on credit", p.Number, "PosSale", p.Id, day, p.Total),
+                        a => Gateway.CreateDraftSalesInvoiceAsync(TillDocument(key, Party(p.AccountingPartyId), day, due, p.Number, $"Till sale {p.Number} ({p.ReceiptNumber})",
+                            lines, kind => Income(a, kind)))));
+                    foreach (var m in DrawerMethods)
+                    {
+                        var amount = p.Takings(m);
+                        if (amount <= 0) continue;
+                        var receiptKey = $"POSIR:{p.Id}:{m}";
+                        events.Add(new Event(Row(receiptKey, $"Till sale {PosText.Of(m)} part", p.Number, "PosSale", p.Id, day, amount),
+                            a => Gateway.CreateDraftCustomerReceiptAsync(new SalesReceiptVoucherRequest(Module, receiptKey, Party(p.AccountingPartyId), day, a.Till(m), amount,
+                                p.Number, $"Paid at the till, {p.Number}"))));
+                        var match = new SalesMatchRequest(Module, $"POSIM:{p.Id}:{m}", receiptKey, key, amount, day);
+                        events.Add(new Event(Row(match.SourceKey, $"Till sale {PosText.Of(m)} part matched", p.Number, "PosSale", p.Id, day, amount),
+                            _ => Gateway.MatchAsync(match), new[] { (receiptKey, p.Number), (key, p.Number) }));
+                    }
+                }
+
+                // Returns of sales on credit: a credit note to the customer, matched to the sale's invoice.
+                foreach (var r in myReturns.Where(x => x.RefundMethod == PosPaymentMethod.Credit))
+                {
+                    var key = $"POSIC:{r.Id}";
+                    var saleKey = $"POSI:{r.PosSaleId}";
+                    var saleNumber = saleNumbers.GetValueOrDefault(r.PosSaleId, "?");
+                    var lines = r.Lines.Select(l => new TillLine(l.Kind, l.VatCodeId, l.VatRatePercent, l.Net, l.Vat)).ToList();
+                    events.Add(new Event(Row(key, $"Till return on credit ({saleNumber})", r.Number, "PosSale", r.PosSaleId, date, r.Total),
+                        a => Gateway.CreateDraftSalesCreditNoteAsync(TillDocument(key, Party(r.AccountingPartyId), date, date, r.Number, $"Till return {r.Number} of {saleNumber}",
+                            lines, kind => Income(a, kind)))));
+                    var match = new SalesMatchRequest(Module, $"POSICM:{r.Id}", key, saleKey, r.Total, date);
+                    events.Add(new Event(Row(match.SourceKey, $"Till return matched to {saleNumber}", r.Number, "PosSale", r.PosSaleId, date, r.Total),
+                        _ => Gateway.MatchAsync(match), new[] { (key, r.Number), (saleKey, saleNumber) }));
+                }
+            }
+        }
+
+        private static int Party(int? party) =>
+            party ?? throw new SalesDomainException("The customer is not in Accounting yet (the sale was made while Accounting was not available).");
+
+        internal record TillLine(Core.Contracts.Inventory.CatalogItemKind Kind, int VatCodeId, decimal RatePercent, decimal Net, decimal Vat);
+
+        /// <summary>
+        /// A till sales voucher or credit note: income per account and VAT code, and the VAT per code as charged. When lines of one code were
+        /// charged at different rates (flagged at the till), the rate sent is the effective one (VAT ÷ base).
+        /// </summary>
+        internal static SalesInvoiceVoucherRequest TillDocument(string key, int party, DateTime date, DateTime due, string number, string narration,
+            IReadOnlyList<TillLine> lines, Func<Core.Contracts.Inventory.CatalogItemKind, string> incomeAccount)
+        {
+            var voucherLines = lines.GroupBy(l => (Account: incomeAccount(l.Kind), l.VatCodeId))
+                .Select(g => new SalesInvoiceVoucherLine(g.Key.Account, g.Sum(l => l.Net), g.Key.VatCodeId))
+                .Where(l => l.NetAmount != 0).OrderBy(l => l.AccountCode).ThenBy(l => l.VatCodeId).ToList();
+            var codes = voucherLines.Select(l => l.VatCodeId).ToHashSet();
+            if (lines.Where(l => !codes.Contains(l.VatCodeId)).Sum(l => l.Vat) != 0) throw new SalesDomainException("VAT is charged on lines that come to nothing.");
+            var vat = lines.Where(l => codes.Contains(l.VatCodeId)).GroupBy(l => l.VatCodeId).OrderBy(g => g.Key).Select(g =>
+            {
+                var b = g.Sum(l => l.Net);
+                var amount = g.Sum(l => l.Vat);
+                var rates = g.Select(l => l.RatePercent).Distinct().ToList();
+                var rate = rates.Count == 1 || b == 0 ? rates[0] : Math.Round(amount * 100 / b, 4, MidpointRounding.AwayFromZero);
+                return new Core.Contracts.Accounting.SalesInvoiceVat(g.Key, b, amount, rate);
+            }).ToList();
+            return new SalesInvoiceVoucherRequest(Module, key, party, date, due, number, narration, voucherLines, vat);
+        }
 
         private static async Task SendAsync(Event e, Accounts accounts)
         {

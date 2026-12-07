@@ -19,5 +19,6 @@ namespace Erp.Modules.Sales.Repositories
         IGenericRepository<PosTerminal> PosTerminals { get; }
         IGenericRepository<PosSession> PosSessions { get; }
         IGenericRepository<PosSale> PosSales { get; }
+        IGenericRepository<PosReturn> PosReturns { get; }
     }
 }

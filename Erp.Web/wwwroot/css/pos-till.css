@@ -1,0 +1,13 @@
+/* The till screen (full screen, keyboard, scanner and touch friendly). */
+body { background: #f4f5f7; }
+.pos-panel { max-width: 52rem; margin-bottom: .75rem; }
+.pos-results { max-height: 70vh; overflow-y: auto; }
+.pos-results .list-group-item, .pos-dropdown .list-group-item { cursor: pointer; padding: .6rem .75rem; }
+.pos-dropdown { position: absolute; z-index: 10; width: 100%; max-height: 18rem; overflow-y: auto; }
+.pos-cart td, .pos-cart th { font-size: 1.05rem; }
+.pos-cart input { text-align: right; }
+.pos-total { font-size: 1.6rem; font-weight: 600; }
+#print-area { display: none; }
+@media print {
+    #print-area { display: block; }
+}

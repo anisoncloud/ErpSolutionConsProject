@@ -125,6 +125,8 @@ namespace Erp.Infrastructure.Data
         public IGenericRepository<Erp.Modules.Sales.Entities.PosSession> PosSessions => _posSessions ??= new GenericRepository<Erp.Modules.Sales.Entities.PosSession>(_context);
         private IGenericRepository<Erp.Modules.Sales.Entities.PosSale>? _posSales;
         public IGenericRepository<Erp.Modules.Sales.Entities.PosSale> PosSales => _posSales ??= new GenericRepository<Erp.Modules.Sales.Entities.PosSale>(_context);
+        private IGenericRepository<Erp.Modules.Sales.Entities.PosReturn>? _posReturns;
+        public IGenericRepository<Erp.Modules.Sales.Entities.PosReturn> PosReturns => _posReturns ??= new GenericRepository<Erp.Modules.Sales.Entities.PosReturn>(_context);
         private IPartyRepository? _parties;
         private IOpenItemRepository? _openItems;
         private IGenericRepository<Allocation>? _allocations;

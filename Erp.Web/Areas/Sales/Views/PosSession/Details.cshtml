@@ -6,7 +6,10 @@
 }
 <div class="d-flex align-items-center mb-2">
     <h5 class="mb-0">POS session @Model.Number <span class="badge text-bg-secondary">@Model.Status</span></h5>
-    <a class="btn btn-outline-secondary btn-sm ms-auto" asp-action="Index">Back</a>
+    <div class="ms-auto d-flex gap-2">
+        <a class="btn btn-outline-primary btn-sm" asp-controller="Pos" asp-action="Report" asp-route-id="@Model.Id" target="_blank">@(Model.Status == "Closed" ? "Z report" : "X report")</a>
+        <a class="btn btn-outline-secondary btn-sm" asp-action="Index">Back</a>
+    </div>
 </div>
 <hr />
 <dl class="row" style="max-width:52rem">

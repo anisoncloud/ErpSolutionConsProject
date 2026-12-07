@@ -5,9 +5,13 @@
 }
 <div class="d-flex align-items-center mb-2">
     <h5 class="mb-0">POS sale @Model.Number <span class="text-muted">receipt @Model.ReceiptNumber</span> @if (Model.NeedsReview) { <span class="badge text-bg-warning">review</span> }</h5>
-    <a class="btn btn-outline-secondary btn-sm ms-auto" asp-action="Index">Back</a>
+    <div class="ms-auto d-flex gap-2">
+        <a class="btn btn-outline-primary btn-sm" asp-controller="Pos" asp-action="Receipt" asp-route-id="@Model.Id" target="_blank">Print receipt</a>
+        <a class="btn btn-outline-secondary btn-sm" asp-action="Index">Back</a>
+    </div>
 </div>
 <hr />
+@if (Model.ReviewNote != null) { <div class="alert alert-warning">@Model.ReviewNote</div> }
 <dl class="row" style="max-width:52rem">
     <dt class="col-sm-3">Customer</dt><dd class="col-sm-9"><a asp-controller="Customer" asp-action="Details" asp-route-id="@Model.CustomerId">@Model.Customer</a></dd>
     <dt class="col-sm-3">Terminal / session</dt><dd class="col-sm-9">@Model.Terminal, <a asp-controller="PosSession" asp-action="Details" asp-route-id="@Model.SessionId">@Model.SessionNumber</a></dd>
@@ -47,3 +51,20 @@
     @if (Model.Change > 0) { <tr><td>Change given</td><td class="text-end">@Model.Change.ToString("N2")</td><td></td></tr> }
     </tbody>
 </table>
+@if (Model.Returns is { Count: > 0 })
+{
+    <h6>Returns</h6>
+    <table class="table table-sm w-auto">
+        <thead><tr><th>Number</th><th>Returned</th><th>Refund</th><th class="text-end">Total</th><th>Reason</th><th>Items</th></tr></thead>
+        <tbody>
+        @foreach (var r in Model.Returns)
+        {
+            <tr>
+                <td>@r.Number</td><td>@r.ReturnedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td><td>@Erp.Modules.Sales.Entities.PosText.Of(r.RefundMethod)</td>
+                <td class="text-end">@r.Total.ToString("N2")</td><td>@r.Reason</td>
+                <td class="small">@string.Join(", ", r.Lines.Select(l => $"{l.Quantity:0.####} {l.ProductCode}"))</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+}

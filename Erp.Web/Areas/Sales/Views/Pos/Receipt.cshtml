@@ -1,0 +1,31 @@
+@model Erp.Modules.Sales.DTOs.PosSaleDto
+@{
+    Layout = "_Slip";
+    ViewData["Title"] = "Receipt " + Model.ReceiptNumber;
+    string M(decimal v) => v.ToString("N2");
+}
+@if (!string.IsNullOrWhiteSpace((string?)ViewBag.Header)) { <div class="pre">@ViewBag.Header</div><hr /> }
+<div class="c">COPY</div>
+<table>
+    <tr><td>Receipt</td><td class="r">@Model.ReceiptNumber</td></tr>
+    <tr><td>Invoice</td><td class="r">@Model.Number</td></tr>
+    <tr><td>Date</td><td class="r">@Model.SoldAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td></tr>
+    <tr><td>Cashier</td><td class="r">@Model.Cashier</td></tr>
+    <tr><td>Customer</td><td class="r">@Model.Customer</td></tr>
+</table>
+<hr />
+<table>
+    @foreach (var l in Model.Lines)
+    {
+        <tr><td colspan="2">@l.ProductName</td></tr>
+        <tr><td>&nbsp;@l.Quantity.ToString("0.####") x @M(l.UnitPrice)@(l.Discount != 0 ? $" -{M(l.Discount)}" : "")</td><td class="r">@M(l.Total)</td></tr>
+    }
+</table>
+<hr />
+<table>
+    <tr class="big"><td>TOTAL</td><td class="r">@M(Model.Total)</td></tr>
+    @foreach (var v in Model.Lines.GroupBy(l => l.VatRatePercent)) { <tr><td>incl. VAT @v.Key.ToString("0.##")%</td><td class="r">@M(v.Sum(l => l.Vat))</td></tr> }
+    @foreach (var p in Model.Payments) { <tr><td>@Erp.Modules.Sales.Entities.PosText.Of(p.Method)</td><td class="r">@M(p.Amount)</td></tr> }
+    @if (Model.Change > 0) { <tr><td>Change</td><td class="r">@M(Model.Change)</td></tr> }
+</table>
+@if (!string.IsNullOrWhiteSpace((string?)ViewBag.Footer)) { <hr /><div class="pre">@ViewBag.Footer</div> }

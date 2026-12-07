@@ -53,6 +53,16 @@ namespace Erp.Web.Controllers.Api
         [HttpPost("sales"), ValidateAntiForgeryToken]
         public Task<PosSaleResultDto> Sale([FromBody] PosSaleInput sale) => _pos.SubmitSaleAsync(Device, sale);
 
+        [HttpGet("sales/lookup"), Authorize(Policy = SalesPermissions.PosReturn)]
+        public Task<PosReturnableSaleDto> FindSale(string receipt) => _pos.FindSaleForReturnAsync(receipt);
+
+        [HttpPost("returns"), ValidateAntiForgeryToken, Authorize(Policy = SalesPermissions.PosReturn)]
+        public Task<PosReturnResultDto> Return([FromBody] PosReturnInput input) => _pos.SubmitReturnAsync(Device, input);
+
+        /// <summary>X report while the session is open, Z report once closed.</summary>
+        [HttpGet("sessions/{id:int}/report")]
+        public async Task<ActionResult<PosSessionReportDto>> Report(int id) => (await _pos.ReportAsync(id)) is { } r ? r : NotFound();
+
         /// <summary>Times from the device are UTC (ISO 8601 with Z); one without a zone is taken as UTC.</summary>
         private static DateTime? Utc(DateTime? t) => t is DateTime d ? (d.Kind == DateTimeKind.Local ? d.ToUniversalTime() : DateTime.SpecifyKind(d, DateTimeKind.Utc)) : null;
 
