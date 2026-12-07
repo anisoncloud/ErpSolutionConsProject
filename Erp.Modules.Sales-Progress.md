@@ -105,7 +105,7 @@ Built against `Erp.Modules.Sales-Development-Prompt.md` (read-only spec). After 
 - Till (`Views/Pos/Index.cshtml`, `pos-till.js`, `pos-till.css`): scan or search (barcode, code, name, `3*code`), cart with quantity and discount, VAT per line as the server works it out, customer search and quick-add, payment with cash/card/wallet/credit split and change, 80 mm receipt printed on the device, unconfirmed sale kept and resent, returns against a receipt, X report, close with blind count then Z report. Keys: F2 search, F9 pay, F7 return, Esc back.
 - Printable pages (`PosController`): `Report/{id}` (X/Z) and `Receipt/{id}` (copy), layout `Pos/_Slip.cshtml`, style `wwwroot/css/pos-slip.css`; links from the session and sale details (the sale details also list its returns and review note).
 - Migration `20261207102624_AddPosSalesScreen` (tables `sales.PosReturn`, `sales.PosReturnLine`; columns on `sales.PosSale`, `sales.PosSaleLine`, `sales.Settings`). Applied (confirmed with `dotnet ef migrations list`).
-- Tests: `PosTillTests.cs` (5: return at cost with drawer refund and idempotency, credit-sale return, credit limit Block/Warn, X/Z report, session posting with matches). 111 Sales, 121 PI and 242 Accounting tests pass.
+- Tests: `PosTillTests.cs` (5: return at cost with drawer refund and idempotency, credit-sale return, credit limit Block/Warn, X/Z report, session posting with matches). 111 Sales, 121 PI and 242 Accounting tests pass. Commit `61fbe18` (branch `sales-pos-spec`).
 
 ### 2026-12-07 (slice 7: POS foundation)
 - Decisions recorded above (whole sale through the API now; login cookie and device id; blind count).
