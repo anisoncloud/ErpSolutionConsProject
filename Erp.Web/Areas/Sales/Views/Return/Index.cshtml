@@ -1,0 +1,9 @@
+@model List<Erp.Modules.Sales.DTOs.CreditListItemDto>
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Sales returns";
+}
+<h5>Sales returns</h5>
+<hr />
+<partial name="_Alerts" />
+<partial name="_CreditList" model="Model" view-data='new ViewDataDictionary(ViewData) { ["IsReturn"] = true }' />

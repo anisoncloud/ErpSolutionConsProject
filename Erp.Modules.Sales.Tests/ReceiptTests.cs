@@ -207,7 +207,7 @@ namespace Erp.Modules.Sales.Tests
             Assert.Null(match.WaitingFor);
             Assert.Equal(1, await Posting().SendAllAsync());
             var m = Assert.Single(_accounting.Matches);
-            Assert.Equal(("RCV:" + rcv, "INV:" + inv, 1150m, Today), (m.ReceiptSourceKey, m.InvoiceSourceKey, m.Amount, m.Date));
+            Assert.Equal(("RCV:" + rcv, "INV:" + inv, 1150m, Today), (m.CreditSourceKey, m.InvoiceSourceKey, m.Amount, m.Date));
             Assert.Empty(await Posting().ListAsync(true));
             await Posting().SendAsync(match.Key);                                // again: nothing new
             Assert.Single(_accounting.Matches);
@@ -224,7 +224,7 @@ namespace Erp.Modules.Sales.Tests
             await InvoiceAsync();                                               // 1,150 unpaid
             var next = await Orders().SaveAsync(new SalesOrderEditDto { CustomerId = _customer, Lines = { new DocumentLineEditDto { ProductId = _service, Quantity = 1 } } });
             await Orders().SubmitAsync(next);
-            await Refused(() => Orders(new TestUser("checker")).ApproveAsync(next), "unpaid invoices less advances are 1,150.00");
+            await Refused(() => Orders(new TestUser("checker")).ApproveAsync(next), "unpaid invoices less advances and credits are 1,150.00");
 
             await ReceiptAsync(600);                                            // an advance, not matched
             await Orders(new TestUser("checker")).ApproveAsync(next);           // 550 + 575 = 1,125

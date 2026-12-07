@@ -16,7 +16,13 @@ namespace Erp.Modules.Sales.Data
         IEntityTypeConfiguration<SalesInvoiceLine>,
         IEntityTypeConfiguration<SalesInvoiceVat>,
         IEntityTypeConfiguration<CustomerReceipt>,
-        IEntityTypeConfiguration<ReceiptAllocation>
+        IEntityTypeConfiguration<ReceiptAllocation>,
+        IEntityTypeConfiguration<SalesReturn>,
+        IEntityTypeConfiguration<SalesReturnLine>,
+        IEntityTypeConfiguration<CreditNote>,
+        IEntityTypeConfiguration<CreditNoteLine>,
+        IEntityTypeConfiguration<CreditNoteVat>,
+        IEntityTypeConfiguration<CreditAllocation>
     {
         private const string Schema = SalesConfiguration.Schema;
 
@@ -149,10 +155,104 @@ namespace Erp.Modules.Sales.Data
             b.HasOne<SalesInvoice>().WithMany().HasForeignKey(x => x.SalesInvoiceId).OnDelete(DeleteBehavior.Restrict);
         }
 
+        private static void Credit<T>(EntityTypeBuilder<T> b) where T : CreditDocument
+        {
+            b.Property(x => x.Number).HasMaxLength(30).IsRequired();
+            b.Property(x => x.Reason).HasMaxLength(500).IsRequired();
+            b.Property(x => x.ApprovedBy).HasMaxLength(256);
+            b.Property(x => x.RejectionReason).HasMaxLength(300);
+            b.Property(x => x.CancelReason).HasMaxLength(300);
+            b.Property(x => x.RowVersion).IsRowVersion();
+            b.HasIndex(x => x.Number).IsUnique();
+            b.HasIndex(x => x.SalesInvoiceId);
+            b.HasIndex(x => x.CustomerId);
+            b.HasOne<SalesInvoice>().WithMany().HasForeignKey(x => x.SalesInvoiceId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        }
+
+        public void Configure(EntityTypeBuilder<SalesReturn> b)
+        {
+            b.ToTable("SalesReturn", Schema);
+            Credit(b);
+            b.Property(x => x.ReturnDate).HasColumnType("date");
+            b.Property(x => x.StockDate).HasColumnType("date");
+            b.Ignore(x => x.TotalCost);
+            // The warehouse is a soft link (Purchase & Inventory).
+            b.HasIndex(x => x.WarehouseId);
+            b.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.SalesReturnId).OnDelete(DeleteBehavior.Cascade);
+            b.Navigation(x => x.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
+        }
+
+        public void Configure(EntityTypeBuilder<SalesReturnLine> b)
+        {
+            b.ToTable("SalesReturnLine", Schema, t =>
+            {
+                t.HasCheckConstraint("CK_SalesReturnLine_Quantity", "[Quantity] > 0");
+                t.HasCheckConstraint("CK_SalesReturnLine_Cost", "[Cost] >= 0");
+            });
+            b.Property(x => x.ProductCode).HasMaxLength(40).IsRequired();
+            b.Property(x => x.ProductName).HasMaxLength(150).IsRequired();
+            b.Property(x => x.UnitCode).HasMaxLength(20).IsRequired();
+            b.Property(x => x.Quantity).HasPrecision(18, 4);
+            b.Property(x => x.Cost).HasPrecision(18, 4);
+            b.HasIndex(x => x.SalesInvoiceLineId);
+            b.HasOne<SalesInvoiceLine>().WithMany().HasForeignKey(x => x.SalesInvoiceLineId).OnDelete(DeleteBehavior.Restrict);
+        }
+
+        public void Configure(EntityTypeBuilder<CreditNote> b)
+        {
+            b.ToTable("CreditNote", Schema);
+            Credit(b);
+            b.Property(x => x.NoteDate).HasColumnType("date");
+            b.Property(x => x.Net).HasPrecision(18, 4);
+            b.Property(x => x.Vat).HasPrecision(18, 4);
+            b.Property(x => x.Total).HasPrecision(18, 4);
+            b.Ignore(x => x.Unallocated);
+            b.HasIndex(x => x.SalesReturnId);
+            b.HasOne<SalesReturn>().WithMany().HasForeignKey(x => x.SalesReturnId).OnDelete(DeleteBehavior.Restrict);
+            b.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.CreditNoteId).OnDelete(DeleteBehavior.Cascade);
+            b.Navigation(x => x.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
+            b.HasMany(x => x.VatLines).WithOne().HasForeignKey(l => l.CreditNoteId).OnDelete(DeleteBehavior.Cascade);
+            b.Navigation(x => x.VatLines).UsePropertyAccessMode(PropertyAccessMode.Field).HasField("_vat");
+            b.HasMany(x => x.Allocations).WithOne().HasForeignKey(a => a.CreditNoteId).OnDelete(DeleteBehavior.Cascade);
+            b.Navigation(x => x.Allocations).UsePropertyAccessMode(PropertyAccessMode.Field);
+        }
+
+        public void Configure(EntityTypeBuilder<CreditNoteLine> b)
+        {
+            b.ToTable("CreditNoteLine", Schema, t => t.HasCheckConstraint("CK_CreditNoteLine_Quantity", "[Quantity] > 0"));
+            Line(b);
+            b.HasIndex(x => x.SalesInvoiceLineId);
+            b.HasOne<SalesInvoiceLine>().WithMany().HasForeignKey(x => x.SalesInvoiceLineId).OnDelete(DeleteBehavior.Restrict);
+        }
+
+        public void Configure(EntityTypeBuilder<CreditNoteVat> b)
+        {
+            b.ToTable("CreditNoteVat", Schema, t => t.HasCheckConstraint("CK_CreditNoteVat_Amount", "[Amount] >= 0"));
+            b.Property(x => x.RatePercent).HasPrecision(9, 4);
+            b.Property(x => x.Base).HasPrecision(18, 4);
+            b.Property(x => x.Amount).HasPrecision(18, 4);
+            b.HasIndex(x => new { x.CreditNoteId, x.VatCodeId }).IsUnique();
+        }
+
+        public void Configure(EntityTypeBuilder<CreditAllocation> b)
+        {
+            b.ToTable("CreditAllocation", Schema, t => t.HasCheckConstraint("CK_CreditAllocation_Amount", "[Amount] > 0"));
+            b.Property(x => x.Amount).HasPrecision(18, 4);
+            b.Property(x => x.AppliedOn).HasColumnType("date");
+            b.HasIndex(x => x.SalesInvoiceId);
+            b.HasOne<SalesInvoice>().WithMany().HasForeignKey(x => x.SalesInvoiceId).OnDelete(DeleteBehavior.Restrict);
+        }
+
         public void Configure(EntityTypeBuilder<SalesInvoiceLine> b)
         {
-            b.ToTable("SalesInvoiceLine", Schema, t => t.HasCheckConstraint("CK_SalesInvoiceLine_Quantity", "[Quantity] > 0"));
+            b.ToTable("SalesInvoiceLine", Schema, t =>
+            {
+                t.HasCheckConstraint("CK_SalesInvoiceLine_Quantity", "[Quantity] > 0");
+                t.HasCheckConstraint("CK_SalesInvoiceLine_Credited", "[CreditedQuantity] >= 0 AND [CreditedQuantity] <= [Quantity]");
+            });
             Line(b);
+            b.Property(x => x.CreditedQuantity).HasPrecision(18, 4);
             b.HasIndex(x => x.SalesOrderLineId);
             b.HasOne<SalesOrderLine>().WithMany().HasForeignKey(x => x.SalesOrderLineId).OnDelete(DeleteBehavior.Restrict);
         }

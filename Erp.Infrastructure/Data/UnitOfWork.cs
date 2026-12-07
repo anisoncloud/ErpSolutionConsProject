@@ -115,6 +115,10 @@ namespace Erp.Infrastructure.Data
         public IGenericRepository<Erp.Modules.Sales.Entities.SalesInvoice> SalesInvoices => _salesInvoices ??= new GenericRepository<Erp.Modules.Sales.Entities.SalesInvoice>(_context);
         private IGenericRepository<Erp.Modules.Sales.Entities.CustomerReceipt>? _customerReceipts;
         public IGenericRepository<Erp.Modules.Sales.Entities.CustomerReceipt> CustomerReceipts => _customerReceipts ??= new GenericRepository<Erp.Modules.Sales.Entities.CustomerReceipt>(_context);
+        private IGenericRepository<Erp.Modules.Sales.Entities.SalesReturn>? _salesReturns;
+        public IGenericRepository<Erp.Modules.Sales.Entities.SalesReturn> SalesReturns => _salesReturns ??= new GenericRepository<Erp.Modules.Sales.Entities.SalesReturn>(_context);
+        private IGenericRepository<Erp.Modules.Sales.Entities.CreditNote>? _creditNotes;
+        public IGenericRepository<Erp.Modules.Sales.Entities.CreditNote> CreditNotes => _creditNotes ??= new GenericRepository<Erp.Modules.Sales.Entities.CreditNote>(_context);
         private IPartyRepository? _parties;
         private IOpenItemRepository? _openItems;
         private IGenericRepository<Allocation>? _allocations;

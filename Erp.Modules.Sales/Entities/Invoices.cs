@@ -9,6 +9,8 @@ namespace Erp.Modules.Sales.Entities
     {
         public int SalesInvoiceId { get; set; }
         public int SalesOrderLineId { get; set; }
+        /// <summary>What approved credit notes (with or without goods coming back) have credited of this line.</summary>
+        public decimal CreditedQuantity { get; set; }
     }
 
     /// <summary>

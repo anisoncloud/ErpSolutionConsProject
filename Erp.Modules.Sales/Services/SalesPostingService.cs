@@ -100,8 +100,38 @@ namespace Erp.Modules.Sales.Services
                     var invoiceNumber = invoiceNumbers.GetValueOrDefault(a.SalesInvoiceId, "?");
                     var request = new SalesMatchRequest(Module, $"MATCH:{a.Id}", $"RCV:{r.Id}", $"INV:{a.SalesInvoiceId}", a.Amount, a.AppliedOn ?? r.ReceiptDate);
                     events.Add(new Event(Row(request.SourceKey, $"Receipt matched to {invoiceNumber}", r.Number, "Receipt", r.Id, request.Date, a.Amount),
-                        _ => Gateway.MatchAsync(request), new[] { (request.ReceiptSourceKey, r.Number), (request.InvoiceSourceKey, invoiceNumber) }));
+                        _ => Gateway.MatchAsync(request), new[] { (request.CreditSourceKey, r.Number), (request.InvoiceSourceKey, invoiceNumber) }));
                 }
+            }
+
+            // ---- credit notes: the reverse of an invoice, VAT as credited; then each use of the credit against another invoice
+            var notes = await _uow.CreditNotes.Query().AsNoTracking().Include(c => c.Lines).Include(c => c.VatLines).Include(c => c.Allocations)
+                .Where(c => !c.IsDeleted && c.Status == CreditStatus.Approved)
+                .OrderByDescending(c => c.Id).Take(MaxDocuments).ToListAsync();
+            var usedIds = notes.SelectMany(c => c.Allocations).Select(a => a.SalesInvoiceId).Distinct().ToList();
+            var usedNumbers = await _uow.SalesInvoices.Query().AsNoTracking().Where(i => usedIds.Contains(i.Id)).ToDictionaryAsync(i => i.Id, i => i.Number);
+            foreach (var c in notes)
+            {
+                events.Add(new Event(Row($"CN:{c.Id}", "Credit note", c.Number, "CreditNote", c.Id, c.NoteDate, c.Total),
+                    a => Gateway.CreateDraftSalesCreditNoteAsync(CreditNoteRequest(c, a))));
+                foreach (var u in c.Allocations)
+                {
+                    var invoiceNumber = usedNumbers.GetValueOrDefault(u.SalesInvoiceId, "?");
+                    var request = new SalesMatchRequest(Module, $"CMATCH:{u.Id}", $"CN:{c.Id}", $"INV:{u.SalesInvoiceId}", u.Amount, u.AppliedOn);
+                    events.Add(new Event(Row(request.SourceKey, $"Credit note used against {invoiceNumber}", c.Number, "CreditNote", c.Id, request.Date, u.Amount),
+                        _ => Gateway.MatchAsync(request), new[] { (request.CreditSourceKey, c.Number), (request.InvoiceSourceKey, invoiceNumber) }));
+                }
+            }
+
+            // ---- returns: the goods' cost back into inventory, on the day the stock moved
+            var returns = await _uow.SalesReturns.Query().AsNoTracking().Include(r => r.Lines)
+                .Where(r => !r.IsDeleted && r.Status == CreditStatus.Approved)
+                .OrderByDescending(r => r.Id).Take(MaxDocuments).ToListAsync();
+            foreach (var r in returns)
+            {
+                var cost = r.TotalCost;
+                Add($"SR:{r.Id}", "Goods returned (cost of sales)", r.Number, "Return", r.Id, r.StockDate ?? r.ReturnDate, cost,
+                    a => SalesPostingBuilder.CostOfSales(a.Cogs, a.Stock, -cost));
             }
 
             // ---- deliveries: cost of the goods that left, on the day the stock moved
@@ -200,6 +230,28 @@ namespace Erp.Modules.Sales.Services
             return new SalesReceiptVoucherRequest(Module, $"RCV:{r.Id}", party, r.ReceiptDate, r.CashAccountCode, r.Amount,
                 reference.Length > 100 ? reference[..100] : reference, $"Customer receipt {r.Number} ({ReceiptText.Of(r.Method)})");
         }
+
+        /// <summary>The reverse of an invoice: income per account and VAT code, and the VAT credited per code. Lines that come to nothing are left out.</summary>
+        internal static SalesInvoiceVoucherRequest CreditNoteRequest(CreditNote c, Func<Core.Contracts.Inventory.CatalogItemKind, string> incomeAccount)
+        {
+            if (c.AccountingPartyId is not int party)
+                throw new SalesDomainException("The customer is not in Accounting yet. Post an order or invoice for them again once Accounting is available.");
+            var lines = c.Lines.GroupBy(l => (Account: incomeAccount(l.Kind), l.VatCodeId))
+                .Select(g => new SalesInvoiceVoucherLine(g.Key.Account, g.Sum(l => l.Net), g.Key.VatCodeId))
+                .Where(l => l.NetAmount != 0).OrderBy(l => l.AccountCode).ThenBy(l => l.VatCodeId).ToList();
+            var codes = lines.Select(l => l.VatCodeId).ToHashSet();
+            if (c.VatLines.Where(v => !codes.Contains(v.VatCodeId)).Any(v => v.Amount != 0))
+                throw new SalesDomainException("VAT is credited on lines that come to nothing.");
+            var vat = c.VatLines.Where(v => codes.Contains(v.VatCodeId)).OrderBy(v => v.VatCodeId)
+                .Select(v => new Core.Contracts.Accounting.SalesInvoiceVat(v.VatCodeId, v.Base, v.Amount, v.RatePercent)).ToList();
+            return new SalesInvoiceVoucherRequest(Module, $"CN:{c.Id}", party, c.NoteDate, c.NoteDate, c.Number, $"Credit note {c.Number}", lines, vat);
+        }
+
+        private static string Income(Accounts a, Core.Contracts.Inventory.CatalogItemKind kind) => kind == Core.Contracts.Inventory.CatalogItemKind.Service
+            ? a.Need(a.ServiceIncome, "Choose the service income account in Sales settings first.")
+            : a.Need(a.ProductIncome, "Choose the product income account in Sales settings first.");
+
+        private static SalesInvoiceVoucherRequest CreditNoteRequest(CreditNote c, Accounts a) => CreditNoteRequest(c, kind => Income(a, kind));
 
         private static SalesInvoiceVoucherRequest InvoiceRequest(SalesInvoice i, Accounts a) =>
             InvoiceRequest(i, kind => kind == Core.Contracts.Inventory.CatalogItemKind.Service

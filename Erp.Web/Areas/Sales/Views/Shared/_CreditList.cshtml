@@ -1,0 +1,35 @@
+@model List<Erp.Modules.Sales.DTOs.CreditListItemDto>
+@using Erp.Modules.Sales.Entities
+@{
+    var status = (CreditStatus?)ViewBag.Status;
+    var isReturn = (bool)ViewData["IsReturn"]!;
+}
+<form method="get" class="row g-2 mb-3" style="max-width:60rem">
+    <div class="col-md-4"><input name="term" value="@ViewBag.Term" class="form-control" placeholder="Number, invoice or customer" /></div>
+    <div class="col-md-3">
+        <select name="status" class="form-select">
+            <option value="">Any status</option>
+            @foreach (var s in Enum.GetValues<CreditStatus>()) { <option value="@s" selected="@(s == status)">@s</option> }
+        </select>
+    </div>
+    <div class="col-auto"><button class="btn btn-outline-primary">Search</button></div>
+</form>
+<p class="text-muted small">@(isReturn ? "Start a return from a posted invoice (Goods returned)." : "Start a credit note from a posted invoice (Credit note). Returns make their own.")</p>
+<table class="table table-sm table-hover align-middle">
+    <thead><tr><th>Number</th><th>Date</th><th>Customer</th><th>Invoice</th><th class="text-end">@(isReturn ? "Cost back in stock" : "Total")</th>@if (!isReturn) { <th class="text-end">Credit left</th> }<th>Status</th></tr></thead>
+    <tbody>
+    @foreach (var r in Model)
+    {
+        <tr>
+            <td><a asp-action="Details" asp-route-id="@r.Id">@r.Number</a></td>
+            <td>@r.Date.ToString("yyyy-MM-dd")</td>
+            <td>@r.CustomerName</td>
+            <td><a asp-controller="Invoice" asp-action="Details" asp-route-id="@r.SalesInvoiceId">@r.InvoiceNumber</a></td>
+            <td class="text-end">@r.Amount.ToString("N2")</td>
+            @if (!isReturn) { <td class="text-end">@(r.Unallocated == 0 ? "" : r.Unallocated.ToString("N2"))</td> }
+            <td><span class="badge text-bg-light border">@r.Status</span></td>
+        </tr>
+    }
+    @if (Model.Count == 0) { <tr><td colspan="7" class="text-muted">None.</td></tr> }
+    </tbody>
+</table>

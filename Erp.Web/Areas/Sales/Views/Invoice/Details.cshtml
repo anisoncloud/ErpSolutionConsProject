@@ -7,6 +7,7 @@
     var canManage = (await Auth.AuthorizeAsync(User, SalesPermissions.InvoiceManage)).Succeeded;
     var canPost = (await Auth.AuthorizeAsync(User, SalesPermissions.InvoicePost)).Succeeded;
     var canReceive = (await Auth.AuthorizeAsync(User, SalesPermissions.ReceiptManage)).Succeeded;
+    var canReturn = (await Auth.AuthorizeAsync(User, SalesPermissions.ReturnManage)).Succeeded;
     var s = Model.Status;
 }
 <div class="d-flex align-items-center mb-2">
@@ -26,6 +27,14 @@
         @if (canReceive && s == "Posted" && Model.Unpaid > 0)
         {
             <a class="btn btn-primary btn-sm" asp-controller="Receipt" asp-action="Create" asp-route-customerId="@Model.CustomerId">Record a receipt</a>
+        }
+        @if (canReturn && Model.HasGoodsToReturn)
+        {
+            <a class="btn btn-outline-primary btn-sm" asp-controller="Return" asp-action="Create" asp-route-invoiceId="@Model.Id">Goods returned</a>
+        }
+        @if (canReturn && Model.CanCredit)
+        {
+            <a class="btn btn-outline-primary btn-sm" asp-controller="CreditNote" asp-action="Create" asp-route-invoiceId="@Model.Id">Credit note</a>
         }
     </div>
 </div>
@@ -58,6 +67,33 @@
             <li><a asp-controller="Receipt" asp-action="Details" asp-route-id="@p.ReceiptId">@p.ReceiptNumber</a> <span class="text-muted">@p.AppliedOn?.ToString("yyyy-MM-dd")</span> @p.Amount.ToString("N2")</li>
         }
     </ul>
+}
+@if (Model.Credits.Count > 0)
+{
+    <h6>Credits used</h6>
+    <ul class="list-unstyled">
+        @foreach (var c in Model.Credits)
+        {
+            <li><a asp-controller="CreditNote" asp-action="Details" asp-route-id="@c.DocumentId">@c.DocumentNumber</a> <span class="text-muted">@c.AppliedOn.ToString("yyyy-MM-dd")</span> @c.Amount.ToString("N2")</li>
+        }
+    </ul>
+}
+@if (Model.CreditDocuments.Count > 0)
+{
+    <h6>Returns and credit notes</h6>
+    <table class="table table-sm w-auto">
+        <thead><tr><th>Number</th><th>Kind</th><th>Date</th><th>Status</th><th class="text-end">Amount</th></tr></thead>
+        <tbody>
+        @foreach (var d in Model.CreditDocuments)
+        {
+            <tr>
+                <td><a asp-controller="@(d.Kind == "Return" ? "Return" : "CreditNote")" asp-action="Details" asp-route-id="@d.Id">@d.Number</a></td>
+                <td>@d.Kind</td><td>@d.Date.ToString("yyyy-MM-dd")</td><td>@d.Status</td>
+                <td class="text-end">@d.Amount.ToString("N2") @if (d.Kind == "Return") { <span class="text-muted small">cost</span> }</td>
+            </tr>
+        }
+        </tbody>
+    </table>
 }
 @if (canManage && s == "Draft")
 {

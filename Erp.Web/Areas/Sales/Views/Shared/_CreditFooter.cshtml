@@ -1,0 +1,22 @@
+@model Erp.Modules.Sales.DTOs.CreditDocDto
+@* Send back and cancel, under a return or a credit note. *@
+@{
+    var what = (string)ViewData["What"]!;
+    var s = Model.Status;
+}
+@if (s == "Submitted")
+{
+    <form asp-action="Reject" method="post" class="d-flex gap-2 mt-3" style="max-width:36rem">
+        <input type="hidden" name="id" value="@Model.Id" />
+        <input name="reason" class="form-control form-control-sm" placeholder="Why it goes back to draft" />
+        <button class="btn btn-outline-warning btn-sm text-nowrap">Send back</button>
+    </form>
+}
+@if (s is "Draft" or "Submitted")
+{
+    <form asp-action="Cancel" method="post" class="d-flex gap-2 mt-3" style="max-width:36rem" onsubmit="return confirm('Cancel this @what?')">
+        <input type="hidden" name="id" value="@Model.Id" />
+        <input name="reason" class="form-control form-control-sm" placeholder="Reason for cancelling" />
+        <button class="btn btn-outline-danger btn-sm text-nowrap">Cancel @what</button>
+    </form>
+}

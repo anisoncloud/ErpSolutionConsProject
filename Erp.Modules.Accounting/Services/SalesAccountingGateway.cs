@@ -26,9 +26,14 @@ namespace Erp.Modules.Accounting.Services
             _vouchers = vouchers;
         }
 
-        public async Task<SystemVoucherResult> CreateDraftSalesInvoiceAsync(SalesInvoiceVoucherRequest request)
+        public Task<SystemVoucherResult> CreateDraftSalesInvoiceAsync(SalesInvoiceVoucherRequest request) => PartyDocumentAsync(VoucherType.Sales, request);
+
+        public Task<SystemVoucherResult> CreateDraftSalesCreditNoteAsync(SalesInvoiceVoucherRequest request) => PartyDocumentAsync(VoucherType.SalesCreditNote, request);
+
+        /// <summary>A sales invoice or credit note with its VAT as Sales charged (or credited) it.</summary>
+        private async Task<SystemVoucherResult> PartyDocumentAsync(VoucherType type, SalesInvoiceVoucherRequest request)
         {
-            if (_integration is null || _vouchers is null) throw new AccountingRejectedException("Accounting cannot take invoices here.");
+            if (_integration is null || _vouchers is null) throw new AccountingRejectedException("Accounting cannot take invoices or credit notes here.");
             try
             {
                 _user.Require(Security.AccountingPermissions.VoucherCreate);
@@ -40,7 +45,7 @@ namespace Erp.Modules.Accounting.Services
                     .ToDictionary(a => a.Code, StringComparer.OrdinalIgnoreCase);
                 var dto = new VoucherSaveDto
                 {
-                    VoucherType = VoucherType.Sales, VoucherDate = request.Date, DueDate = request.DueDate, PartyId = request.CustomerPartyId,
+                    VoucherType = type, VoucherDate = request.Date, DueDate = request.DueDate, PartyId = request.CustomerPartyId,
                     Reference = request.Reference, Narration = request.Narration,
                     Lines = request.Lines.Select(l => new VoucherLineDto
                     {
@@ -100,14 +105,14 @@ namespace Erp.Modules.Accounting.Services
                 _user.Require(Security.AccountingPermissions.VoucherPost);
                 var module = request.SourceModule.Trim();
                 if ((await FindMatchesAsync(module, new[] { request.SourceKey })).Count > 0) return;
-                var vouchers = await FindAsync(module, new[] { request.ReceiptSourceKey, request.InvoiceSourceKey });
+                var vouchers = await FindAsync(module, new[] { request.CreditSourceKey, request.InvoiceSourceKey });
                 async Task<OpenItem> ItemFor(string key, string what)
                 {
                     if (!vouchers.TryGetValue(key, out var v)) throw new AccountingDomainException($"The {what} has not been sent to Accounting yet.");
                     if (v.Status != VoucherStatus.Posted.ToString()) throw new AccountingDomainException($"Accounting has not posted the {what} yet.");
                     return await _uow.OpenItems.GetByVoucherAsync(v.VoucherId) ?? throw new AccountingDomainException($"The {what} has no open item in Accounting.");
                 }
-                var credit = await ItemFor(request.ReceiptSourceKey, "receipt");
+                var credit = await ItemFor(request.CreditSourceKey, "receipt or credit note");
                 var charge = await ItemFor(request.InvoiceSourceKey, "invoice");
                 await _uow.ExecuteInTransactionAsync(async () =>
                 {

@@ -98,6 +98,8 @@ builder.Services.AddScoped<Erp.Modules.Sales.Services.ISalesOrderService, Erp.Mo
 builder.Services.AddScoped<Erp.Modules.Sales.Services.IDeliveryService, Erp.Modules.Sales.Services.DeliveryService>();
 builder.Services.AddScoped<Erp.Modules.Sales.Services.ISalesInvoiceService, Erp.Modules.Sales.Services.SalesInvoiceService>();
 builder.Services.AddScoped<Erp.Modules.Sales.Services.ICustomerReceiptService, Erp.Modules.Sales.Services.CustomerReceiptService>();
+builder.Services.AddScoped<Erp.Modules.Sales.Services.ICreditNoteService, Erp.Modules.Sales.Services.CreditNoteService>();
+builder.Services.AddScoped<Erp.Modules.Sales.Services.ISalesReturnService, Erp.Modules.Sales.Services.SalesReturnService>();
 builder.Services.AddScoped<Erp.Modules.Sales.Services.ISalesPostingService, Erp.Modules.Sales.Services.SalesPostingService>();
 // CRM customers -> Accounting parties. Accounting only sees CRM through Erp.Core contracts; ICrmCustomerQuery is optional.
 builder.Services.AddSingleton(builder.Configuration.GetSection("Accounting").Get<Erp.Modules.Accounting.Services.AccountingOptions>()

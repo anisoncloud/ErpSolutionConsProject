@@ -1,0 +1,55 @@
+@model Erp.Modules.Sales.DTOs.CreditDocDto
+@using Erp.Modules.Sales.Security
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = Model.Number;
+    var canManage = (await Auth.AuthorizeAsync(User, SalesPermissions.ReturnManage)).Succeeded;
+    var s = Model.Status;
+    var vd = new ViewDataDictionary(ViewData) { ["What"] = "return" };
+}
+<div class="d-flex align-items-center mb-2">
+    <h5 class="mb-0">Sales return @Model.Number <span class="badge text-bg-secondary">@s</span></h5>
+    <div class="ms-auto d-flex gap-2">
+        <a class="btn btn-outline-secondary btn-sm" asp-action="Index">Back</a>
+        @if (canManage) { <partial name="_CreditApproval" model="Model" view-data="vd" /> }
+    </div>
+</div>
+<hr />
+<partial name="_Alerts" />
+<dl class="row" style="max-width:52rem">
+    <dt class="col-sm-3">Customer</dt><dd class="col-sm-9"><a asp-controller="Customer" asp-action="Details" asp-route-id="@Model.CustomerId">@Model.CustomerName</a></dd>
+    <dt class="col-sm-3">Invoice</dt><dd class="col-sm-9"><a asp-controller="Invoice" asp-action="Details" asp-route-id="@Model.SalesInvoiceId">@Model.InvoiceNumber</a></dd>
+    <dt class="col-sm-3">Return date</dt><dd class="col-sm-9">@Model.Date.ToString("yyyy-MM-dd")</dd>
+    <dt class="col-sm-3">Into warehouse</dt><dd class="col-sm-9">@Model.WarehouseName</dd>
+    <dt class="col-sm-3">Reason</dt><dd class="col-sm-9">@Model.Reason</dd>
+    <dt class="col-sm-3">Prepared by</dt><dd class="col-sm-9">@Model.CreatedBy</dd>
+    @if (Model.SubmittedAt != null) { <dt class="col-sm-3">Submitted</dt><dd class="col-sm-9">@Model.SubmittedAt?.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</dd> }
+    @if (Model.ApprovedBy != null) { <dt class="col-sm-3">Approved by</dt><dd class="col-sm-9">@Model.ApprovedBy (@Model.ApprovedAt?.ToLocalTime().ToString("yyyy-MM-dd HH:mm"))</dd> }
+    @if (Model.StockDate != null) { <dt class="col-sm-3">Back in stock on</dt><dd class="col-sm-9">@Model.StockDate?.ToString("yyyy-MM-dd")</dd> }
+    @if (Model.CreditNoteId != null)
+    {
+        <dt class="col-sm-3">Credit note</dt>
+        <dd class="col-sm-9"><a asp-controller="CreditNote" asp-action="Details" asp-route-id="@Model.CreditNoteId">@Model.CreditNoteNumber</a> @Model.Total.ToString("N2") <span class="text-muted">(net @Model.Net.ToString("N2") + VAT @Model.Vat.ToString("N2"))</span></dd>
+    }
+    @if (!string.IsNullOrEmpty(Model.RejectionReason) && s == "Draft") { <dt class="col-sm-3">Sent back because</dt><dd class="col-sm-9 text-danger">@Model.RejectionReason</dd> }
+    @if (s == "Cancelled") { <dt class="col-sm-3">Cancelled because</dt><dd class="col-sm-9">@Model.CancelReason</dd> }
+</dl>
+<table class="table table-sm align-middle" style="max-width:68rem">
+    <thead><tr><th>Product</th><th>Unit</th><th class="text-end">Returned</th><th class="text-end">Price</th><th class="text-end">VAT %</th><th class="text-end">Cost back in stock</th></tr></thead>
+    <tbody>
+    @foreach (var l in Model.Lines)
+    {
+        <tr>
+            <td>@l.ProductCode - @l.ProductName</td>
+            <td>@l.UnitCode</td>
+            <td class="text-end">@l.Quantity.ToString("0.####")</td>
+            <td class="text-end">@l.UnitPrice.ToString("N2")</td>
+            <td class="text-end">@l.VatRatePercent.ToString("0.##")</td>
+            <td class="text-end">@(s == "Approved" ? (l.Stocked ? l.Cost.ToString("N2") : "not stocked") : "on approval")</td>
+        </tr>
+    }
+    </tbody>
+    @if (s == "Approved") { <tfoot><tr><th colspan="5" class="text-end">Total cost</th><th class="text-end">@Model.TotalCost.ToString("N2")</th></tr></tfoot> }
+</table>
+@if (canManage) { <partial name="_CreditFooter" model="Model" view-data="vd" /> }

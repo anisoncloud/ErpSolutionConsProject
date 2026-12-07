@@ -256,7 +256,7 @@ namespace Erp.Modules.Sales.Tests
             var next = await Orders().SaveAsync(new SalesOrderEditDto { CustomerId = _customer, Lines = { new DocumentLineEditDto { ProductId = _rice, Quantity = 1 } } });
             await Orders().SubmitAsync(next);
             var ex = await Assert.ThrowsAsync<SalesDomainException>(() => Orders(new TestUser("checker")).ApproveAsync(next));
-            Assert.Contains("unpaid invoices less advances are 1,035.00, open orders not invoiced yet 920.00, and this order is 115.00", ex.Message);
+            Assert.Contains("unpaid invoices less advances and credits are 1,035.00, open orders not invoiced yet 920.00, and this order is 115.00", ex.Message);
         }
 
         [Fact]

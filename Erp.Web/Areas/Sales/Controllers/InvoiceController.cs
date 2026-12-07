@@ -14,11 +14,13 @@ namespace Erp.Web.Areas.Sales.Controllers
     {
         private readonly ISalesInvoiceService _invoices;
         private readonly ICustomerReceiptService _receipts;
+        private readonly ICreditNoteService _credits;
 
-        public InvoiceController(ISalesInvoiceService invoices, ICustomerReceiptService receipts)
+        public InvoiceController(ISalesInvoiceService invoices, ICustomerReceiptService receipts, ICreditNoteService credits)
         {
             _invoices = invoices;
             _receipts = receipts;
+            _credits = credits;
         }
 
         [HttpGet]
@@ -35,6 +37,7 @@ namespace Erp.Web.Areas.Sales.Controllers
             var dto = await _invoices.GetAsync(id);
             if (dto is null) return NotFound();
             dto.Payments = await _receipts.ListForInvoiceAsync(id);
+            await _credits.FillInvoiceAsync(dto);
             return View(dto);
         }
 

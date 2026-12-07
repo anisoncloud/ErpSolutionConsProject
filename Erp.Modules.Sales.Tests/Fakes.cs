@@ -74,6 +74,17 @@ namespace Erp.Modules.Sales.Tests
             return Task.FromResult(Add(request.SourceModule, request.SourceKey));
         }
 
+        public List<SalesInvoiceVoucherRequest> CreditNotes { get; } = new();
+
+        public Task<SystemVoucherResult> CreateDraftSalesCreditNoteAsync(SalesInvoiceVoucherRequest request)
+        {
+            if (Existing(request.SourceModule, request.SourceKey) is { } found) return Task.FromResult(found);
+            foreach (var v in request.Vat)
+                if (request.Lines.Where(l => l.VatCodeId == v.VatCodeId).Sum(l => l.NetAmount) != v.Base) throw new AccountingRejectedException("Base mismatch.");
+            CreditNotes.Add(request);
+            return Task.FromResult(Add(request.SourceModule, request.SourceKey));
+        }
+
         public Task<SystemVoucherResult> CreateDraftCustomerReceiptAsync(SalesReceiptVoucherRequest request)
         {
             if (Existing(request.SourceModule, request.SourceKey) is { } found) return Task.FromResult(found);
@@ -84,7 +95,7 @@ namespace Erp.Modules.Sales.Tests
         public Task MatchAsync(SalesMatchRequest request)
         {
             if (Matches.Any(m => m.SourceKey == request.SourceKey)) return Task.CompletedTask;
-            if (!_posted.Contains(request.ReceiptSourceKey) || !_posted.Contains(request.InvoiceSourceKey))
+            if (!_posted.Contains(request.CreditSourceKey) || !_posted.Contains(request.InvoiceSourceKey))
                 throw new AccountingRejectedException("Accounting has not posted both documents yet.");
             Matches.Add(request);
             return Task.CompletedTask;

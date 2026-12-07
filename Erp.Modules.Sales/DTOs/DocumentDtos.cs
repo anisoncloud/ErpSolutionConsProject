@@ -117,6 +117,13 @@ namespace Erp.Modules.Sales.DTOs
         public decimal PaidAmount { get; set; }
         public decimal Unpaid { get; set; }
         public List<InvoicePaymentDto> Payments { get; set; } = new();
+        /// <summary>Credit notes used against this invoice.</summary>
+        public List<CreditUseDto> Credits { get; set; } = new();
+        /// <summary>Returns and credit notes made against this invoice.</summary>
+        public List<CreditRefDto> CreditDocuments { get; set; } = new();
+        /// <summary>Some of it is not credited yet.</summary>
+        public bool CanCredit { get; set; }
+        public bool HasGoodsToReturn { get; set; }
     }
 
     public class DocumentListItemDto

@@ -1,0 +1,85 @@
+@model Erp.Modules.Sales.DTOs.CreditDocDto
+@using Erp.Modules.Sales.Security
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = Model.Number;
+    var canManage = (await Auth.AuthorizeAsync(User, SalesPermissions.ReturnManage)).Succeeded;
+    var s = Model.Status;
+    var own = Model.SalesReturnId == null;   // a return's credit note goes with the return
+    var vd = new ViewDataDictionary(ViewData) { ["What"] = "credit note" };
+}
+<div class="d-flex align-items-center mb-2">
+    <h5 class="mb-0">Credit note @Model.Number <span class="badge text-bg-secondary">@s</span></h5>
+    <div class="ms-auto d-flex gap-2">
+        <a class="btn btn-outline-secondary btn-sm" asp-action="Index">Back</a>
+        @if (canManage && own) { <partial name="_CreditApproval" model="Model" view-data="vd" /> }
+        @if (canManage && s == "Approved" && Model.Unallocated > 0 && Model.CustomerHasUnpaid)
+        {
+            <a class="btn btn-primary btn-sm" asp-action="Match" asp-route-id="@Model.Id">Use against invoices</a>
+        }
+    </div>
+</div>
+<hr />
+<partial name="_Alerts" />
+<dl class="row" style="max-width:52rem">
+    <dt class="col-sm-3">Customer</dt><dd class="col-sm-9"><a asp-controller="Customer" asp-action="Details" asp-route-id="@Model.CustomerId">@Model.CustomerName</a></dd>
+    <dt class="col-sm-3">Invoice</dt><dd class="col-sm-9"><a asp-controller="Invoice" asp-action="Details" asp-route-id="@Model.SalesInvoiceId">@Model.InvoiceNumber</a></dd>
+    @if (!own) { <dt class="col-sm-3">Made by return</dt><dd class="col-sm-9"><a asp-controller="Return" asp-action="Details" asp-route-id="@Model.SalesReturnId">@Model.SalesReturnNumber</a></dd> }
+    <dt class="col-sm-3">Date</dt><dd class="col-sm-9">@Model.Date.ToString("yyyy-MM-dd")</dd>
+    <dt class="col-sm-3">Reason</dt><dd class="col-sm-9">@Model.Reason</dd>
+    <dt class="col-sm-3">Prepared by</dt><dd class="col-sm-9">@Model.CreatedBy</dd>
+    @if (Model.ApprovedBy != null) { <dt class="col-sm-3">Approved by</dt><dd class="col-sm-9">@Model.ApprovedBy (@Model.ApprovedAt?.ToLocalTime().ToString("yyyy-MM-dd HH:mm"))</dd> }
+    @if (s == "Approved") { <dt class="col-sm-3">Credit left</dt><dd class="col-sm-9">@Model.Unallocated.ToString("N2")</dd> }
+    @if (!string.IsNullOrEmpty(Model.RejectionReason) && s == "Draft") { <dt class="col-sm-3">Sent back because</dt><dd class="col-sm-9 text-danger">@Model.RejectionReason</dd> }
+    @if (s == "Cancelled") { <dt class="col-sm-3">Cancelled because</dt><dd class="col-sm-9">@Model.CancelReason</dd> }
+</dl>
+<table class="table table-sm align-middle" style="max-width:68rem">
+    <thead><tr><th>Product</th><th>Unit</th><th class="text-end">Quantity</th><th class="text-end">Price</th><th class="text-end">Discount</th><th class="text-end">VAT %</th><th class="text-end">Net</th><th class="text-end">VAT</th><th class="text-end">Total</th></tr></thead>
+    <tbody>
+    @foreach (var l in Model.Lines)
+    {
+        <tr>
+            <td>@l.ProductCode - @l.ProductName</td>
+            <td>@l.UnitCode</td>
+            <td class="text-end">@l.Quantity.ToString("0.####")</td>
+            <td class="text-end">@l.UnitPrice.ToString("N2") @if (l.PriceIncludesVat) { <span class="text-muted small">incl.</span> }</td>
+            <td class="text-end">@(l.Discount == 0 ? "" : l.Discount.ToString("N2"))</td>
+            <td class="text-end">@l.VatRatePercent.ToString("0.##")</td>
+            <td class="text-end">@l.Net.ToString("N2")</td>
+            <td class="text-end">@l.Vat.ToString("N2")</td>
+            <td class="text-end">@l.Total.ToString("N2")</td>
+        </tr>
+    }
+    </tbody>
+</table>
+<div class="row" style="max-width:68rem">
+    <div class="col-md-6">
+        <h6>VAT credited <span class="text-muted small">at the invoice's rates</span></h6>
+        <table class="table table-sm w-auto">
+            <thead><tr><th class="text-end">Rate</th><th class="text-end">Base</th><th class="text-end">VAT</th></tr></thead>
+            <tbody>@foreach (var v in Model.VatByCode) { <tr><td class="text-end">@v.RatePercent.ToString("0.##")%</td><td class="text-end">@v.Base.ToString("N2")</td><td class="text-end">@v.Amount.ToString("N2")</td></tr> }</tbody>
+        </table>
+    </div>
+    <div class="col-md-6">
+        <dl class="row">
+            <dt class="col-6 text-end">Net</dt><dd class="col-6 text-end">@Model.Net.ToString("N2")</dd>
+            <dt class="col-6 text-end">VAT</dt><dd class="col-6 text-end">@Model.Vat.ToString("N2")</dd>
+            <dt class="col-6 text-end">Total</dt><dd class="col-6 text-end fw-bold">@Model.Total.ToString("N2")</dd>
+        </dl>
+    </div>
+</div>
+@if (Model.Uses.Count > 0)
+{
+    <h6>Used against invoices</h6>
+    <table class="table table-sm w-auto">
+        <thead><tr><th>Invoice</th><th class="text-end">Amount</th><th>Applied</th></tr></thead>
+        <tbody>
+        @foreach (var u in Model.Uses)
+        {
+            <tr><td><a asp-controller="Invoice" asp-action="Details" asp-route-id="@u.DocumentId">@u.DocumentNumber</a></td><td class="text-end">@u.Amount.ToString("N2")</td><td>@u.AppliedOn.ToString("yyyy-MM-dd")</td></tr>
+        }
+        </tbody>
+    </table>
+}
+@if (canManage && own) { <partial name="_CreditFooter" model="Model" view-data="vd" /> }

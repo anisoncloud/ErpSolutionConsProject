@@ -1,0 +1,19 @@
+@model Erp.Modules.Sales.DTOs.CreditDocDto
+@* Maker-checker steps of a return or a credit note (not a return's credit note: it goes with the return). *@
+@{
+    var what = (string)ViewData["What"]!;
+    var s = Model.Status;
+}
+@if (s == "Draft")
+{
+    <a class="btn btn-warning btn-sm" asp-action="Edit" asp-route-id="@Model.Id">Edit</a>
+    <form asp-action="Submit" method="post" class="d-inline">
+        <input type="hidden" name="id" value="@Model.Id" /><button class="btn btn-primary btn-sm">Submit for approval</button>
+    </form>
+}
+@if (s == "Submitted")
+{
+    <form asp-action="Approve" method="post" class="d-inline" onsubmit="return confirm('Approve this @what?')">
+        <input type="hidden" name="id" value="@Model.Id" /><button class="btn btn-success btn-sm">Approve</button>
+    </form>
+}

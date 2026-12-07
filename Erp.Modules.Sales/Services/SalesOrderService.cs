@@ -165,8 +165,8 @@ namespace Erp.Modules.Sales.Services
         }
 
         /// <summary>
-        /// What the customer would owe or have committed, against the credit limit (0 = no limit): unpaid invoices less advances (receipts not
-        /// matched yet), plus what open approved orders still have to invoice, plus this order. Refused or a warning, by the setting.
+        /// What the customer would owe or have committed, against the credit limit (0 = no limit): unpaid invoices less advances and credits (receipts
+        /// and credit notes not matched yet), plus what open approved orders still have to invoice, plus this order. Refused or a warning, by the setting.
         /// </summary>
         private async Task<string?> CheckCreditAsync(SalesOrder order, Customer customer)
         {
@@ -182,12 +182,14 @@ namespace Erp.Modules.Sales.Services
             var committed = orders.Sum(o => Math.Max(0, o.Total - invoicedByOrder.GetValueOrDefault(o.Id)));
             var receipts = await _uow.CustomerReceipts.Query().AsNoTracking().Include(r => r.Allocations)
                 .Where(r => r.CustomerId == customer.Id && !r.IsDeleted && r.Status == CustomerReceiptStatus.Posted).ToListAsync();
-            // Money received and not matched yet (advances) reduces what the customer owes.
-            var unpaid = invoices.Sum(i => i.Unpaid) - receipts.Sum(r => r.Unallocated);
+            // Money received and credit given, not matched yet (advances and customer credit), reduce what the customer owes.
+            var credits = await _uow.CreditNotes.Query().AsNoTracking().Include(c => c.Allocations)
+                .Where(c => c.CustomerId == customer.Id && !c.IsDeleted && c.Status == CreditStatus.Approved).ToListAsync();
+            var unpaid = invoices.Sum(i => i.Unpaid) - receipts.Sum(r => r.Unallocated) - credits.Sum(c => c.Unallocated);
             var exposure = unpaid + committed + order.Total;
             if (exposure <= customer.CreditLimit) return null;
 
-            var message = $"{customer.Name}'s credit limit is {customer.CreditLimit:N2}; unpaid invoices less advances are {unpaid:N2}, open orders not invoiced yet "
+            var message = $"{customer.Name}'s credit limit is {customer.CreditLimit:N2}; unpaid invoices less advances and credits are {unpaid:N2}, open orders not invoiced yet "
                           + $"{committed:N2}, and this order is {order.Total:N2}.";
             var settings = await _uow.SalesSettings.Query().AsNoTracking().FirstOrDefaultAsync() ?? new SalesSettings();
             if (settings.CreditLimitAction == CreditLimitAction.Block) throw new SalesDomainException(message + " The order is over the limit and was not approved.");

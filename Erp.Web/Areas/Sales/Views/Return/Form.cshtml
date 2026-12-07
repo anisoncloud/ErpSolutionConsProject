@@ -1,0 +1,30 @@
+@model Erp.Modules.Sales.DTOs.ReturnEditDto
+@using Erp.Core.Contracts.Inventory
+@{
+    Layout = "_Layout";
+    var isEdit = Model.Id != 0;
+    ViewData["Title"] = isEdit ? "Edit return" : "Goods returned";
+    var warehouses = (IReadOnlyList<StockWarehouseDto>)ViewBag.Warehouses;
+}
+<h5>@ViewData["Title"] <span class="text-muted">against @Model.InvoiceNumber, @Model.CustomerName</span></h5>
+<p class="text-muted small">When the return is approved, the goods go back into stock at the cost they left with, and a credit note for the same quantities, at the invoice's prices and VAT, is made and approved with it.</p>
+<hr />
+@if (!(bool)ViewBag.Available) { <div class="alert alert-warning">Stock (Purchase &amp; Inventory) is not available, so goods cannot be returned.</div> }
+<form method="post" asp-action="@(isEdit ? "Edit" : "Create")" asp-route-id="@(isEdit ? Model.Id : null)" class="row g-3" style="max-width:68rem">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <input type="hidden" name="SalesInvoiceId" value="@Model.SalesInvoiceId" />
+    <div class="col-md-4">
+        <label class="form-label">Back into warehouse</label>
+        <select name="WarehouseId" class="form-select">
+            <option value="0">-- choose --</option>
+            @foreach (var w in warehouses) { <option value="@w.Id" selected="@(w.Id == Model.WarehouseId)">@w.Code - @w.Name</option> }
+        </select>
+    </div>
+    <div class="col-md-3"><label class="form-label">Return date</label><input name="ReturnDate" type="date" value="@Model.ReturnDate.ToString("yyyy-MM-dd")" class="form-control" /></div>
+    <div class="col-md-12"><label class="form-label">Reason</label><input name="Reason" value="@Model.Reason" class="form-control" maxlength="500" placeholder="Why the goods came back" /></div>
+    <div class="col-12"><partial name="_CreditLines" model="Model.Lines" view-data='new ViewDataDictionary(ViewData) { ["QuantityLabel"] = "Returned" }' /></div>
+    <div class="col-12 d-flex gap-2">
+        <button class="btn btn-primary">Save draft</button>
+        <a class="btn btn-outline-secondary" asp-controller="Invoice" asp-action="Details" asp-route-id="@Model.SalesInvoiceId">Cancel</a>
+    </div>
+</form>

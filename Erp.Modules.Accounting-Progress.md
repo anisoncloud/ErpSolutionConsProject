@@ -43,6 +43,13 @@ The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The so
 
 ## Change log (newest first)
 
+### 2026-12-07 (for Sales slice 6: credit notes)
+- Contract (`ISalesPostingGateway`): `CreateDraftSalesCreditNoteAsync(SalesInvoiceVoucherRequest)`, a draft **SalesCreditNote** voucher with VAT as Sales credited it (per code, at the invoice's rates), locked to Sales, idempotent by `CN:{id}`. The gateway builds invoices and credit notes through one method (`PartyDocumentAsync`), differing only in the voucher type.
+- `SalesMatchRequest.ReceiptSourceKey` renamed `CreditSourceKey`: a match's credit side is now a receipt or a credit note (`CMATCH:{id}`).
+- No schema change in Accounting.
+- Gaps: the credit-note call has no service-level test (no DB fixture in this project), as for the invoice call.
+- Tests: no new Accounting tests; 242 pass.
+
 ### 2026-12-07 (for Sales slice 5c: customer receipts and their matches)
 - Contract (`ISalesPostingGateway`): `CreateDraftCustomerReceiptAsync(SalesReceiptVoucherRequest)` (draft **Receipt** voucher with the customer party and the chosen cash/bank account, unmatched, idempotent by source key `RCV:{id}`); `MatchAsync(SalesMatchRequest)` (matches a posted receipt to a posted invoice, found by their source keys, as an applied `Allocation`, idempotent by `MATCH:{id}`; needs `VoucherPost`, like a manual match); `FindMatchesAsync`; `ListCashAccountsAsync` (active postable cash and bank accounts). Implemented by `SalesAccountingGateway`.
 - `Allocation.SourceModule` / `SourceKey` + `SetSource` (unique per company when set, not counting deleted rows).

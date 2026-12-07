@@ -13,12 +13,13 @@ Built against `Erp.Modules.Sales-Development-Prompt.md` (read-only spec). After 
 | 5a | Stock contract with negative stock, negative-stock cost correction, deliveries, cost-of-sales posting | Done (migration `AddSalesDeliveries` applied; screens not tried in a browser) |
 | 5b | Sales invoices and their Accounting posting (VAT as charged); credit check counts unpaid invoices | Done (migration `AddSalesInvoices` applied; screens not tried in a browser) |
 | 5c | Customer receipts allocated to invoices, advances | Done (migration `AddSalesReceipts` applied; screens not tried in a browser) |
-| 6 | Returns and credit notes | Not started |
+| 6 | Returns and credit notes | Done (migration `AddSalesReturns` applied; screens not tried in a browser) |
 | 7 | POS foundation: terminals, sessions, versioned API, master-data download, client sale id, customer quick-add | Not started |
 | 8 | POS sale screen, payments, receipt, X/Z reports, session posting | Not started |
 | 9 | Tests, README, offline design note | Not started |
 
 ## Decisions (2026-12-07, with the user)
+- **Returns and credit notes (slice 6):** a return (`SR-`) makes its own credit note: approving the return puts the goods back into stock at the cost they left with and creates the credit note (`CN-`) for the same lines, approved with it. A credit note can also be made on its own, for invoiced quantities the customer keeps (or services). Both are maker-checker (Draft → Submitted → Approved by someone else; self-approval only with `Sales.Approval.Self`). An approved credit note first pays what its invoice still owes; the rest is customer credit, matched to other unpaid invoices from the credit note later and counted in the credit check. Refunds of money are left for later.
 - **Slice 5 is built in three parts** (5a, 5b, 5c), each tested, logged and committed separately.
 - **Stock dates for sales (spec section 4, "Backdating"):** a sales stock movement and its cost of sales are dated on the **server's date** when the stock moves; the sales document keeps its own date (delivery date, later the POS sale time). Purchase & Inventory's "no stock leaving before the latest movement" rule is unchanged. A sale recorded days late shows its stock and cost on the day it was recorded.
 - **Receipts (slice 5c):** a receipt reaches Accounting at once, unmatched (an advance there); each match of a receipt to an invoice is its own entry on Send to Accounting, sent once Accounting has posted both documents, and applied there at once. The money goes to a cash or bank account of Accounting's chosen on each receipt (method and reference are recorded too). A posted receipt's advance can be matched to any unpaid invoice of the customer later.
@@ -35,7 +36,7 @@ Built against `Erp.Modules.Sales-Development-Prompt.md` (read-only spec). After 
 - Pricing: one selling price per product (no price lists, no quantity breaks, no promotions). Customer prices are for services only. Product price changes apply at once (no future-dated product price); customer prices can start on a future date. Ending or replacing a price needs `Sales.Price.Manage`; no approval of price changes. Quotations and orders use `PricingService.PriceAsync` and `VatCalculator` (per-rate rounding); invoices (slice 5) and the POS (slice 8) will too.
 - VAT: a typed VAT amount (custom VAT) keeps every line's net and changes the total, also for VAT-inclusive lines. The rate comes from Accounting's tax code as it is today; a document will store the rate it used.
 - Quotations and orders (slice 4):
-  - The credit check counts unpaid invoices less advances (receipts not matched), plus what open approved orders still have to invoice, plus the order being approved. It runs at order approval only, not on save, submit or invoice posting. A closed order's delivered-but-not-invoiced goods are not counted.
+  - The credit check counts unpaid invoices less advances (receipts not matched) and customer credit (credit notes not used), plus what open approved orders still have to invoice, plus the order being approved. It runs at order approval only, not on save, submit or invoice posting. A closed order's delivered-but-not-invoiced goods are not counted.
   - "Expired" is worked out from the valid-until date, not stored; the list filters it in memory (500 newest quotations).
   - The item picker is a plain drop-down of up to 1000 active items (no search-as-you-type), with 3 blank rows per save, as in PI.
   - An order is changed only as a draft (sending it back returns it to draft). No order amendment after approval, no printing, no PDF or email of a quotation yet.
@@ -62,9 +63,29 @@ Built against `Erp.Modules.Sales-Development-Prompt.md` (read-only spec). After 
   - One customer per receipt; no receipt across customers, no bank charges or discounts taken on payment, no write-off of small differences, no customer statement or aging in Sales (Accounting has them).
   - Draft receipts' matches reserve nothing; posting re-checks what is unpaid. Matching an advance later is applied on that day.
   - The cash/bank account list comes from Accounting; without Accounting a receipt cannot be recorded.
+- Returns and credit notes (slice 6):
+  - No refund of money (cash or bank out) for customer credit; it can only be matched to other invoices. No undo of an approved return or credit note, and no undo of a credit match.
+  - A return's goods come back at the weighted cost of the order line's posted deliveries (all of them, not the specific delivery); goods never stocked come back at nothing. Stock is dated on the server's date of approval; the return keeps its own date. One warehouse per return.
+  - Credits are worked out on what is credited so far (like partial invoices), so the credit notes of an invoice add up to it exactly once all of it is credited. Approving recalculates against the invoice as it is then; drafts reserve nothing.
+  - Credit notes reach Accounting as sales credit note vouchers (VAT as credited, locked to Sales) keyed `CN:{id}`; each use of the credit is a match `CMATCH:{allocation id}`, sent once Accounting has posted the credit note and the invoice. A return's cost goes as a journal `SR:{id}` (Dr inventory, Cr cost of goods sold), on the stock date. A return into negative stock makes a cost correction in Purchase & Inventory, posted with the other corrections.
+  - The order's delivered and invoiced quantities are not changed by returns: a returned item is not delivered or invoiced again on the same order.
+  - No credit note print or Mushak 6.7 layout. The posting screen lists the newest 500 approved credit notes and 500 returns.
 - `IProductCatalogQuery.ListChangedSinceAsync` loads all matching products and sorts in memory (fine for a back-office catalog; revisit for POS sync in slice 7).
 
 ## Change log (newest first)
+
+### 2026-12-07 (slice 6: returns and credit notes)
+- Decisions recorded above (the return makes its credit note; extra credit kept as customer credit; maker-checker).
+- Entities (`Erp.Modules.Sales/Entities/Returns.cs`): `CreditDocument` (shared maker-checker steps: Draft → Submitted → Approved, send back with a reason, cancel while not approved), `SalesReturn` (`SR-`, one posted invoice, one warehouse, goods lines only, cost and stocked per line set on approval, link to its credit note) with `SalesReturnLine`; `CreditNote` (`CN-`, lines at the invoice's prices, `CreditNoteVat` per code at the invoice's rates, `CreditAllocation` uses of the credit, `Unallocated` = customer credit) with `CreditNoteLine`. `SalesInvoiceLine.CreditedQuantity`.
+- `CreditCalculator` (pure): a line's net, discount and VAT are its share for the quantity credited so far, less what earlier notes took; VAT by code is the share of what the invoice charged under that code (typed VAT included) and the last credit takes the rest.
+- `SalesReturnService` (`ISalesReturnService`, needs `Sales.Return.Manage`): list, details, form from an invoice (default warehouse: the one the order's goods left from), save, submit, approve (stock back through `IStockService.ReturnFromSaleAsync` with key `SR:{id}:{line}`, the credit note made and approved with it and applied, one transaction), send back, cancel.
+- `CreditNoteService` (`ICreditNoteService`, needs `Sales.Return.Manage`): list, details, form from an invoice, save, submit, approve (recalculated, credited quantities counted, unpaid part of its invoice paid), send back, cancel, use the credit against other unpaid invoices, and what an invoice shows (credits used, its returns and credit notes).
+- `SalesPostingService`: `CN:{id}` (sales credit note voucher), `CMATCH:{allocation id}` (waits for both documents to be posted), `SR:{id}` (cost of returned goods back into inventory).
+- Credit check: unpaid invoices less advances and customer credit.
+- Accounting (see `Erp.Modules.Accounting-Progress.md`): credit-note call; the match request's receipt key renamed `CreditSourceKey`.
+- Web: `ReturnController` and `CreditNoteController` (Index, Form, Details with submit / approve / send back / cancel; credit note Match), shared partials `_CreditList`, `_CreditLines`, `_CreditApproval`, `_CreditFooter`; invoice screen ("Goods returned", "Credit note", credits used, returns and credit notes); dashboard links.
+- Migration `20261207093839_AddSalesReturns` (tables `sales.SalesReturn`, `sales.SalesReturnLine`, `sales.CreditNote`, `sales.CreditNoteLine`, `sales.CreditNoteVat`, `sales.CreditAllocation`; `sales.SalesInvoiceLine.CreditedQuantity` with a check constraint). Applied (confirmed with `dotnet ef migrations list`).
+- Tests: `CreditTests.cs` (8: return approval puts stock back and makes its credit note, return rules, credit notes adding up to the invoice with typed VAT, two drafts for the same goods, maker-checker and permission, customer credit in the credit check and matched later, what is sent to Accounting, calculator). 99 Sales, 121 PI and 242 Accounting tests pass.
 
 ### 2026-12-07 (slice 5c: customer receipts, matches, advances)
 - Decisions recorded above (receipts and matches sent separately; account chosen on each receipt; advances matched later).

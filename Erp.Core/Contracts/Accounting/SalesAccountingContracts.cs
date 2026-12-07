@@ -24,10 +24,10 @@ namespace Erp.Core.Contracts.Accounting
         decimal Amount, string? Reference, string? Narration);
 
     /// <summary>
-    /// Part of a receipt matched to an invoice, both already sent and <b>posted</b> in Accounting (found by their source keys). Applied at once
+    /// Part of a credit (a receipt or a credit note) matched to an invoice, both already sent and <b>posted</b> in Accounting (found by their source keys). Applied at once
     /// on the customer's open items; idempotent by <see cref="SourceModule"/> + <see cref="SourceKey"/>.
     /// </summary>
-    public record SalesMatchRequest(string SourceModule, string SourceKey, string ReceiptSourceKey, string InvoiceSourceKey, decimal Amount, DateTime Date);
+    public record SalesMatchRequest(string SourceModule, string SourceKey, string CreditSourceKey, string InvoiceSourceKey, decimal Amount, DateTime Date);
 
     /// <summary>
     /// Sending Sales' entries to Accounting as <b>draft</b> vouchers, idempotent by source module + key, and reading their state live
@@ -41,11 +41,16 @@ namespace Erp.Core.Contracts.Accounting
         /// <b>as Sales charged it</b> (per code). Accounting checks the party, accounts and codes but does not recalculate the VAT.
         /// </summary>
         Task<SystemVoucherResult> CreateDraftSalesInvoiceAsync(SalesInvoiceVoucherRequest request);
+        /// <summary>
+        /// A credit note as a draft <b>sales credit note voucher</b>, the reverse of an invoice: Dr income and output VAT <b>as Sales credited
+        /// them</b> (per code, at the invoice's rates), Cr the customer's receivable. Same request as an invoice (the due date is the note date).
+        /// </summary>
+        Task<SystemVoucherResult> CreateDraftSalesCreditNoteAsync(SalesInvoiceVoucherRequest request);
         /// <summary>The vouchers that exist (not deleted) for these source keys, by key.</summary>
         Task<IReadOnlyDictionary<string, SystemVoucherResult>> FindAsync(string sourceModule, IReadOnlyCollection<string> sourceKeys);
         /// <summary>A customer receipt as a draft receipt voucher, unmatched. Accounting will not let it be edited (delete and send again).</summary>
         Task<SystemVoucherResult> CreateDraftCustomerReceiptAsync(SalesReceiptVoucherRequest request);
-        /// <summary>Matches a posted receipt to a posted invoice of the same customer. Needs Accounting's posting permission.</summary>
+        /// <summary>Matches a posted receipt or credit note to a posted invoice of the same customer. Needs Accounting's posting permission.</summary>
         Task MatchAsync(SalesMatchRequest request);
         /// <summary>Which of these match keys Accounting has applied.</summary>
         Task<IReadOnlySet<string>> FindMatchesAsync(string sourceModule, IReadOnlyCollection<string> sourceKeys);
