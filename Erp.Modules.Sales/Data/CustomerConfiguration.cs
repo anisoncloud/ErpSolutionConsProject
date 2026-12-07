@@ -10,7 +10,8 @@ namespace Erp.Modules.Sales.Data
     /// </summary>
     public class CustomerConfiguration :
         IEntityTypeConfiguration<Customer>,
-        IEntityTypeConfiguration<CustomerContact>
+        IEntityTypeConfiguration<CustomerContact>,
+        IEntityTypeConfiguration<CustomerPrice>
     {
         private const string Schema = SalesConfiguration.Schema;
 
@@ -54,6 +55,23 @@ namespace Erp.Modules.Sales.Data
             b.Property(x => x.Designation).HasMaxLength(100);
             b.Property(x => x.Phone).HasMaxLength(30);
             b.Property(x => x.Email).HasMaxLength(100);
+        }
+
+        public void Configure(EntityTypeBuilder<CustomerPrice> b)
+        {
+            b.ToTable("CustomerPrice", Schema, t =>
+            {
+                t.HasCheckConstraint("CK_CustomerPrice_Price", "[Price] >= 0");
+                t.HasCheckConstraint("CK_CustomerPrice_Dates", "[ValidTo] IS NULL OR [ValidTo] >= [ValidFrom]");
+            });
+            b.Property(x => x.Price).HasPrecision(18, 4);
+            b.Property(x => x.ValidFrom).HasColumnType("date");
+            b.Property(x => x.ValidTo).HasColumnType("date");
+            b.Property(x => x.Note).HasMaxLength(200);
+            b.Property(x => x.RowVersion).IsRowVersion();
+            b.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(x => new { x.CustomerId, x.ProductId, x.ValidFrom }).IsUnique().HasFilter("[IsDeleted] = 0");
+            b.HasIndex(x => x.ProductId);
         }
     }
 }

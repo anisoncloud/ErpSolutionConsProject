@@ -29,7 +29,7 @@
     {
         <tr class="@(p.IsActive ? "" : "text-muted")">
             <td>@p.Code</td>
-            <td><a asp-action="Details" asp-route-id="@p.Id">@p.Name</a>@if (!p.IsStocked) { <span class="badge text-bg-light border ms-1">service</span> }</td>
+            <td><a asp-action="Details" asp-route-id="@p.Id">@p.Name</a>@if (p.IsService) { <span class="badge text-bg-light border ms-1">service</span> } else if (!p.IsStocked) { <span class="badge text-bg-light border ms-1">not stocked</span> }</td>
             <td>@p.CategoryName</td><td>@p.UnitCode</td>
             <td class="text-end">@p.PurchasePrice.ToString("N2")</td><td class="text-end">@p.SalePrice.ToString("N2")</td>
             <td class="text-end">@p.SupplierCount</td>

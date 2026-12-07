@@ -5,6 +5,7 @@
     ViewData["Title"] = isEdit ? "Edit product" : "New product";
     var cats = (List<Erp.Modules.PurchaseInventory.DTOs.CategoryDto>)ViewBag.Categories;
     var units = (List<Erp.Modules.PurchaseInventory.DTOs.UnitOfMeasureDto>)ViewBag.Units;
+    var vatCodes = (IReadOnlyList<Erp.Core.Contracts.Accounting.SalesTaxCodeDto>)ViewBag.VatCodes;
 }
 <h5>@ViewData["Title"]</h5>
 <hr />
@@ -31,7 +32,23 @@
     <div class="col-md-4"><label asp-for="ReorderLevel" class="form-label">Reorder level</label><input asp-for="ReorderLevel" class="form-control" /></div>
     <div class="col-12 form-text">A price change is kept in the price history. A service (not stocked) never enters stock and has no reorder level.</div>
     <div class="col-md-3 form-check ms-2"><input asp-for="IsStocked" class="form-check-input" /><label asp-for="IsStocked" class="form-check-label">Stocked item</label></div>
+    <div class="col-md-3 form-check"><input asp-for="IsService" class="form-check-input" /><label asp-for="IsService" class="form-check-label">Service</label></div>
     <div class="col-md-3 form-check"><input asp-for="IsActive" class="form-check-input" /><label asp-for="IsActive" class="form-check-label">Active</label></div>
+    <div class="col-12"><h6 class="mb-0 mt-2">Selling</h6></div>
+    <div class="col-md-4 form-check ms-2 pt-4">
+        <input asp-for="PriceIncludesVat" class="form-check-input" /><label asp-for="PriceIncludesVat" class="form-check-label">Sale price includes VAT</label>
+    </div>
+    <div class="col-md-7">
+        <label asp-for="SalesVatCodeId" class="form-label">Sales VAT code</label>
+        <select name="SalesVatCodeId" class="form-select">
+            <option value="">Sales default</option>
+            @foreach (var t in vatCodes) { <option value="@t.Id" selected="@(t.Id == Model.SalesVatCodeId)">@t.Code - @t.Name (@t.RatePercent.ToString("0.##")%)</option> }
+        </select>
+    </div>
+    <div class="col-12 form-text">
+        A service is sold only at a price agreed with each customer (set on the customer in Sales), never at the sale price above.
+        Leave the VAT code on "Sales default" to use the default chosen in Sales settings.
+    </div>
     <div class="col-12 d-flex gap-2">
         <button class="btn btn-primary">Save</button>
         <a class="btn btn-outline-secondary" asp-action="@(isEdit ? "Details" : "Index")" asp-route-id="@(isEdit ? Model.Id : null)">Cancel</a>

@@ -9,6 +9,7 @@
     var suppliers = (List<SupplierProductDto>)ViewBag.Suppliers;
     var options = (List<SupplierOptionDto>)ViewBag.SupplierOptions;
     var suppliersAvailable = (bool)ViewBag.SuppliersAvailable;
+    var vatCodes = (IReadOnlyList<Erp.Core.Contracts.Accounting.SalesTaxCodeDto>)ViewBag.VatCodes;
 }
 <div class="d-flex align-items-center mb-2">
     <h5 class="mb-0">@Model.Code - @Model.Name @if (!Model.IsActive) { <span class="badge text-bg-secondary">inactive</span> }</h5>
@@ -29,9 +30,15 @@
 <dl class="row" style="max-width:48rem">
     <dt class="col-sm-3">Category</dt><dd class="col-sm-9">@Model.CategoryName</dd>
     <dt class="col-sm-3">Unit</dt><dd class="col-sm-9">@Model.UnitCode</dd>
-    <dt class="col-sm-3">Type</dt><dd class="col-sm-9">@(Model.IsStocked ? "Stocked item" : "Service (not stocked)")</dd>
+    <dt class="col-sm-3">Type</dt><dd class="col-sm-9">@(Model.IsStocked ? "Stocked item" : Model.IsService ? "Service" : "Not stocked")</dd>
     <dt class="col-sm-3">Purchase price</dt><dd class="col-sm-9">@Model.PurchasePrice.ToString("N2")</dd>
-    <dt class="col-sm-3">Sale price</dt><dd class="col-sm-9">@Model.SalePrice.ToString("N2")</dd>
+    <dt class="col-sm-3">Sale price</dt>
+    <dd class="col-sm-9">
+        @if (Model.IsService) { <span class="text-muted">Agreed per customer in Sales</span> }
+        else { @Model.SalePrice.ToString("N2") <span class="text-muted">@(Model.PriceIncludesVat ? "incl. VAT" : "before VAT")</span> }
+    </dd>
+    <dt class="col-sm-3">Sales VAT code</dt>
+    <dd class="col-sm-9">@(vatCodes.FirstOrDefault(t => t.Id == Model.SalesVatCodeId) is { } vat ? $"{vat.Code} - {vat.Name} ({vat.RatePercent:0.##}%)" : Model.SalesVatCodeId is null ? "Sales default" : $"#{Model.SalesVatCodeId} (no longer active)")</dd>
     @if (Model.IsStocked) { <dt class="col-sm-3">Reorder level</dt><dd class="col-sm-9">@Model.ReorderLevel.ToString("N2")</dd> }
     @if (!string.IsNullOrEmpty(Model.Barcode)) { <dt class="col-sm-3">Barcode</dt><dd class="col-sm-9">@Model.Barcode</dd> }
     @if (!string.IsNullOrEmpty(Model.Description)) { <dt class="col-sm-3">Description</dt><dd class="col-sm-9">@Model.Description</dd> }

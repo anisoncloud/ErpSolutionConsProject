@@ -29,6 +29,7 @@ namespace Erp.Web.Areas.PurchaseInventory.Controllers
             var product = await _catalog.GetProductAsync(id);
             if (product is null) return NotFound();
             ViewBag.Prices = await _catalog.GetPriceHistoryAsync(id);
+            ViewBag.VatCodes = await _catalog.ListSalesVatCodesAsync();
             ViewBag.Suppliers = await _catalog.ListProductSuppliersAsync(id);
             ViewBag.SuppliersAvailable = _catalog.SuppliersAvailable;
             ViewBag.SupplierTerm = supplierTerm;
@@ -102,6 +103,7 @@ namespace Erp.Web.Areas.PurchaseInventory.Controllers
         {
             ViewBag.Categories = await _catalog.ListCategoriesAsync(activeOnly: true);
             ViewBag.Units = await _catalog.ListUnitsAsync(activeOnly: true);
+            ViewBag.VatCodes = await _catalog.ListSalesVatCodesAsync();
         }
     }
 }

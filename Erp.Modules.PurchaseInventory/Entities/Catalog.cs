@@ -33,6 +33,12 @@ namespace Erp.Modules.PurchaseInventory.Entities
         /// <summary>Current default prices. Every change is also written to <see cref="ProductPrice"/> as history.</summary>
         public decimal PurchasePrice { get; set; }
         public decimal SalePrice { get; set; }
+        /// <summary>A service (never stocked). Sales sells a service only at a price agreed with the customer, never at <see cref="SalePrice"/>.</summary>
+        public bool IsService { get; set; }
+        /// <summary>Whether <see cref="SalePrice"/> includes VAT (usual for shop prices) or is before VAT.</summary>
+        public bool PriceIncludesVat { get; set; }
+        /// <summary>Accounting's output VAT code for selling this product. Null: Sales uses its default VAT code.</summary>
+        public int? SalesVatCodeId { get; set; }
         public string? Barcode { get; set; }
         public ICollection<ProductPrice> Prices { get; set; } = new List<ProductPrice>();
         public ICollection<SupplierProduct> Suppliers { get; set; } = new List<SupplierProduct>();

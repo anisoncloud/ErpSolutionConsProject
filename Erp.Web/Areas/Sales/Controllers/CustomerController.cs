@@ -14,7 +14,13 @@ namespace Erp.Web.Areas.Sales.Controllers
     {
         private const int BlankContacts = 2;
         private readonly ICustomerDirectoryService _directory;
-        public CustomerController(ICustomerDirectoryService directory) => _directory = directory;
+        private readonly IPricingService _pricing;
+
+        public CustomerController(ICustomerDirectoryService directory, IPricingService pricing)
+        {
+            _directory = directory;
+            _pricing = pricing;
+        }
 
         [HttpGet]
         public async Task<IActionResult> Index(string? term, CustomerStage? stage, bool inactive = false)
@@ -28,10 +34,32 @@ namespace Erp.Web.Areas.Sales.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> Details(int id)
+        public async Task<IActionResult> Details(int id, bool priceHistory = false)
         {
             var dto = await _directory.GetAsync(id);
-            return dto is null ? NotFound() : View(dto);
+            if (dto is null) return NotFound();
+            ViewBag.PriceHistory = priceHistory;
+            ViewBag.PricingAvailable = _pricing.Available;
+            ViewBag.Prices = await _pricing.ListCustomerPricesAsync(id, priceHistory);
+            ViewBag.Services = await _pricing.SearchServicesAsync(null);
+            ViewBag.VatCodes = await _pricing.ListVatCodesAsync();
+            return View(dto);
+        }
+
+        [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = SalesPermissions.PriceManage)]
+        public async Task<IActionResult> SetPrice(CustomerPriceEditDto dto)
+        {
+            try { await _pricing.SetCustomerPriceAsync(dto); TempData["Success"] = "Price saved."; }
+            catch (SalesDomainException ex) { TempData["Error"] = ex.Message; }
+            return RedirectToAction(nameof(Details), new { id = dto.CustomerId });
+        }
+
+        [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = SalesPermissions.PriceManage)]
+        public async Task<IActionResult> EndPrice(int priceId, int customerId, DateTime lastDay)
+        {
+            try { await _pricing.EndCustomerPriceAsync(priceId, lastDay); TempData["Success"] = "Price ended."; }
+            catch (SalesDomainException ex) { TempData["Error"] = ex.Message; }
+            return RedirectToAction(nameof(Details), new { id = customerId });
         }
 
         [HttpGet, Authorize(Policy = SalesPermissions.CustomerManage)]

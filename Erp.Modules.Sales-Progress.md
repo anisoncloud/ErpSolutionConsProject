@@ -8,9 +8,9 @@ Built against `Erp.Modules.Sales-Development-Prompt.md` (read-only spec). After 
 |---|---|---|
 | 1 | Skeleton, permissions, settings | Done (migration `AddSalesModule` not yet applied; screens not tried in a browser) |
 | 2 | Customer directory, CRM link, promotion to Accounting customer | Done (migration `AddSalesCustomerDirectory` not yet applied; screens not tried in a browser) |
-| 3 | Item type, selling price, VAT code/inclusive flag, customer service prices, VAT calculator, stock contract (negative stock) | Not started |
+| 3 | Item type, selling price, VAT code/inclusive flag, customer service prices, VAT calculator (stock contract moved to slice 5) | Done (migration `AddSalesPricing` not yet applied; screens not tried in a browser) |
 | 4 | Quotations and sales orders | Not started |
-| 5 | Deliveries, invoices, receipts, Accounting posting, negative-stock cost correction | Not started |
+| 5 | Stock contract with negative stock, deliveries, invoices, receipts, Accounting posting, negative-stock cost correction | Not started |
 | 6 | Returns and credit notes | Not started |
 | 7 | POS foundation: terminals, sessions, versioned API, master-data download, client sale id, customer quick-add | Not started |
 | 8 | POS sale screen, payments, receipt, X/Z reports, session posting | Not started |
@@ -24,9 +24,23 @@ Built against `Erp.Modules.Sales-Development-Prompt.md` (read-only spec). After 
 - POS quick-add is not built yet (slice 7); `Customer.Create` already takes a client-made `ClientId` and `FindByPhoneAsync` is the duplicate check it will use.
 - Settings hold no inventory account on purpose: the inventory side of cost of goods sold will come from Purchase & Inventory's posting settings through the stock contract (slice 5), so the two modules cannot disagree.
 - Roles: only `Admin` receives the `Sales.*` / `POS.*` permissions (all but `Sales.Approval.Self`). Other roles must be granted by hand.
-- `SalesAccountingGateway` (the real Accounting side) has no test of its own yet; the settings tests use a fake gateway.
+- `SalesAccountingGateway` (the real Accounting side) has no test of its own yet; the settings and pricing tests use a fake gateway.
+- Pricing: one selling price per product (no price lists, no quantity breaks, no promotions). Customer prices are for services only. Product price changes apply at once (no future-dated product price); customer prices can start on a future date. Ending or replacing a price needs `Sales.Price.Manage`; no approval of price changes. Nothing yet uses `PricingService.PriceAsync` or `VatCalculator` on a document (slices 4, 5, 8).
+- VAT: a typed VAT amount (custom VAT) keeps every line's net and changes the total, also for VAT-inclusive lines. The rate comes from Accounting's tax code as it is today; a document will store the rate it used.
+- `IProductCatalogQuery.ListChangedSinceAsync` loads all matching products and sorts in memory (fine for a back-office catalog; revisit for POS sync in slice 7).
 
 ## Change log (newest first)
+
+### 2026-12-07 (slice 3: selling prices, service prices, VAT calculator)
+- **Scope change:** the stock contract with negative stock moved to slice 5. Allowing a sale to take stock below zero changes how Purchase & Inventory values the next receipt (the cost correction), which only makes sense built and tested together with deliveries.
+- Purchase & Inventory product (`Entities/Catalog.cs`): `IsService` (a service is never stocked), `PriceIncludesVat` (for `SalePrice`), `SalesVatCodeId` (output VAT code; null = Sales default). `ProductCatalogService` takes an optional `ISalesAccountingGateway`, checks the VAT code, refuses a stocked service and writes a price-history row when the VAT-inclusive flag changes. Product form/details/list show the new fields. The migration marks existing non-stocked products as services (the screen already called them "Service (not stocked)").
+- Contract `Erp.Core/Contracts/Inventory/ProductCatalogContracts.cs`: `IProductCatalogQuery` (get, get by ids, barcode, search by kind, changed since) and `CatalogItemDto` / `CatalogItemKind` (Stock, NonStock, Service). Implemented by `Erp.Modules.PurchaseInventory/Services/ProductCatalogQuery.cs`.
+- Sales `CustomerPrice` (`Entities/Pricing.cs`, table `sales.CustomerPrice`): price agreed with a customer for a service, VAT-inclusive flag, optional VAT code, `ValidFrom`/`ValidTo` timeline (a new price ends the previous one the day before; same start date corrects; an earlier start is refused).
+- `PricingService` (`IPricingService`): list/set/end customer prices (`Sales.Price.Manage`, services of named customers only), and `PriceAsync(customer, product, date)` → `LinePrice` (goods: product price; services: the agreed price or a refusal "Set up a price for this customer first"; VAT code: customer price → product → Sales default; rate from Accounting).
+- `VatCalculator` (pure): before-VAT and VAT-inclusive lines, discounts, rounding per line (POS) or per rate with the difference given to the largest line (back office), totals by rate, custom VAT (one rate for all lines, or a typed amount), net + VAT = total always.
+- Web: service prices on the customer details screen (current/history, set, end).
+- Migration `20261207070213_AddSalesPricing` (adds `pi.Product.IsService`, `PriceIncludesVat`, `SalesVatCodeId` with the data step above; creates `sales.CustomerPrice`). **Not yet applied.**
+- Tests: `VatCalculatorTests.cs` (13), `PricingTests.cs` (9, with the real PI catalog query), PI `SellingFieldsTests.cs` (4). 50 Sales, 110 PI and 238 Accounting tests pass. Not committed.
 
 ### 2026-12-07 (slice 2: customer directory, CRM link, promotion to Accounting customer)
 - `Customer` and `CustomerContact` (`Entities/Customers.cs`, `Data/CustomerConfiguration.cs`, tables `sales.Customer`, `sales.CustomerContact`). Code given automatically (`CUS-00001`) when blank; `PhoneKey` (digits only) for duplicate checks; `ClientId` GUID (unique) for later POS/offline creation; `CrmCompanyId` and `AccountingPartyId` soft links (unique filtered indexes); `IsWalkIn` (one only, keeps code `WALK-IN`, cannot be deactivated, never promoted). Credit limit and payment terms on the customer.

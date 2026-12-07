@@ -8,5 +8,6 @@ namespace Erp.Modules.Sales.Repositories
         IGenericRepository<SalesSettings> SalesSettings { get; }
         IGenericRepository<SalesSequence> SalesSequences { get; }
         IGenericRepository<Customer> Customers { get; }
+        IGenericRepository<CustomerPrice> CustomerPrices { get; }
     }
 }

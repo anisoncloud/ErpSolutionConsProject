@@ -37,6 +37,9 @@ namespace Erp.Modules.PurchaseInventory.DTOs
         public decimal ReorderLevel { get; set; }
         public decimal PurchasePrice { get; set; }
         public decimal SalePrice { get; set; }
+        public bool IsService { get; set; }
+        public bool PriceIncludesVat { get; set; }
+        public int? SalesVatCodeId { get; set; }
         public string? Barcode { get; set; }
         public bool IsActive { get; set; } = true;
         public int SupplierCount { get; set; }
