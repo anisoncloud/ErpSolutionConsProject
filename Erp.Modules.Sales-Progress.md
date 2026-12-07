@@ -24,3 +24,4 @@ Built against `Erp.Modules.Sales-Development-Prompt.md` (read-only spec). After 
 
 ### 2026-12-07 (spec written)
 - Agreed decisions recorded in `Erp.Modules.Sales-Development-Prompt.md`: one Sales module with POS inside; sales customer directory fed from CRM Company or direct/POS entry; one selling price per product; service items only at customer-specific prices (no fallback, no typed price); VAT code and `PriceIncludesVat` per product/price, POS inclusive and back office exclusive, per-line automatic VAT with invoice-level custom override; negative stock allowed for POS and deliveries; POS online now but offline-ready. No code yet.
+- Same step: a "Sales module progress log" rule added to `CLAUDE.md`. Commit `e4058b7` (branch `sales-pos-spec`, from `purchase-inventory-stock`).
