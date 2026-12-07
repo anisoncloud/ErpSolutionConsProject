@@ -10,6 +10,7 @@ using Erp.Modules.CRM.Repositories;
 using Erp.Modules.HRM.Entities;
 using Erp.Modules.HRM.Repositories;
 using Erp.Modules.PurchaseInventory.Repositories;
+using Erp.Modules.Sales.Repositories;
 using Erp.Modules.TPM.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -19,7 +20,7 @@ using System.Text;
 
 namespace Erp.Infrastructure.Data
 {
-    public class UnitOfWork : IHrmUnitOfWork, ITpmUnitOfWork, ICrmUnitOfWork, IAccountingUnitOfWork, IPurchaseInventoryUnitOfWork, IDisposable
+    public class UnitOfWork : IHrmUnitOfWork, ITpmUnitOfWork, ICrmUnitOfWork, IAccountingUnitOfWork, IPurchaseInventoryUnitOfWork, ISalesUnitOfWork, IDisposable
     {
         private readonly AppDbContext _context;
         private IDbContextTransaction? _transaction;
@@ -96,6 +97,10 @@ namespace Erp.Infrastructure.Data
         public IGenericRepository<Erp.Modules.PurchaseInventory.Entities.Supplier> Suppliers => _piSuppliers ??= new GenericRepository<Erp.Modules.PurchaseInventory.Entities.Supplier>(_context);
         private IGenericRepository<Erp.Modules.PurchaseInventory.Entities.PostingSettings>? _piSettings;
         public IGenericRepository<Erp.Modules.PurchaseInventory.Entities.PostingSettings> PostingSettings => _piSettings ??= new GenericRepository<Erp.Modules.PurchaseInventory.Entities.PostingSettings>(_context);
+        private IGenericRepository<Erp.Modules.Sales.Entities.SalesSettings>? _salesSettings;
+        private IGenericRepository<Erp.Modules.Sales.Entities.SalesSequence>? _salesSequences;
+        public IGenericRepository<Erp.Modules.Sales.Entities.SalesSettings> SalesSettings => _salesSettings ??= new GenericRepository<Erp.Modules.Sales.Entities.SalesSettings>(_context);
+        public IGenericRepository<Erp.Modules.Sales.Entities.SalesSequence> SalesSequences => _salesSequences ??= new GenericRepository<Erp.Modules.Sales.Entities.SalesSequence>(_context);
         private IPartyRepository? _parties;
         private IOpenItemRepository? _openItems;
         private IGenericRepository<Allocation>? _allocations;

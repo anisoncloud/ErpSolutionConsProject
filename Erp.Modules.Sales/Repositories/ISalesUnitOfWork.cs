@@ -1,0 +1,11 @@
+using Erp.Core.Interfaces;
+using Erp.Modules.Sales.Entities;
+
+namespace Erp.Modules.Sales.Repositories
+{
+    public interface ISalesUnitOfWork : IUnitOfWork
+    {
+        IGenericRepository<SalesSettings> SalesSettings { get; }
+        IGenericRepository<SalesSequence> SalesSequences { get; }
+    }
+}

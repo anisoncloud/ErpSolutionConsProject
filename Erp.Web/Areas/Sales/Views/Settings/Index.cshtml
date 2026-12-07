@@ -1,0 +1,49 @@
+@model Erp.Modules.Sales.DTOs.SalesSettingsDto
+@using Erp.Core.Contracts.Accounting
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Sales settings";
+    var accounts = (IReadOnlyList<PostingAccountDto>)ViewBag.Accounts;
+    var vatCodes = (IReadOnlyList<SalesTaxCodeDto>)ViewBag.VatCodes;
+    var fields = new (string Name, string? Value, string Label, string Help, bool Optional)[]
+    {
+        ("ProductIncomeAccount", Model.ProductIncomeAccount, "Sales of goods", "Income from stock products.", false),
+        ("ServiceIncomeAccount", Model.ServiceIncomeAccount, "Sales of services", "Income from service items. May be the same account as goods.", false),
+        ("CostOfSalesAccount", Model.CostOfSalesAccount, "Cost of goods sold", "Expense booked when goods leave stock for a sale.", false),
+        ("SalesDiscountAccount", Model.SalesDiscountAccount, "Sales discounts (optional)", "Leave empty to reduce income directly by the discount.", true),
+        ("CashOverShortAccount", Model.CashOverShortAccount, "Cash over/short", "Differences found when a POS session's cash is counted.", false)
+    };
+}
+<h5>Sales settings</h5>
+<hr />
+<partial name="_Alerts" />
+@if (!(bool)ViewBag.Available)
+{
+    <div class="alert alert-warning">Accounting is not available, so the settings cannot be saved.</div>
+}
+<form method="post" asp-action="Index" class="row g-3" style="max-width:40rem">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    @foreach (var f in fields)
+    {
+        <div class="col-12">
+            <label class="form-label">@f.Label</label>
+            <select name="@f.Name" class="form-select">
+                <option value="">@(f.Optional ? "-- none --" : "-- choose --")</option>
+                @foreach (var a in accounts) { <option value="@a.Code" selected="@(a.Code == f.Value)">@a.Code - @a.Name</option> }
+            </select>
+            <div class="form-text">@f.Help</div>
+        </div>
+    }
+    <div class="col-12">
+        <label class="form-label">Default VAT code</label>
+        <select name="DefaultVatCodeId" class="form-select">
+            <option value="">-- choose --</option>
+            @foreach (var t in vatCodes) { <option value="@t.Id" selected="@(t.Id == Model.DefaultVatCodeId)">@t.Code - @t.Name (@t.RatePercent.ToString("0.##")%)</option> }
+        </select>
+        <div class="form-text">Used for a sale line whose product has no VAT code of its own. Only output VAT codes with a ledger account are listed; set them up in Accounting.</div>
+    </div>
+    <div class="col-12 d-flex gap-2">
+        <button class="btn btn-primary">Save</button>
+        <a class="btn btn-outline-secondary" asp-controller="Dashboard" asp-action="Index">Back</a>
+    </div>
+</form>

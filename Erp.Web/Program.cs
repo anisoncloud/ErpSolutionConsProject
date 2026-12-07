@@ -7,6 +7,7 @@ using Erp.Infrastructure.Repositories.Generic;
 using Erp.Infrastructure.Repositories.HRM;
 using Erp.Modules.Accounting.Data;
 using Erp.Modules.PurchaseInventory.Data;
+using Erp.Modules.Sales.Data;
 using Erp.Modules.Accounting.Repositories;
 using Erp.Modules.CRM.Repositories;
 using Erp.Modules.CRM.Services;
@@ -78,6 +79,11 @@ builder.Services.AddScoped<Erp.Modules.PurchaseInventory.Services.IStockReportSe
 builder.Services.AddScoped<Erp.Core.Contracts.Accounting.IPurchaseAccountingGateway, Erp.Modules.Accounting.Services.PurchaseAccountingGateway>();
 builder.Services.AddScoped<Erp.Modules.PurchaseInventory.Services.ISupplierInvoiceService, Erp.Modules.PurchaseInventory.Services.SupplierInvoiceService>();
 builder.Services.AddScoped<Erp.Modules.PurchaseInventory.Services.IAccountingPostingService, Erp.Modules.PurchaseInventory.Services.AccountingPostingService>();
+// Sales & POS. Accounting is reached only through ISalesAccountingGateway.
+builder.Services.AddSalesModule();
+builder.Services.AddScoped<Erp.Modules.Sales.Services.ISalesUserContext, Erp.Web.Services.WebSalesUserContext>();
+builder.Services.AddScoped<Erp.Core.Contracts.Accounting.ISalesAccountingGateway, Erp.Modules.Accounting.Services.SalesAccountingGateway>();
+builder.Services.AddScoped<Erp.Modules.Sales.Services.ISalesSettingsService, Erp.Modules.Sales.Services.SalesSettingsService>();
 // CRM customers -> Accounting parties. Accounting only sees CRM through Erp.Core contracts; ICrmCustomerQuery is optional.
 builder.Services.AddSingleton(builder.Configuration.GetSection("Accounting").Get<Erp.Modules.Accounting.Services.AccountingOptions>()
                               ?? new Erp.Modules.Accounting.Services.AccountingOptions());
@@ -100,6 +106,8 @@ builder.Services.AddScoped<Erp.Core.Interfaces.IUnitOfWork>(sp => sp.GetRequired
 builder.Services.AddScoped<Erp.Core.Interfaces.IUnitOfWork>(sp => sp.GetRequiredService<ICrmUnitOfWork>());
 builder.Services.AddScoped<Erp.Core.Interfaces.IUnitOfWork>(sp => sp.GetRequiredService<IAccountingUnitOfWork>());
 builder.Services.AddScoped<Erp.Core.Interfaces.IUnitOfWork>(sp => sp.GetRequiredService<Erp.Modules.PurchaseInventory.Repositories.IPurchaseInventoryUnitOfWork>());
+builder.Services.AddScoped<Erp.Modules.Sales.Repositories.ISalesUnitOfWork, UnitOfWork>();
+builder.Services.AddScoped<Erp.Core.Interfaces.IUnitOfWork>(sp => sp.GetRequiredService<Erp.Modules.Sales.Repositories.ISalesUnitOfWork>());
 
 builder.Services.AddScoped<IEmployeeService, EmployeeService>();
 builder.Services.AddScoped<ICompanyService, CompanyService>();
@@ -152,5 +160,6 @@ using (var scope = app.Services.CreateScope())
     await Erp.Infrastructure.Seed.IdentitySeeder.SeedAsync(scope.ServiceProvider);
     await Erp.Infrastructure.Seed.AccountingSeeder.SeedAsync(scope.ServiceProvider);
     await Erp.Infrastructure.Seed.PurchaseInventorySeeder.SeedAsync(scope.ServiceProvider);
+    await Erp.Infrastructure.Seed.SalesSeeder.SeedAsync(scope.ServiceProvider);
 }
 app.Run();
