@@ -1,23 +1,30 @@
-﻿@*
-    For more information on enabling MVC for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
-*@
-@{
-}
 @model Erp.Web.Models.LoginViewModel
-<h2>Login</h2>
-<form asp-action="Login" method="post">
-    <div asp-validation-summary="All" class="text-danger"></div>
+@{
+    Layout = "_AuthLayout";
+    ViewData["Title"] = "Sign in";
+}
+<h1 class="h4 fw-bold mb-1">Welcome back</h1>
+<p class="text-muted mb-4">Sign in to continue.</p>
+<form asp-action="Login" asp-route-returnUrl="@ViewData["ReturnUrl"]" method="post">
+    <div asp-validation-summary="All" class="alert alert-danger py-2 small"></div>
     <div class="mb-3">
-        <label>Email</label>
-        <input asp-for="Email" class="form-control" />
+        <label asp-for="Email" class="form-label">Email</label>
+        <div class="input-group">
+            <span class="input-group-text"><i class="bi bi-envelope"></i></span>
+            <input asp-for="Email" class="form-control" autocomplete="username" autofocus placeholder="you@company.com" />
+        </div>
     </div>
     <div class="mb-3">
-        <label>Password</label>
-        <input asp-for="Password" class="form-control" />
+        <label asp-for="Password" class="form-label">Password</label>
+        <div class="input-group">
+            <span class="input-group-text"><i class="bi bi-lock"></i></span>
+            <input asp-for="Password" class="form-control" autocomplete="current-password" />
+        </div>
     </div>
-    <div class="form-check mb-3">
+    <div class="form-check mb-4">
         <input asp-for="RememberMe" class="form-check-input" />
-        <label class="form-check-label">Remember me</label>
+        <label asp-for="RememberMe" class="form-check-label">Keep me signed in</label>
     </div>
-    <button type="submit" class="btn btn-primary">Login</button>
+    <button type="submit" class="btn btn-primary w-100 py-2">Sign in <i class="bi bi-arrow-right"></i></button>
 </form>
+<p class="text-muted small text-center mt-4 mb-0">No account? <a asp-action="Register">Register</a></p>

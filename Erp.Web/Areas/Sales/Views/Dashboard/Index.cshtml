@@ -1,24 +1,33 @@
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Sales";
+    ViewData["Bare"] = true;
+    (string, string, string, string, string, bool) T(string controller, string action, string icon, string tone, string title, string text, object? route = null, bool newTab = false) =>
+        (Url.Action(action, controller, route ?? new { area = "Sales" })!, icon, tone, title, text, newTab);
 }
-<h1>Sales</h1>
-<div class="list-group" style="max-width:24rem">
-    <a class="list-group-item list-group-item-action" asp-area="Sales" asp-controller="Customer" asp-action="Index">Customer directory</a>
-    <a class="list-group-item list-group-item-action" asp-area="Sales" asp-controller="Quotation" asp-action="Index">Quotations</a>
-    <a class="list-group-item list-group-item-action" asp-area="Sales" asp-controller="Order" asp-action="Index">Sales orders</a>
-    <a class="list-group-item list-group-item-action" asp-area="Sales" asp-controller="Delivery" asp-action="Index">Deliveries</a>
-    <a class="list-group-item list-group-item-action" asp-area="Sales" asp-controller="Invoice" asp-action="Index">Invoices</a>
-    <a class="list-group-item list-group-item-action" asp-area="Sales" asp-controller="Receipt" asp-action="Index">Receipts</a>
-    <a class="list-group-item list-group-item-action" asp-area="Sales" asp-controller="Return" asp-action="Index">Returns</a>
-    <a class="list-group-item list-group-item-action" asp-area="Sales" asp-controller="CreditNote" asp-action="Index">Credit notes</a>
-    <a class="list-group-item list-group-item-action" asp-area="Sales" asp-controller="Pos" asp-action="Index">POS till</a>
-    <a class="list-group-item list-group-item-action" asp-area="Sales" asp-controller="PosSale" asp-action="Index">POS sales</a>
-    <a class="list-group-item list-group-item-action" asp-area="Sales" asp-controller="PosSession" asp-action="Index">POS sessions</a>
-    <a class="list-group-item list-group-item-action" asp-area="Sales" asp-controller="PosTerminal" asp-action="Index">POS terminals</a>
-    <a class="list-group-item list-group-item-action" asp-area="Sales" asp-controller="Posting" asp-action="Index">Send to Accounting</a>
-    <a class="list-group-item list-group-item-action" asp-area="Sales" asp-controller="Settings" asp-action="Index">Settings (accounts and VAT)</a>
+<div class="page-header">
+    <div><h1 class="page-title">Sales</h1><div class="text-muted">Customers, documents from quotation to payment, and the point of sale.</div></div>
 </div>
-<p class="text-muted mt-3" style="max-width:40rem">
-    Invoices, receipts, returns and the point of sale are added in the next slices.
-</p>
+<div class="tile-section">Selling</div>
+<div class="module-tiles">
+    @await Html.PartialAsync("_Tile", T("Customer","Index","bi-people","indigo","Customers","The customer directory, prospects and contacts"))
+    @await Html.PartialAsync("_Tile", T("Quotation","Index","bi-file-earmark-text","sky","Quotations","Offers sent to customers"))
+    @await Html.PartialAsync("_Tile", T("Order","Index","bi-cart-check","indigo","Sales orders","Approved orders with the credit check"))
+    @await Html.PartialAsync("_Tile", T("Delivery","Index","bi-truck","amber","Deliveries","Goods out of the warehouse"))
+    @await Html.PartialAsync("_Tile", T("Invoice","Index","bi-receipt","green","Invoices","Bill delivered goods and services"))
+    @await Html.PartialAsync("_Tile", T("Receipt","Index","bi-cash-coin","teal","Receipts","Money in, matched to invoices"))
+    @await Html.PartialAsync("_Tile", T("Return","Index","bi-arrow-return-left","rose","Returns","Goods coming back"))
+    @await Html.PartialAsync("_Tile", T("CreditNote","Index","bi-journal-minus","rose","Credit notes","Credit given to customers"))
+</div>
+<div class="tile-section">Point of sale</div>
+<div class="module-tiles">
+    @await Html.PartialAsync("_Tile", T("Pos","Index","bi-shop","violet","Open the till","Sell, take payments, print receipts", newTab: true))
+    @await Html.PartialAsync("_Tile", T("PosSale","Index","bi-basket","violet","POS sales","Every till sale, flagged ones first"))
+    @await Html.PartialAsync("_Tile", T("PosSession","Index","bi-clock-history","violet","Sessions","Floats, counts and X/Z reports"))
+    @await Html.PartialAsync("_Tile", T("PosTerminal","Index","bi-display","slate","Terminals","Tills and their devices"))
+</div>
+<div class="tile-section">Setup</div>
+<div class="module-tiles">
+    @await Html.PartialAsync("_Tile", T("Posting","Index","bi-send","slate","Send to Accounting","Draft vouchers for Accounting"))
+    @await Html.PartialAsync("_Tile", T("Settings","Index","bi-gear","slate","Settings","Accounts, VAT, limits and the till"))
+</div>

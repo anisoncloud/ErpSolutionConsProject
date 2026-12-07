@@ -1,0 +1,6 @@
+@* One dashboard tile. Model: (Url, Icon, Tone, Title, Text, NewTab). *@
+@model (string Url, string Icon, string Tone, string Title, string Text, bool NewTab)
+<a class="module-tile" href="@Model.Url" target="@(Model.NewTab ? "_blank" : null)">
+    <span class="tile-icon tone-@Model.Tone"><i class="bi @Model.Icon"></i></span>
+    <span><span class="tile-title d-block">@Model.Title</span><span class="tile-text d-block">@Model.Text</span></span>
+</a>
