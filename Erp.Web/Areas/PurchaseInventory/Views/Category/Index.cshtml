@@ -5,27 +5,27 @@
     ViewData["Title"] = "Product categories";
     var canManage = (await Auth.AuthorizeAsync(User, Erp.Modules.PurchaseInventory.Security.PurchaseInventoryPermissions.ProductManage)).Succeeded;
 }
-<div class="d-flex align-items-center mb-2">
-    <h5 class="mb-0">Product categories</h5>
-    <div class="ms-auto">@if (canManage) { <a class="btn btn-primary btn-sm" asp-action="Create">New category</a> }</div>
+<div class="page-header">
+    <span class="page-icon"><i class="bi bi-diagram-3"></i></span>
+    <div><h1 class="page-title">Product categories</h1></div>
+    <div class="page-actions">@if (canManage) { <a class="btn btn-primary" asp-action="Create"><i class="bi bi-plus-lg"></i> New category</a> }</div>
 </div>
-<hr />
 <partial name="_Alerts" />
-<table class="table table-sm table-hover align-middle">
+<table class="table table-hover align-middle">
     <thead><tr><th>Name</th><th>Code</th><th class="text-end">Products</th><th>Status</th><th></th></tr></thead>
     <tbody>
     @foreach (var c in Model)
     {
-        <tr class="@(c.IsActive ? "" : "text-muted")">
+        <tr class="@(c.IsActive ? "" : "row-muted")">
             <td style="padding-left:@(0.5 + c.Depth * 1.5)rem"><a asp-controller="Product" asp-action="Index" asp-route-categoryId="@c.Id">@c.Name</a></td>
             <td>@c.Code</td>
             <td class="text-end">@c.ProductCount</td>
-            <td>@(c.IsActive ? "Active" : "Inactive")</td>
+            <td><span class="badge text-bg-light">@(c.IsActive ? "Active" : "Inactive")</span></td>
             <td class="text-end text-nowrap">
             @if (canManage)
             {
                 <a class="btn btn-outline-primary btn-sm p-1" asp-action="Create" asp-route-parentId="@c.Id">Add sub-category</a>
-                <a class="btn btn-warning btn-sm p-1" asp-action="Edit" asp-route-id="@c.Id">Edit</a>
+                <a class="btn btn-light border btn-icon-sm" asp-action="Edit" asp-route-id="@c.Id" title="Edit"><i class="bi bi-pencil"></i></a>
                 <form asp-action="SetActive" method="post" class="d-inline">
                     <input type="hidden" name="id" value="@c.Id" /><input type="hidden" name="active" value="@((!c.IsActive).ToString().ToLower())" />
                     <button class="btn btn-outline-secondary btn-sm p-1">@(c.IsActive ? "Deactivate" : "Activate")</button>
@@ -34,6 +34,6 @@
             </td>
         </tr>
     }
-    @if (Model.Count == 0) { <tr><td colspan="5" class="text-muted">No categories yet.</td></tr> }
+    @if (Model.Count == 0) { <tr><td colspan="5" class="empty-state"><i class="bi bi-diagram-3"></i>No categories yet.</td></tr> }
     </tbody>
 </table>

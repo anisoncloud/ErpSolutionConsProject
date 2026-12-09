@@ -9,11 +9,10 @@
     var canAward = (await Auth.AuthorizeAsync(User, PurchaseInventoryPermissions.RfqAward)).Succeeded;
     var open = rfq.Status is RfqStatus.Sent or RfqStatus.Closed;
 }
-<div class="d-flex align-items-center mb-2">
+<div class="d-flex align-items-center mb-2 doc-head">
     <h5 class="mb-0">Compare quotations - @rfq.Number @rfq.Title <span class="badge text-bg-secondary">@rfq.Status</span></h5>
     <div class="ms-auto"><a class="btn btn-outline-secondary btn-sm" asp-action="Details" asp-route-id="@Model.RfqId">Back</a></div>
 </div>
-<hr />
 <partial name="_Alerts" />
 @if (Model.Quotations.Count == 0)
 {
@@ -62,7 +61,7 @@ else
             </tr>
             <tr><td colspan="2" class="text-end">Payment terms</td>@foreach (var q in Model.Quotations) { <td class="text-end">@q.PaymentTermsDays days</td> }</tr>
             <tr><td colspan="2" class="text-end">Lead time</td>@foreach (var q in Model.Quotations) { <td class="text-end">@q.LeadTimeDays days</td> }</tr>
-            <tr><td colspan="2" class="text-end">Valid until</td>@foreach (var q in Model.Quotations) { <td class="text-end">@q.ValidUntil?.ToString("yyyy-MM-dd")</td> }</tr>
+            <tr><td colspan="2" class="text-end">Valid until</td>@foreach (var q in Model.Quotations) { <td class="text-end">@q.ValidUntil?.ToString("dd MMM yyyy")</td> }</tr>
             @if (canAward && open)
             {
                 <tr><td colspan="2"></td>

@@ -7,8 +7,7 @@
     var warehouses = (List<WarehouseDto>)ViewBag.Warehouses;
     var products = (List<ProductDto>)ViewBag.Products;
 }
-<h5>@ViewData["Title"]</h5>
-<hr />
+<div class="page-header"><div><h1 class="page-title">@ViewData["Title"]</h1></div></div>
 @if (!string.IsNullOrEmpty(Model.RejectionReason)) { <div class="alert alert-warning">Sent back by the approver: @Model.RejectionReason</div> }
 <form method="post" asp-action="@(isEdit ? "Edit" : "Create")" asp-route-id="@(isEdit ? Model.Id : null)" class="row g-3" style="max-width:56rem">
     <div asp-validation-summary="All" class="text-danger"></div>
@@ -44,8 +43,8 @@
         </table>
         <div class="form-text">Enter the difference, not the counted total: -2 removes two. The cost applies to added stock only; 0 uses the current average, so give a cost for opening stock.</div>
     </div>
-    <div class="col-12 d-flex gap-2">
-        <button class="btn btn-primary">Save draft</button>
+    <div class="col-12 form-actions">
+        <button class="btn btn-primary"><i class="bi bi-check2"></i> Save draft</button>
         <a class="btn btn-outline-secondary" asp-action="@(isEdit ? "Details" : "Index")" asp-route-id="@(isEdit ? Model.Id : null)">Cancel</a>
     </div>
 </form>

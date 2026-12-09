@@ -103,6 +103,7 @@ Built against `Erp.Modules.Sales-Development-Prompt.md` (read-only spec). After 
 - Forms: a page header, section titles with icons, and an action bar with Save/Cancel. Settings is grouped into ledger accounts, orders and the point of sale.
 - The till (`Pos/Index`, `pos-till.css`): a dark bar, card panels, a product search with a scanner icon, a cart card with a large total and a Pay button, and a payment table with method icons. Every element id that `pos-till.js` uses is kept.
 - Styles live in `wwwroot/css/site.css` (list, document and form blocks; softer `btn-warning`, `btn-success` and `btn-info`).
+- Commit `96f781b`. Follow-up with the Purchase & Inventory refresh: icons on Submit for approval, Approve, Post, Deliver goods, Create invoice and Record a receipt (order, invoice and receipt details, `Shared/_CreditApproval`); quick-filter links above lists use the accent colour.
 
 ### 2026-12-07 (slice 9: tests, README, offline design note)
 - Tests filling the spec's list (`Testing & quality`):

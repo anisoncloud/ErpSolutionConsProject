@@ -6,19 +6,18 @@
     var warehouses = (List<WarehouseDto>)ViewBag.Warehouses;
     var warehouseId = (int?)ViewBag.WarehouseId;
 }
-<h5>Stock on hand</h5>
-<hr />
-<form method="get" class="row g-2 mb-3">
-    <div class="col-md-4"><input name="term" value="@ViewBag.Term" class="form-control form-control-sm" placeholder="Product code or name" /></div>
+<div class="page-header"><span class="page-icon"><i class="bi bi-boxes"></i></span><div><h1 class="page-title">Stock on hand</h1></div></div>
+<form method="get" class="filter-bar">
+    <div class="input-icon grow"><i class="bi bi-search"></i><input name="term" value="@ViewBag.Term" class="form-control" placeholder="Product code or name" /></div>
     <div class="col-md-3">
-        <select name="warehouseId" class="form-select form-select-sm">
+        <select name="warehouseId" class="form-select">
             <option value="">All warehouses</option>
             @foreach (var w in warehouses) { <option value="@w.Id" selected="@(w.Id == warehouseId)">@w.Code - @w.Name</option> }
         </select>
     </div>
-    <div class="col-auto"><button class="btn btn-outline-primary btn-sm">Search</button></div>
+    <div class="col-auto"><button class="btn btn-outline-secondary">Search</button></div>
 </form>
-<table class="table table-sm table-hover align-middle">
+<table class="table table-hover align-middle">
     <thead><tr><th>Product</th><th>Warehouse</th><th class="text-end">Quantity</th><th class="text-end">Average cost</th><th class="text-end">Value</th></tr></thead>
     <tbody>
     @foreach (var b in Model)
@@ -31,7 +30,7 @@
             <td class="text-end">@b.Value.ToString("N2")</td>
         </tr>
     }
-    @if (Model.Count == 0) { <tr><td colspan="5" class="text-muted">No stock.</td></tr> }
+    @if (Model.Count == 0) { <tr><td colspan="5" class="empty-state"><i class="bi bi-boxes"></i>No stock.</td></tr> }
     </tbody>
     @if (Model.Count > 0) { <tfoot><tr class="fw-semibold"><td colspan="4" class="text-end">Total value</td><td class="text-end">@Model.Sum(b => b.Value).ToString("N2")</td></tr></tfoot> }
 </table>

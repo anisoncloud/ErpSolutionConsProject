@@ -11,13 +11,13 @@
     var suppliersAvailable = (bool)ViewBag.SuppliersAvailable;
     var vatCodes = (IReadOnlyList<Erp.Core.Contracts.Accounting.SalesTaxCodeDto>)ViewBag.VatCodes;
 }
-<div class="d-flex align-items-center mb-2">
+<div class="d-flex align-items-center mb-2 doc-head">
     <h5 class="mb-0">@Model.Code - @Model.Name @if (!Model.IsActive) { <span class="badge text-bg-secondary">inactive</span> }</h5>
     <div class="ms-auto d-flex gap-2">
-        <a class="btn btn-outline-secondary btn-sm" asp-action="Index">Back</a>
+        <a class="btn btn-outline-secondary btn-sm" asp-action="Index"><i class="bi bi-arrow-left"></i> Back</a>
         @if (canManage)
         {
-            <a class="btn btn-warning btn-sm" asp-action="Edit" asp-route-id="@Model.Id">Edit</a>
+            <a class="btn btn-outline-secondary btn-sm" asp-action="Edit" asp-route-id="@Model.Id"><i class="bi bi-pencil"></i> Edit</a>
             <form asp-action="SetActive" method="post" class="d-inline">
                 <input type="hidden" name="id" value="@Model.Id" /><input type="hidden" name="active" value="@((!Model.IsActive).ToString().ToLower())" />
                 <button class="btn btn-outline-secondary btn-sm">@(Model.IsActive ? "Deactivate" : "Activate")</button>
@@ -25,7 +25,6 @@
         }
     </div>
 </div>
-<hr />
 <partial name="_Alerts" />
 <dl class="row" style="max-width:48rem">
     <dt class="col-sm-3">Category</dt><dd class="col-sm-9">@Model.CategoryName</dd>
@@ -44,7 +43,7 @@
     @if (!string.IsNullOrEmpty(Model.Description)) { <dt class="col-sm-3">Description</dt><dd class="col-sm-9">@Model.Description</dd> }
 </dl>
 
-<h6 class="mt-4">Suppliers</h6>
+<div class="section-title"><i class="bi bi-person-vcard"></i> Suppliers</div>
 @if (!suppliersAvailable)
 {
     <div class="text-muted">Suppliers come from Accounting, which is not available.</div>
@@ -60,7 +59,7 @@ else
                 <td>@s.SupplierName @if (s.IsPreferred) { <span class="badge text-bg-success">preferred</span> }</td>
                 <td>@s.SupplierSku</td>
                 <td class="text-end">@s.LastPrice.ToString("N2")</td>
-                <td>@s.LastPriceDate?.ToString("yyyy-MM-dd")</td>
+                <td class="muted-date">@s.LastPriceDate?.ToString("dd MMM yyyy")</td>
                 <td class="text-end">@s.LeadTimeDays</td>
                 <td class="text-end">@s.MinOrderQuantity.ToString("N2")</td>
                 <td class="text-end text-nowrap">
@@ -103,20 +102,20 @@ else
                     <div class="col-md-2"><label class="form-label">Lead time (days)</label><input name="LeadTimeDays" value="0" class="form-control form-control-sm" /></div>
                     <div class="col-md-2"><label class="form-label">Min. qty</label><input name="MinOrderQuantity" value="0" class="form-control form-control-sm" /></div>
                     <div class="col-12 form-check ms-2"><input type="checkbox" name="IsPreferred" value="true" class="form-check-input" /><input type="hidden" name="IsPreferred" value="false" /><label class="form-check-label">Preferred supplier</label></div>
-                    <div class="col-12"><button class="btn btn-primary btn-sm">Add supplier</button></div>
+                    <div class="col-12 form-actions"><button class="btn btn-primary btn-sm">Add supplier</button></div>
                 </form>
             }
         }
     }
 }
 
-<h6 class="mt-4">Price history</h6>
-<table class="table table-sm" style="max-width:48rem">
+<div class="section-title"><i class="bi bi-clock-history"></i> Price history</div>
+<table class="table table-sm">
     <thead><tr><th>From</th><th>Kind</th><th class="text-end">Price</th><th>Note</th><th>By</th></tr></thead>
     <tbody>
     @foreach (var p in prices)
     {
-        <tr><td>@p.EffectiveFrom.ToString("yyyy-MM-dd")</td><td>@p.Kind</td><td class="text-end">@p.Amount.ToString("N2")</td><td>@p.Note</td><td>@p.ChangedBy</td></tr>
+        <tr><td class="muted-date">@p.EffectiveFrom.ToString("dd MMM yyyy")</td><td>@p.Kind</td><td class="text-end">@p.Amount.ToString("N2")</td><td>@p.Note</td><td>@p.ChangedBy</td></tr>
     }
     @if (prices.Count == 0) { <tr><td colspan="5" class="text-muted">No price recorded.</td></tr> }
     </tbody>

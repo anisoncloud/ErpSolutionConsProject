@@ -441,3 +441,13 @@ code { color: #be185d; }
 .app-sheet form .validation-summary-errors ul { margin: 0; padding-left: 1.1rem; }
 .page-title .text-muted { font-size: 1rem; }
 .app-sheet dl.row > dd:empty::after { content: "—"; color: #d1d5db; }
+
+/* Filter bars converted from Bootstrap rows: their columns size to content. */
+.filter-bar > [class*="col"] { flex: 0 0 auto; width: auto; max-width: none; padding: 0; margin-top: 0; }
+.filter-bar > .pt-2, .filter-bar > .mt-2 { padding-top: 0 !important; margin-top: 0 !important; }
+.filter-bar > .ms-auto { margin-left: auto !important; }
+.filter-bar label.form-label { margin: 0 .35rem 0 0; font-size: .8rem; color: var(--erp-muted); }
+.filter-bar > [class*="col"]:has(> .form-label) { display: flex; align-items: center; }
+.app-sheet dl.row > dd { min-height: 1.4em; }
+/* Quick filter links above a list (All / Open / Overdue). */
+.app-sheet .btn-sm.btn-secondary { --bs-btn-bg: var(--erp-accent); --bs-btn-border-color: var(--erp-accent); --bs-btn-color: #fff; }

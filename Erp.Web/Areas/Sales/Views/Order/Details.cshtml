@@ -21,19 +21,19 @@
         @if (canManage && s == "Draft")
         {
             <a class="btn btn-outline-secondary btn-sm" asp-action="Edit" asp-route-id="@Model.Id"><i class="bi bi-pencil"></i> Edit</a>
-            <form asp-action="Submit" method="post" class="d-inline"><input type="hidden" name="id" value="@Model.Id" /><button class="btn btn-primary btn-sm">Submit for approval</button></form>
+            <form asp-action="Submit" method="post" class="d-inline"><input type="hidden" name="id" value="@Model.Id" /><button class="btn btn-primary btn-sm"><i class="bi bi-send"></i> Submit for approval</button></form>
         }
         @if (canApprove && s == "Submitted")
         {
-            <form asp-action="Approve" method="post" class="d-inline"><input type="hidden" name="id" value="@Model.Id" /><button class="btn btn-success btn-sm">Approve</button></form>
+            <form asp-action="Approve" method="post" class="d-inline"><input type="hidden" name="id" value="@Model.Id" /><button class="btn btn-success btn-sm"><i class="bi bi-check2-circle"></i> Approve</button></form>
         }
         @if (canDeliver && s is "Approved" or "Partly delivered" && toDeliver)
         {
-            <a class="btn btn-success btn-sm" asp-controller="Delivery" asp-action="Create" asp-route-orderId="@Model.Id">Deliver goods</a>
+            <a class="btn btn-success btn-sm" asp-controller="Delivery" asp-action="Create" asp-route-orderId="@Model.Id"><i class="bi bi-truck"></i> Deliver goods</a>
         }
         @if (canInvoice)
         {
-            <a class="btn btn-primary btn-sm" asp-controller="Invoice" asp-action="Create" asp-route-orderId="@Model.Id">Create invoice</a>
+            <a class="btn btn-primary btn-sm" asp-controller="Invoice" asp-action="Create" asp-route-orderId="@Model.Id"><i class="bi bi-receipt"></i> Create invoice</a>
         }
     </div>
 </div>

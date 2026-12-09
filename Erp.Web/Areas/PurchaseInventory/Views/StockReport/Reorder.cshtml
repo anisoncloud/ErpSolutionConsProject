@@ -3,12 +3,12 @@
     Layout = "_Layout";
     ViewData["Title"] = "Reorder list";
 }
-<div class="d-flex align-items-center mb-2">
-    <h5 class="mb-0">Reorder list</h5>
-    <div class="ms-auto"><a class="btn btn-outline-secondary btn-sm" asp-action="Reorder" asp-route-csv="true">CSV</a></div>
+<div class="page-header">
+    <span class="page-icon"><i class="bi bi-exclamation-triangle"></i></span>
+    <div><h1 class="page-title">Reorder list</h1></div>
+    <div class="page-actions"><a class="btn btn-outline-secondary" asp-action="Reorder" asp-route-csv="true">CSV</a></div>
 </div>
-<hr />
-<table class="table table-sm table-hover align-middle">
+<table class="table table-hover align-middle">
     <thead><tr><th>Product</th><th class="text-end">Reorder level</th><th class="text-end">On hand</th><th class="text-end">On order</th><th class="text-end">Shortfall</th></tr></thead>
     <tbody>
     @foreach (var r in Model)
@@ -21,7 +21,7 @@
             <td class="text-end @(r.Shortfall > 0 ? "text-danger fw-semibold" : "text-muted")">@r.Shortfall.ToString("N2")</td>
         </tr>
     }
-    @if (Model.Count == 0) { <tr><td colspan="5" class="text-muted">No product is at or below its reorder level.</td></tr> }
+    @if (Model.Count == 0) { <tr><td colspan="5" class="empty-state"><i class="bi bi-exclamation-triangle"></i>No product is at or below its reorder level.</td></tr> }
     </tbody>
 </table>
 <div class="form-text">Active stocked products with a reorder level, counting all warehouses together. "On order" is what approved purchase orders still expect.</div>

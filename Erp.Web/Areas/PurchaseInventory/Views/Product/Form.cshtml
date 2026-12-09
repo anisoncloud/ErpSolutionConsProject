@@ -7,8 +7,7 @@
     var units = (List<Erp.Modules.PurchaseInventory.DTOs.UnitOfMeasureDto>)ViewBag.Units;
     var vatCodes = (IReadOnlyList<Erp.Core.Contracts.Accounting.SalesTaxCodeDto>)ViewBag.VatCodes;
 }
-<h5>@ViewData["Title"]</h5>
-<hr />
+<div class="page-header"><div><h1 class="page-title">@ViewData["Title"]</h1></div></div>
 <form method="post" asp-action="@(isEdit ? "Edit" : "Create")" asp-route-id="@(isEdit ? Model.Id : null)" class="row g-3" style="max-width:48rem">
     <div asp-validation-summary="All" class="text-danger"></div>
     <div class="col-md-4"><label asp-for="Code" class="form-label"></label><input asp-for="Code" class="form-control" /></div>
@@ -34,7 +33,7 @@
     <div class="col-md-3 form-check ms-2"><input asp-for="IsStocked" class="form-check-input" /><label asp-for="IsStocked" class="form-check-label">Stocked item</label></div>
     <div class="col-md-3 form-check"><input asp-for="IsService" class="form-check-input" /><label asp-for="IsService" class="form-check-label">Service</label></div>
     <div class="col-md-3 form-check"><input asp-for="IsActive" class="form-check-input" /><label asp-for="IsActive" class="form-check-label">Active</label></div>
-    <div class="col-12"><h6 class="mb-0 mt-2">Selling</h6></div>
+    <div class="col-12"><div class="section-title"><i class="bi bi-shop"></i> Selling</div></div>
     <div class="col-md-4 form-check ms-2 pt-4">
         <input asp-for="PriceIncludesVat" class="form-check-input" /><label asp-for="PriceIncludesVat" class="form-check-label">Sale price includes VAT</label>
     </div>
@@ -49,8 +48,8 @@
         A service is sold only at a price agreed with each customer (set on the customer in Sales), never at the sale price above.
         Leave the VAT code on "Sales default" to use the default chosen in Sales settings.
     </div>
-    <div class="col-12 d-flex gap-2">
-        <button class="btn btn-primary">Save</button>
+    <div class="col-12 form-actions">
+        <button class="btn btn-primary"><i class="bi bi-check2"></i> Save</button>
         <a class="btn btn-outline-secondary" asp-action="@(isEdit ? "Details" : "Index")" asp-route-id="@(isEdit ? Model.Id : null)">Cancel</a>
     </div>
 </form>

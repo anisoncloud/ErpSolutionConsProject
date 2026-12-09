@@ -10,33 +10,32 @@
     var s = Model.Status;
     var sent = Model.VoucherId != null && (!Model.NeedsDifferenceJournal || Model.DifferenceVoucherId != null);
 }
-<div class="d-flex align-items-center mb-2">
+<div class="d-flex align-items-center mb-2 doc-head">
     <h5 class="mb-0">@Model.Number <span class="badge text-bg-secondary">@s</span></h5>
     <div class="ms-auto d-flex gap-2">
-        <a class="btn btn-outline-secondary btn-sm" asp-action="Index">Back</a>
+        <a class="btn btn-outline-secondary btn-sm" asp-action="Index"><i class="bi bi-arrow-left"></i> Back</a>
         @if (canManage && s == SupplierInvoiceStatus.Draft)
         {
-            <a class="btn btn-warning btn-sm" asp-action="Edit" asp-route-id="@Model.Id">Edit</a>
+            <a class="btn btn-outline-secondary btn-sm" asp-action="Edit" asp-route-id="@Model.Id"><i class="bi bi-pencil"></i> Edit</a>
         }
         @if (canSend && s == SupplierInvoiceStatus.Approved && Model.AccountingAvailable && !sent)
         {
-            <form asp-action="Send" method="post" class="d-inline"><input type="hidden" name="id" value="@Model.Id" /><button class="btn btn-success btn-sm">Send to Accounting</button></form>
+            <form asp-action="Send" method="post" class="d-inline"><input type="hidden" name="id" value="@Model.Id" /><button class="btn btn-success btn-sm"><i class="bi bi-send"></i> Send to Accounting</button></form>
         }
     </div>
 </div>
-<hr />
 <partial name="_Alerts" />
 
 <dl class="row" style="max-width:52rem">
-    <dt class="col-sm-3">Supplier invoice</dt><dd class="col-sm-9">@Model.SupplierInvoiceNo, @Model.InvoiceDate.ToString("yyyy-MM-dd")</dd>
+    <dt class="col-sm-3">Supplier invoice</dt><dd class="col-sm-9">@Model.SupplierInvoiceNo, @Model.InvoiceDate.ToString("dd MMM yyyy")</dd>
     <dt class="col-sm-3">Supplier</dt><dd class="col-sm-9">@Model.SupplierName</dd>
     <dt class="col-sm-3">Purchase order</dt><dd class="col-sm-9"><a asp-controller="Order" asp-action="Details" asp-route-id="@Model.OrderId">@Model.OrderNumber</a></dd>
-    @if (Model.DueDate != null) { <dt class="col-sm-3">Due</dt><dd class="col-sm-9">@Model.DueDate.Value.ToString("yyyy-MM-dd")</dd> }
+    @if (Model.DueDate != null) { <dt class="col-sm-3">Due</dt><dd class="col-sm-9">@Model.DueDate.Value.ToString("dd MMM yyyy")</dd> }
     <dt class="col-sm-3">VAT</dt><dd class="col-sm-9">@(Model.VatCode ?? "None")</dd>
     <dt class="col-sm-3">Deducted at source</dt><dd class="col-sm-9">@(Model.WithholdingCode ?? "Nothing")</dd>
     @if (Model.Notes != null) { <dt class="col-sm-3">Notes</dt><dd class="col-sm-9">@Model.Notes</dd> }
     <dt class="col-sm-3">Entered by</dt><dd class="col-sm-9">@Model.CreatedBy</dd>
-    @if (Model.ApprovedBy != null) { <dt class="col-sm-3">Approved by</dt><dd class="col-sm-9">@Model.ApprovedBy (@Model.ApprovedAt?.ToLocalTime().ToString("yyyy-MM-dd"))</dd> }
+    @if (Model.ApprovedBy != null) { <dt class="col-sm-3">Approved by</dt><dd class="col-sm-9">@Model.ApprovedBy (@Model.ApprovedAt?.ToLocalTime().ToString("dd MMM yyyy"))</dd> }
     @if (Model.MismatchReason != null) { <dt class="col-sm-3">Price difference accepted</dt><dd class="col-sm-9">@Model.MismatchReason</dd> }
     @if (s == SupplierInvoiceStatus.Cancelled) { <dt class="col-sm-3">Cancelled because</dt><dd class="col-sm-9">@Model.CancelReason</dd> }
     @if (s == SupplierInvoiceStatus.Approved)
@@ -105,7 +104,7 @@
         <form asp-action="Approve" method="post" class="d-flex gap-2" style="max-width:36rem">
             <input type="hidden" name="id" value="@Model.Id" />
             @if (Model.HasPriceMismatch) { <input name="reason" class="form-control form-control-sm" placeholder="Why the price difference is accepted" maxlength="300" /> }
-            <button class="btn btn-success btn-sm text-nowrap">Approve invoice</button>
+            <button class="btn btn-success btn-sm text-nowrap"><i class="bi bi-check2-circle"></i> Approve invoice</button>
         </form>
     }
 }

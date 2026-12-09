@@ -15,7 +15,7 @@
         {
             <a class="btn btn-outline-secondary btn-sm" asp-action="Edit" asp-route-id="@Model.Id"><i class="bi bi-pencil"></i> Edit</a>
             <form asp-action="Post" method="post" class="d-inline" onsubmit="return confirm('Post this receipt?')">
-                <input type="hidden" name="id" value="@Model.Id" /><button class="btn btn-success btn-sm">Post</button>
+                <input type="hidden" name="id" value="@Model.Id" /><button class="btn btn-success btn-sm"><i class="bi bi-check2-all"></i> Post</button>
             </form>
         }
         @if (canManage && s == "Posted" && Model.Unallocated > 0 && Model.CustomerHasUnpaid)

@@ -6,8 +6,7 @@
     ViewData["Title"] = "Quotation - " + Model.SupplierName;
     var readOnly = Model.Status != QuotationStatus.Received;
 }
-<h5>Quotation: @Model.SupplierName @if (readOnly) { <span class="badge text-bg-secondary">@Model.Status</span> }</h5>
-<hr />
+<div class="page-header"><div><h1 class="page-title">Quotation: @Model.SupplierName @if (readOnly) { <span class="badge text-bg-secondary">@Model.Status</span> }</h1></div></div>
 <partial name="_Alerts" />
 <form method="post" asp-action="Quotation" asp-route-id="@Model.RfqId" class="row g-3" style="max-width:56rem">
     <div asp-validation-summary="All" class="text-danger"></div>
@@ -49,7 +48,7 @@
 
 @if (!isNew)
 {
-    <h6 class="mt-4">Negotiation log</h6>
+    <div class="section-title"><i class="bi bi-chat-left-text"></i> Negotiation log</div>
     <ul class="list-group mb-3" style="max-width:48rem">
         @foreach (var n in Model.NegotiationNotes)
         {

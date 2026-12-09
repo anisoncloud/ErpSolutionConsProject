@@ -7,22 +7,21 @@
     var warehouseId = (int?)ViewBag.WarehouseId;
     var asOf = (DateTime)ViewBag.AsOf;
 }
-<h5>Stock valuation as of @asOf.ToString("yyyy-MM-dd")</h5>
-<hr />
-<form method="get" class="row g-2 mb-3 d-print-none">
-    <div class="col-md-3"><input name="asOf" type="date" value="@asOf.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
+<div class="page-header"><span class="page-icon"><i class="bi bi-graph-up"></i></span><div><h1 class="page-title">Stock valuation as of @asOf.ToString("dd MMM yyyy")</h1></div></div>
+<form method="get" class="filter-bar d-print-none">
+    <div class="col-md-3"><input name="asOf" type="date" value="@asOf.ToString("yyyy-MM-dd")" class="form-control" /></div>
     <div class="col-md-3">
-        <select name="warehouseId" class="form-select form-select-sm">
+        <select name="warehouseId" class="form-select">
             <option value="">All warehouses</option>
             @foreach (var w in warehouses) { <option value="@w.Id" selected="@(w.Id == warehouseId)">@w.Code - @w.Name</option> }
         </select>
     </div>
     <div class="col-auto">
-        <button class="btn btn-outline-primary btn-sm">Show</button>
-        <a class="btn btn-outline-secondary btn-sm" asp-action="Valuation" asp-route-asOf="@asOf.ToString("yyyy-MM-dd")" asp-route-warehouseId="@warehouseId" asp-route-csv="true">CSV</a>
+        <button class="btn btn-outline-secondary">Show</button>
+        <a class="btn btn-outline-secondary" asp-action="Valuation" asp-route-asOf="@asOf.ToString("yyyy-MM-dd")" asp-route-warehouseId="@warehouseId" asp-route-csv="true">CSV</a>
     </div>
 </form>
-<table class="table table-sm table-hover align-middle">
+<table class="table table-hover align-middle">
     <thead><tr><th>Product</th><th>Warehouse</th><th class="text-end">Quantity</th><th class="text-end">Value</th></tr></thead>
     <tbody>
     @foreach (var r in Model)
@@ -34,7 +33,7 @@
             <td class="text-end">@r.ClosingValue.ToString("N2")</td>
         </tr>
     }
-    @if (Model.Count == 0) { <tr><td colspan="4" class="text-muted">No stock on this date.</td></tr> }
+    @if (Model.Count == 0) { <tr><td colspan="4" class="empty-state"><i class="bi bi-graph-up"></i>No stock on this date.</td></tr> }
     </tbody>
     @if (Model.Count > 0) { <tfoot><tr class="fw-semibold"><td colspan="3" class="text-end">Total value</td><td class="text-end">@Model.Sum(r => r.ClosingValue).ToString("N2")</td></tr></tfoot> }
 </table>

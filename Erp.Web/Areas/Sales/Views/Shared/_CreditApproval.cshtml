@@ -8,12 +8,12 @@
 {
     <a class="btn btn-outline-secondary btn-sm" asp-action="Edit" asp-route-id="@Model.Id"><i class="bi bi-pencil"></i> Edit</a>
     <form asp-action="Submit" method="post" class="d-inline">
-        <input type="hidden" name="id" value="@Model.Id" /><button class="btn btn-primary btn-sm">Submit for approval</button>
+        <input type="hidden" name="id" value="@Model.Id" /><button class="btn btn-primary btn-sm"><i class="bi bi-send"></i> Submit for approval</button>
     </form>
 }
 @if (s == "Submitted")
 {
     <form asp-action="Approve" method="post" class="d-inline" onsubmit="return confirm('Approve this @what?')">
-        <input type="hidden" name="id" value="@Model.Id" /><button class="btn btn-success btn-sm">Approve</button>
+        <input type="hidden" name="id" value="@Model.Id" /><button class="btn btn-success btn-sm"><i class="bi bi-check2-circle"></i> Approve</button>
     </form>
 }

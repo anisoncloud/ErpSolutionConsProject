@@ -44,6 +44,25 @@ Same working rules as Accounting: update this file after every step (what was do
 
 ## Change log (newest first)
 
+### 2026-12-07 (UI refresh: Purchase & Inventory pages, branch `ui-refresh`)
+- The look changed, nothing else: no behaviour, routes or form field names changed, and there is no migration.
+- List and report pages:
+  - a page header with an icon, a help line and the actions on the right;
+  - a search and filter bar;
+  - bold document numbers and `dd MMM yyyy` dates;
+  - active/inactive and status values shown as badges;
+  - empty states with an icon;
+  - Edit as an icon button instead of a yellow one.
+- The supplier directory's New and Import buttons moved into the header. Send to Accounting matches the Sales page: badges and a "Send all (n)" count.
+- Details pages:
+  - a larger title row with the status;
+  - the facts in a soft panel;
+  - section titles with icons;
+  - related orders and receipts as a list;
+  - icons on Approve, Post, Print, Receive goods and similar buttons.
+- Forms: a page header, section titles, and an action bar with Save/Cancel.
+- `Shared/_Alerts` shows icons, as in Sales.
+
 ### 2026-12-07 (for Sales slice 7: stock card links)
 - Stock card (`Views/Stock/Card.cshtml`): a sale movement links to its Sales document by number: `POS-` to the POS sale, `SR-` to the sales return, others to the delivery. Before, POS sales and returns (slice 6) linked to the delivery with the same id. No other Purchase & Inventory change; POS sales use `IStockService.IssueForSaleAsync` as deliveries do. Commit `94f31da` (branch `sales-pos-spec`).
 

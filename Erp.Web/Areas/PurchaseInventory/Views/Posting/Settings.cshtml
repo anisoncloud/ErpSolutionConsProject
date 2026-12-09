@@ -14,8 +14,7 @@
         ("PriceVarianceAccount", Model.PriceVarianceAccount, "Purchase price differences", "Difference between the billed and the order price.")
     };
 }
-<h5>Posting accounts</h5>
-<hr />
+<div class="page-header"><span class="page-icon"><i class="bi bi-gear"></i></span><div><h1 class="page-title">Posting accounts</h1></div></div>
 <form method="post" asp-action="Settings" class="row g-3" style="max-width:40rem">
     <div asp-validation-summary="All" class="text-danger"></div>
     @foreach (var f in fields)
@@ -34,8 +33,8 @@
         <input name="PriceTolerancePercent" value="@Model.PriceTolerancePercent.ToString("0.##")" class="form-control" style="max-width:10rem" />
         <div class="form-text">A billed price further than this from the order price needs a second person's approval.</div>
     </div>
-    <div class="col-12 d-flex gap-2">
-        <button class="btn btn-primary">Save</button>
+    <div class="col-12 form-actions">
+        <button class="btn btn-primary"><i class="bi bi-check2"></i> Save</button>
         <a class="btn btn-outline-secondary" asp-action="Index">Back</a>
     </div>
 </form>

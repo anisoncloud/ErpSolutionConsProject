@@ -7,34 +7,34 @@
     var canManage = (await Auth.AuthorizeAsync(User, Erp.Modules.PurchaseInventory.Security.PurchaseInventoryPermissions.PrManage)).Succeeded;
     var status = (RequisitionStatus?)ViewBag.Status;
 }
-<div class="d-flex align-items-center mb-2">
-    <h5 class="mb-0">Purchase requisitions</h5>
-    <div class="ms-auto">@if (canManage) { <a class="btn btn-primary btn-sm" asp-action="Create">New requisition</a> }</div>
+<div class="page-header">
+    <span class="page-icon"><i class="bi bi-clipboard-check"></i></span>
+    <div><h1 class="page-title">Purchase requisitions</h1></div>
+    <div class="page-actions">@if (canManage) { <a class="btn btn-primary" asp-action="Create"><i class="bi bi-plus-lg"></i> New requisition</a> }</div>
 </div>
-<hr />
 <partial name="_Alerts" />
-<form method="get" class="row g-2 mb-3">
-    <div class="col-md-4"><input name="term" value="@ViewBag.Term" class="form-control form-control-sm" placeholder="Search number, title or department" /></div>
+<form method="get" class="filter-bar">
+    <div class="input-icon grow"><i class="bi bi-search"></i><input name="term" value="@ViewBag.Term" class="form-control" placeholder="Search number, title or department" /></div>
     <div class="col-md-3">
-        <select name="status" class="form-select form-select-sm">
+        <select name="status" class="form-select">
             <option value="">All statuses</option>
             @foreach (var s in Enum.GetValues<RequisitionStatus>()) { <option value="@s" selected="@(status == s)">@s</option> }
         </select>
     </div>
-    <div class="col-auto"><button class="btn btn-outline-primary btn-sm">Search</button></div>
+    <div class="col-auto"><button class="btn btn-outline-secondary">Search</button></div>
 </form>
-<table class="table table-sm table-hover align-middle">
+<table class="table table-hover align-middle">
     <thead><tr><th>Number</th><th>Title</th><th>Department</th><th>Requested by</th><th>Status</th><th>Needed by</th><th class="text-end">Products</th></tr></thead>
     <tbody>
     @foreach (var r in Model)
     {
         <tr>
-            <td><a asp-action="Details" asp-route-id="@r.Id">@r.Number</a></td>
+            <td><a class="doc-no" asp-action="Details" asp-route-id="@r.Id">@r.Number</a></td>
             <td>@r.Title</td><td>@r.Department</td><td>@r.RequestedBy</td>
             <td><span class="badge text-bg-@(r.Status switch { RequisitionStatus.Draft => "secondary", RequisitionStatus.Submitted => "primary", RequisitionStatus.Approved => "info", RequisitionStatus.Ordered => "success", _ => "dark" })">@r.Status</span></td>
-            <td>@r.NeededBy.ToString("yyyy-MM-dd")</td><td class="text-end">@r.LineCount</td>
+            <td class="muted-date">@r.NeededBy.ToString("dd MMM yyyy")</td><td class="text-end">@r.LineCount</td>
         </tr>
     }
-    @if (Model.Count == 0) { <tr><td colspan="7" class="text-muted">No requisitions found.</td></tr> }
+    @if (Model.Count == 0) { <tr><td colspan="7" class="empty-state"><i class="bi bi-clipboard-check"></i>No requisitions found.</td></tr> }
     </tbody>
 </table>
