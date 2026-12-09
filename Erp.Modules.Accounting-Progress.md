@@ -60,6 +60,7 @@ The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The so
   - icons on Submit, Approve, Reject, Post, Reverse, Match, Reconcile, Lock and similar buttons.
 - Forms (vouchers, account, party, tax code, bank account, CSV import): a page header, section titles, and an action bar with Save/Cancel. The remove-line icon in voucher forms has `pe-none`, so clicks still reach the button that the `remove-row` script checks.
 - `Shared/_Alerts` shows icons and the Warning message, as in Sales and Purchase & Inventory.
+- Commit `edd5fcf`.
 
 ### 2026-12-07 (for Sales slice 6: credit notes)
 - Contract (`ISalesPostingGateway`): `CreateDraftSalesCreditNoteAsync(SalesInvoiceVoucherRequest)`, a draft **SalesCreditNote** voucher with VAT as Sales credited it (per code, at the invoice's rates), locked to Sales, idempotent by `CN:{id}`. The gateway builds invoices and credit notes through one method (`PartyDocumentAsync`), differing only in the voucher type.
