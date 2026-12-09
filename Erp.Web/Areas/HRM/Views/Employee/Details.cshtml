@@ -1,53 +1,50 @@
 ﻿@model Erp.Modules.HRM.Entities.Employee
 @{
     Layout = "_Layout";
+    ViewData["Title"] = Model.FullName;
 }
-<h2>@Model.FullName</h2>
+<div class="doc-header">
+    <span class="app-avatar" style="width:52px;height:52px;font-size:1.25rem">@(Model.FullName.Length > 0 ? char.ToUpperInvariant(Model.FullName[0]) : '?')</span>
+    <div>
+        <h1 class="doc-title">@Model.FullName <span class="badge text-bg-light">@Model.Level</span></h1>
+        <div class="doc-meta">@Model.EmployeeCode · @Model.Designation?.Title · @Model.Department?.Name</div>
+    </div>
+    <div class="doc-actions"><a class="btn btn-outline-secondary btn-sm" asp-action="Index"><i class="bi bi-arrow-left"></i> Back</a></div>
+</div>
 
-<dl class="row">
-    <dt class="col-sm-3">Employee Code</dt>
-    <dd class="col-sm-9">@Model.EmployeeCode</dd>
-    <dt class="col-sm-3">Department</dt>
-    <dd class="col-sm-9">@Model.Department?.Name</dd>
-    <dt class="col-sm-3">Designation</dt>
-    <dd class="col-sm-9">@Model.Designation?.Title</dd>
-    <dt class="col-sm-3">Level</dt>
-    <dd class="col-sm-9">@Model.Level</dd>
-    <dt class="col-sm-3">Joining Date</dt>
-    <dd class="col-sm-9">@Model.JoiningDate.ToShortDateString()</dd>
-</dl>
+<div class="facts">
+    <div><div class="fact-label">Employee code</div><div class="fact-value">@Model.EmployeeCode</div></div>
+    <div><div class="fact-label">Department</div><div class="fact-value">@(Model.Department?.Name ?? "—")</div></div>
+    <div><div class="fact-label">Designation</div><div class="fact-value">@(Model.Designation?.Title ?? "—")</div></div>
+    <div><div class="fact-label">Level</div><div class="fact-value">@Model.Level</div></div>
+    <div><div class="fact-label">Joining date</div><div class="fact-value">@Model.JoiningDate.ToString("dd MMM yyyy")</div></div>
+</div>
 
 @* Salary section only visible to Admin / HR / Manager — Executives can't see it *@
 @if ((bool)ViewBag.CanSeeSalary)
 {
-    <div class="card mt-3">
-        <div class="card-header bg-warning">Compensation (Restricted)</div>
-        <div class="card-body">
-            <strong>Salary:</strong> 
-        </div>
+    <div class="section-title"><i class="bi bi-shield-lock"></i> Compensation <span class="badge text-bg-warning">Restricted</span></div>
+    <div class="card card-body">
+        <div><strong>Salary:</strong></div>
     </div>
 }
 
 @* Manager-only section: team actions *@
 @if (User.IsInRole("Manager") || User.IsInRole("Admin"))
 {
-    <div class="card mt-3">
-        <div class="card-header bg-info">Manager Actions</div>
-        <div class="card-body">
-            <a href="#" class="btn btn-sm btn-outline-primary">Approve Leave Requests</a>
-            <a href="#" class="btn btn-sm btn-outline-primary">Assign Tasks</a>
-        </div>
+    <div class="section-title"><i class="bi bi-person-gear"></i> Manager actions</div>
+    <div class="card card-body d-flex flex-row gap-2">
+        <a href="#" class="btn btn-sm btn-outline-primary">Approve Leave Requests</a>
+        <a href="#" class="btn btn-sm btn-outline-primary">Assign Tasks</a>
     </div>
 }
 
 @* Executive-only section: self-service items *@
 @if (User.IsInRole("Executive"))
 {
-    <div class="card mt-3">
-        <div class="card-header bg-light">My Self-Service</div>
-        <div class="card-body">
-            <a href="#" class="btn btn-sm btn-outline-secondary">Apply for Leave</a>
-            <a href="#" class="btn btn-sm btn-outline-secondary">View My Attendance</a>
-        </div>
+    <div class="section-title"><i class="bi bi-person-workspace"></i> My self-service</div>
+    <div class="card card-body d-flex flex-row gap-2">
+        <a href="#" class="btn btn-sm btn-outline-secondary">Apply for Leave</a>
+        <a href="#" class="btn btn-sm btn-outline-secondary">View My Attendance</a>
     </div>
 }

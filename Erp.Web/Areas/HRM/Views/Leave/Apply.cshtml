@@ -7,8 +7,8 @@
     var types = (IReadOnlyList<LeavePolicyDto>)ViewBag.Types;
 }
 
-<div class="container mt-4" style="max-width: 640px;">
-    <h3>Apply for Leave</h3>
+<div style="max-width: 640px;">
+    <div class="page-header"><span class="page-icon"><i class="bi bi-calendar-plus"></i></span><div><h1 class="page-title">Apply for leave</h1><p class="page-subtitle text-muted">You review the day count and balance before applying.</p></div></div>
 
     <form asp-area="HRM" asp-controller="Leave" asp-action="Apply" method="post">
         @Html.AntiForgeryToken()
@@ -47,8 +47,10 @@
             <input id="DaysCount" type="text" class="form-control" readonly tabindex="-1" />
         </div>
 
-        <button type="submit" class="btn btn-primary">Review</button>
-        <a asp-action="Report" class="btn btn-outline-secondary">Cancel</a>
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-arrow-right"></i> Review</button>
+            <a asp-action="Report" class="btn btn-outline-secondary">Cancel</a>
+        </div>
     </form>
 </div>
 

@@ -1,62 +1,53 @@
 ﻿@model Erp.Web.Areas.HRM.Models.HolidayIndexViewModel
-
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Public Holidays";
 }
+<div class="page-header"><span class="page-icon"><i class="bi bi-calendar-heart"></i></span><div><h1 class="page-title">Public holidays</h1><p class="page-subtitle text-muted">Holidays in @Model.Year. Leave counting bridges these days.</p></div></div>
+<partial name="_Alerts" />
 
-<div class="container mt-4" style="max-width: 760px;">
-    <h3>Public Holidays - @Model.Year</h3>
+<form method="get" class="filter-bar">
+    <div class="col-auto"><label class="form-label">Year</label><input type="number" name="year" value="@Model.Year" class="form-control" style="width:120px" /></div>
+    <div class="col-auto"><button class="btn btn-outline-secondary">Show</button></div>
+</form>
 
-    @if (TempData["Success"] is string ok)
-    {
-        <div class="alert alert-success">@ok</div>
-    }
-    @if (TempData["Error"] is string err)
-    {
-        <div class="alert alert-danger">@err</div>
-    }
+<div class="section-title"><i class="bi bi-plus-circle"></i> Add a holiday</div>
+<form asp-area="HRM" asp-controller="Holiday" asp-action="Create" method="post" class="row g-2 mb-4" style="max-width:48rem">
+    @Html.AntiForgeryToken()
+    <div class="col-auto">
+        <input name="NewHoliday.Date" type="date" class="form-control" required />
+    </div>
+    <div class="col">
+        <input name="NewHoliday.Name" class="form-control" placeholder="Holiday name" maxlength="150" required />
+    </div>
+    <div class="col-auto"><button class="btn btn-primary"><i class="bi bi-plus-lg"></i> Add</button></div>
+</form>
 
-    <form method="get" class="mb-3">
-        <input type="number" name="year" value="@Model.Year" class="form-control d-inline-block" style="width:120px" />
-        <button class="btn btn-outline-secondary">Show</button>
-    </form>
-
-    <form asp-area="HRM" asp-controller="Holiday" asp-action="Create" method="post" class="row g-2 mb-4">
-        @Html.AntiForgeryToken()
-        <div class="col-auto">
-            <input name="NewHoliday.Date" type="date" class="form-control" required />
-        </div>
-        <div class="col">
-            <input name="NewHoliday.Name" class="form-control" placeholder="Holiday name" maxlength="150" required />
-        </div>
-        <div class="col-auto"><button class="btn btn-primary">Add</button></div>
-    </form>
-
-    <table class="table table-striped">
-        <thead><tr><th>Date</th><th>Day</th><th>Name</th><th style="width:160px"></th></tr></thead>
-        <tbody>
-            @if (!Model.Holidays.Any())
-            {
-                <tr><td colspan="4" class="text-muted">No holidays defined for @Model.Year.</td></tr>
-            }
-            @foreach (var h in Model.Holidays)
-            {
-                <tr>
-                    <td>@h.Date.ToString("dd MMM yyyy")</td>
-                    <td>@h.Date.DayOfWeek</td>
-                    <td>@h.Name</td>
-                    <td class="d-flex gap-1">
-                        <a asp-action="Edit" asp-route-id="@h.Id" class="btn btn-sm btn-outline-primary">Edit</a>
+<table class="table table-hover align-middle" style="max-width:48rem">
+    <thead><tr><th>Date</th><th>Day</th><th>Name</th><th style="width:100px"></th></tr></thead>
+    <tbody>
+        @if (!Model.Holidays.Any())
+        {
+            <tr><td colspan="4" class="empty-state"><i class="bi bi-calendar-heart"></i>No holidays defined for @Model.Year.</td></tr>
+        }
+        @foreach (var h in Model.Holidays)
+        {
+            <tr>
+                <td class="muted-date">@h.Date.ToString("dd MMM yyyy")</td>
+                <td><span class="badge text-bg-light">@h.Date.DayOfWeek</span></td>
+                <td class="fw-semibold">@h.Name</td>
+                <td>
+                    <div class="d-flex gap-1 justify-content-end">
+                        <a asp-action="Edit" asp-route-id="@h.Id" class="btn btn-light border btn-icon-sm" title="Edit"><i class="bi bi-pencil"></i></a>
                         <form asp-action="Delete" method="post" onsubmit="return confirm('Delete this holiday?');">
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="id" value="@h.Id" />
                             <input type="hidden" name="year" value="@Model.Year" />
-                            <button class="btn btn-sm btn-outline-danger">Delete</button>
+                            <button class="btn btn-light border btn-icon-sm text-danger" title="Delete"><i class="bi bi-trash"></i></button>
                         </form>
-                    </td>
-                </tr>
-            }
-        </tbody>
-    </table>
-</div>
+                    </div>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>

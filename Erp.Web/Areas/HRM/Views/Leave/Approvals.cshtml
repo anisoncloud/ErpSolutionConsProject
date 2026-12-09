@@ -5,31 +5,22 @@
     ViewData["Title"] = "Leave Approvals";
 }
 
-<div class="container mt-4">
-    <div class="d-flex justify-content-between align-items-center">
-        <h3>Pending Leave Applications</h3>
-        <a asp-controller="Compensation" asp-action="Index" class="btn btn-outline-primary">Set Compensation leave</a>
+<div>
+    <div class="page-header"><span class="page-icon"><i class="bi bi-inbox"></i></span><div><h1 class="page-title">Leave approvals</h1><p class="page-subtitle text-muted">Applications waiting for your decision.</p></div>
+        <div class="page-actions"><a asp-controller="Compensation" asp-action="Index" class="btn btn-outline-secondary"><i class="bi bi-gift"></i> Set Compensation leave</a></div>
     </div>
-
-    @if (TempData["Success"] is string ok)
-    {
-        <div class="alert alert-success mt-3">@ok</div>
-    }
-    @if (TempData["Error"] is string err)
-    {
-        <div class="alert alert-danger mt-3">@err</div>
-    }
+    <partial name="_Alerts" />
 
     @if (!Model.Items.Any())
     {
-        <p class="text-muted mt-3">Nothing is waiting for your approval.</p>
+        <div class="empty-state"><i class="bi bi-inbox"></i>Nothing is waiting for your approval.</div>
     }
     else
     {
-        <form asp-area="HRM" asp-controller="Leave" asp-action="Approvals" method="post" class="mt-3" id="approvalForm">
+        <form asp-area="HRM" asp-controller="Leave" asp-action="Approvals" method="post" id="approvalForm">
             @Html.AntiForgeryToken()
 
-            <table class="table table-striped align-middle">
+            <table class="table table-hover align-middle">
                 <thead>
                     <tr>
                         <th style="width:40px"></th>
@@ -45,17 +36,18 @@
                     {
                         <tr>
                             <td><input type="checkbox" name="selectedIds" value="@i.Id" class="row-check" checked /></td>
-                            <td>@i.EmployeeName</td>
-                            <td>@i.Type.ToString()</td>
-                            <td>@i.From.ToString("ddd, dd MMM yyyy")</td>
+                            <td class="fw-semibold">@i.EmployeeName</td>
+                            <td><span class="badge text-bg-light">@i.Type.ToString()</span></td>
+                            <td class="muted-date">@i.From.ToString("ddd, dd MMM yyyy")</td>
                             @* To date is the last day of leave: the return date is the first day back at work. *@
-                            <td>@i.Return.AddDays(-1).ToString("ddd, dd MMM yyyy")</td>
+                            <td class="muted-date">@i.Return.AddDays(-1).ToString("ddd, dd MMM yyyy")</td>
                             <td class="text-end">@i.Days</td>
                         </tr>
                     }
                 </tbody>
             </table>
 
+            <div class="section-title"><i class="bi bi-check2-square"></i> Decision for the selected applications</div>
             <div class="row g-2 align-items-start" style="max-width: 720px;">
                 <div class="col-sm-4">
                     <label for="decision" class="form-label">Action</label>
@@ -73,7 +65,7 @@
             </div>
 
             <div class="text-danger small mt-2" id="formError" role="alert"></div>
-            <button type="submit" class="btn btn-primary mt-2">Submit</button>
+            <div class="form-actions"><button type="submit" class="btn btn-primary"><i class="bi bi-send"></i> Submit</button></div>
         </form>
     }
 </div>

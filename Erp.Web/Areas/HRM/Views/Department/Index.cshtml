@@ -1,50 +1,29 @@
-﻿@model IEnumerable<Erp.Modules.HRM.DTOs.DepartmentDto>
+@model IEnumerable<Erp.Modules.HRM.DTOs.DepartmentDto>
 @{
     Layout = "_Layout";
+    ViewData["Title"] = "Departments";
+    var serial = 1;
 }
-@*
-    For more information on enabling MVC for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
-*@
-@{
-}
-
-<div class="d-flex">
-    <h5> All Departments</h5>
-    <a class="btn btn-primary ms-auto" asp-action="Create" asp-area="hrm">Create</a>
+<div class="page-header"><span class="page-icon"><i class="bi bi-diagram-3"></i></span><div><h1 class="page-title">Departments</h1></div>
+    <div class="page-actions"><a class="btn btn-primary" asp-action="Create" asp-area="hrm"><i class="bi bi-plus-lg"></i> New department</a></div>
 </div>
-<hr />
-
-@if (TempData["success"] != null)
-{
-    <div class="alert alert-success alert-dismissible fade show" role="alert">
-        <i class="bi bi-check-circle-fill me-2"></i>
-        @TempData["success"]
-        <button type="button" class="btn-close"
-                data-bs-dismiss="alert"></button>
-    </div>
-}
-<table class="table table-striped table-hover">
+<partial name="_Alerts" />
+<table class="table table-hover align-middle">
     <thead>
-        <tr>
-            <th scope="col">#</th>
-            <th scope="col">Department Name</th>
-            <th scope="col">Department Code</th>
-            <th scope="col">Description</th>
-            <th scope="col">Status</th>
-            <th scope="col">Action</th>
-        </tr>
+        <tr><th scope="col" style="width:4rem">#</th><th scope="col">Name</th><th scope="col">Code</th><th scope="col">Description</th><th scope="col">Status</th><th scope="col"></th></tr>
     </thead>
     <tbody>
         @foreach (var item in Model)
         {
-            <tr>
-                <th scope="row">1</th>
-                <td>@item.Name</td>
-                <td>@item.DepartmentCode</td>
+            <tr class="@(item.IsActive ? "" : "row-muted")">
+                <td class="text-muted">@(serial++)</td>
+                <td class="fw-semibold">@item.Name</td>
+                <td class="doc-no">@item.DepartmentCode</td>
                 <td>@item.Description</td>
-                <td>@(item.IsActive ? "Active" : "In Active")</td>
-                <td><a class="btn btn-warning btn-sm p-1" asp-action="Edit" asp-route-id="@item.Id">Edit</a></td>
+                <td>@if (item.IsActive) { <span class="badge text-bg-success">Active</span> } else { <span class="badge text-bg-light">Inactive</span> }</td>
+                <td class="text-end"><a class="btn btn-light border btn-icon-sm" asp-action="Edit" asp-route-id="@item.Id" title="Edit"><i class="bi bi-pencil"></i></a></td>
             </tr>
         }
+        @if (!Model.Any()) { <tr><td colspan="6" class="empty-state"><i class="bi bi-diagram-3"></i>No departments yet.</td></tr> }
     </tbody>
 </table>

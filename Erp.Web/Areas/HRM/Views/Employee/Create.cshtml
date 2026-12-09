@@ -3,62 +3,64 @@
 @{
     Layout = "_Layout";
 }
-<h2>Create Employee</h2>
+<div class="page-header"><span class="page-icon"><i class="bi bi-person-plus"></i></span><div><h1 class="page-title">New employee</h1><p class="page-subtitle text-muted">Creates the employee and their user account.</p></div></div>
 
 <form asp-action="Create" method="post">
-    <div class="row">
+    <div class="row g-4">
         <div asp-validation-summary="All" class="text-danger"></div>
-        <div class="col">
+        <div class="col-lg">
+            <div class="section-title mt-0"><i class="bi bi-building"></i> Placement</div>
             <div class="mb-3">
-                <label>Company</label>
-                <select asp-for="CompanyId" class="form-control"
+                <label class="form-label">Company</label>
+                <select asp-for="CompanyId" class="form-select"
                         asp-items="@(new SelectList(ViewBag.Companies, "Id", "Name"))">
                     <option value="">-- Select Company --</option>
                 </select>
             </div>
             <div class="mb-3">
-                <label>Department</label>
-                <select asp-for="DepartmentId" class="form-control"
+                <label class="form-label">Department</label>
+                <select asp-for="DepartmentId" class="form-select"
                         asp-items="@(new SelectList(ViewBag.Departments, "Id", "Name"))">
                     <option value="">-- Select Department --</option>
                 </select>
             </div>
             <div class="mb-3">
-                <label>Designation</label>
-                <select asp-for="DesignationId" class="form-control"
+                <label class="form-label">Designation</label>
+                <select asp-for="DesignationId" class="form-select"
                         asp-items="@(new SelectList(ViewBag.Designations, "Id", "Title"))">
                     <option value="">-- Select Designation --</option>
                 </select>
             </div>
             <div class="mb-3">
-                <label>Employee Code</label>
+                <label class="form-label">Employee Code</label>
                 <input asp-for="EmployeeCode" class="form-control" />
             </div>
             <div class="mb-3">
-                <label>Full Name</label>
+                <label class="form-label">Full Name</label>
                 <input asp-for="FullName" class="form-control" />
             </div>
             
         </div>
-        <div class="col">
+        <div class="col-lg">
+            <div class="section-title mt-0"><i class="bi bi-person-lines-fill"></i> Contact and reporting</div>
             <div class="mb-3">
-                <label>Email</label>
+                <label class="form-label">Email</label>
                 <input asp-for="Email" class="form-control" />
             </div>
             <div class="mb-3">
-                <label>Phone</label>
+                <label class="form-label">Phone</label>
                 <input asp-for="Phone" class="form-control" />
             </div>   
             <div class="mb-3">
-                <label asp-for="SelectedRole" class="control-label"></label>
+                <label asp-for="SelectedRole" class="form-label"></label>
                 <select asp-for="SelectedRole" asp-items="Model.RolesList" class="form-select">
                     <option value="">-- Select User Role --</option>
                 </select>
                 <span asp-validation-for="SelectedRole" class="text-danger"></span>
             </div>
             <div class="mb-3">
-                <label asp-for="EmployeeType" class="control-label"></label>
-                <select asp-for="EmployeeType" asp-items="Html.GetEnumSelectList<EmployeeType>()" class="form-control">
+                <label asp-for="EmployeeType" class="form-label"></label>
+                <select asp-for="EmployeeType" asp-items="Html.GetEnumSelectList<EmployeeType>()" class="form-select">
                     <option value="">-- Select Type --</option>
                 </select>
             </div>
@@ -67,45 +69,47 @@
                     <input type="checkbox" class="form-check-input" id="showAllDepts" />
                     <label class="form-check-label" for="showAllDepts">Show managers from all departments</label>
                 </div>
-                <label asp-for="EmpManagerId" class="control-label">Line Manager</label>
-                <select asp-for="EmpManagerId" class="form-control">
+                <label asp-for="EmpManagerId" class="form-label">Line Manager</label>
+                <select asp-for="EmpManagerId" class="form-select">
                     <option value="">-- Select Manager --</option>
                 </select>
-                <small id="managerNote" class="text-muted"></small>
+                <small id="managerNote" class="form-text"></small>
                 <span asp-validation-for="EmpManagerId" class="text-danger"></span>
             </div>
             <div class="mb-3">
-                <label asp-for="ManagerEmail" class="control-label">Line Manager Email</label>
+                <label asp-for="ManagerEmail" class="form-label">Line Manager Email</label>
                 <input asp-for="ManagerEmail" class="form-control" readonly />
             </div>
         </div>
-        <div class="col">
-            
+        <div class="col-lg">
+            <div class="section-title mt-0"><i class="bi bi-briefcase"></i> Employment</div>
             <div class="mb-3">
-                <label asp-for="DutyType" class="control-label"></label>
-                <select asp-for="DutyType" asp-items="Html.GetEnumSelectList<DutyType>()" class="form-control">
+                <label asp-for="DutyType" class="form-label"></label>
+                <select asp-for="DutyType" asp-items="Html.GetEnumSelectList<DutyType>()" class="form-select">
                     <option value="">-- Select Duty Type --</option>
                 </select>
             </div>
             <div class="mb-3">
-                <label>Level (drives access role)</label>
-                <select asp-for="Level" class="form-control"
+                <label class="form-label">Level (drives access role)</label>
+                <select asp-for="Level" class="form-select"
                         asp-items="Html.GetEnumSelectList<Erp.Modules.HRM.Enums.EmployeeLevel>()"></select>
             </div>
             <div class="mb-3">
-                <label>Joining Date</label>
+                <label class="form-label">Joining Date</label>
                 <input asp-for="JoiningDate" class="form-control" type="date" />
             </div>
             <div class="mb-3">
-                <label>Salary</label><input asp-for="Salary" class="form-control" />
+                <label class="form-label">Salary</label><input asp-for="Salary" class="form-control" />
                 </div>
             <div class="mb-3">
-                <label>Temporary Password</label>
+                <label class="form-label">Temporary Password</label>
                 <input asp-for="TemporaryPassword" class="form-control" />
             </div>
-            <button type="submit" class="btn btn-primary">Create Employee</button>
         </div>
-        
+    </div>
+    <div class="form-actions">
+        <button type="submit" class="btn btn-primary"><i class="bi bi-check2"></i> Create employee</button>
+        <a class="btn btn-outline-secondary" asp-action="Index">Cancel</a>
     </div>
     
 </form>

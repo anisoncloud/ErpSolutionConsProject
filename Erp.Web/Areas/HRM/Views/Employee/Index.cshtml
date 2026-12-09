@@ -1,18 +1,18 @@
 ﻿@model List<Erp.Modules.HRM.Entities.Employee>
-
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Employees";
+    var canManage = User.IsInRole("Admin") || User.IsInRole("HR");
 }
+<div class="page-header"><span class="page-icon"><i class="bi bi-people"></i></span><div><h1 class="page-title">Employees</h1><p class="page-subtitle text-muted">Staff, their department, designation and level.</p></div>
+    @if (canManage)
+    {
+        <div class="page-actions"><a asp-action="Create" class="btn btn-primary"><i class="bi bi-plus-lg"></i> New employee</a></div>
+    }
+</div>
+<partial name="_Alerts" />
 
-<h2>Employees</h2>
-
-@if (User.IsInRole("Admin") || User.IsInRole("HR"))
-{
-    <a asp-action="Create" class="btn btn-primary mb-3">+ New Employee</a>
-}
-
-<table class="table">
+<table class="table table-hover align-middle">
     <thead>
         <tr><th>Code</th><th>Name</th><th>Department</th><th>Designation</th><th>Level</th><th></th></tr>
     </thead>
@@ -20,20 +20,21 @@
         @foreach (var e in Model)
         {
             <tr>
-                <td>@e.Company.CompanyCode@e.EmployeeCode</td>
-                <td>@e.FullName</td>
+                <td class="doc-no">@e.Company.CompanyCode@e.EmployeeCode</td>
+                <td><a class="fw-semibold" asp-action="Details" asp-route-id="@e.Id">@e.FullName</a></td>
                 <td>@e.Department?.Name</td>
                 <td>@e.Designation?.Title</td>
-                <td>@e.Level</td>
-                <td>
-                    <a asp-action="Details" asp-route-id="@e.Id" class="btn btn-sm btn-secondary">View</a>
-                    @if (User.IsInRole("Admin") || User.IsInRole("HR"))
+                <td><span class="badge text-bg-light">@e.Level</span></td>
+                <td class="text-end text-nowrap">
+                    <a asp-action="Details" asp-route-id="@e.Id" class="btn btn-light border btn-icon-sm" title="View"><i class="bi bi-eye"></i></a>
+                    @if (canManage)
                     {
-                        <a asp-action="Edit" asp-route-id="@e.Id" class="btn btn-sm btn-warning">Edit</a>
-                        <a asp-action="Delete" asp-route-id="@e.Id" class="btn btn-sm btn-danger">Delete</a>
+                        <a asp-action="Edit" asp-route-id="@e.Id" class="btn btn-light border btn-icon-sm" title="Edit"><i class="bi bi-pencil"></i></a>
+                        <a asp-action="Delete" asp-route-id="@e.Id" class="btn btn-light border btn-icon-sm text-danger" title="Delete"><i class="bi bi-trash"></i></a>
                     }
                 </td>
             </tr>
         }
+        @if (Model.Count == 0) { <tr><td colspan="6" class="empty-state"><i class="bi bi-people"></i>No employees yet.</td></tr> }
     </tbody>
 </table>
