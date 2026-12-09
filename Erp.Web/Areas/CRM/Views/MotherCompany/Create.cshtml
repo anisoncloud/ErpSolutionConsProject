@@ -1,27 +1,24 @@
 ﻿@model Erp.Modules.CRM.DTOs.MotherCompanyCreateDto
-@*
-    For more information on enabling MVC for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
-*@
-@{
-}
 @{
     Layout = "_Layout";
+    ViewData["Title"] = "New mother company";
 }
-<h1>Create Mother Company</h1>
-<hr />
-<form asp-action="Create">
+<div class="page-header"><div><h1 class="page-title">New mother company</h1><p class="page-subtitle text-muted">A group that companies can belong to.</p></div></div>
+<form asp-action="Create" class="row g-3" style="max-width:40rem">
     @Html.AntiForgeryToken()
-    <div asp-validation-summary="ModelOnly" class="text-bg-danger"></div>
-    <div class="mb-3">
-        <label for="exampleFormControlInput1" class="form-label">Name</label>
-        <input asp-for="Name" type="text" class="form-control" id="exampleFormControlInput1" placeholder="">
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    <div class="col-12">
+        <label asp-for="Name" class="form-label">Name</label>
+        <input asp-for="Name" type="text" class="form-control" />
         <span asp-validation-for="Name" class="text-danger small"></span>
     </div>
-    <div class="mb-3">
-        <label for="exampleFormControlInput1" class="form-label">Description</label>
-        <input asp-for="Description" type="text" class="form-control" id="exampleFormControlInput1" placeholder="">
+    <div class="col-12">
+        <label asp-for="Description" class="form-label">Description</label>
+        <input asp-for="Description" type="text" class="form-control" />
         <span asp-validation-for="Description" class="text-danger small"></span>
     </div>
-    
-    <button type="submit" class="btn btn-primary">Create</button>
+    <div class="col-12 form-actions">
+        <button type="submit" class="btn btn-primary"><i class="bi bi-check2"></i> Create</button>
+        <a class="btn btn-outline-secondary" asp-action="Index">Cancel</a>
+    </div>
 </form>

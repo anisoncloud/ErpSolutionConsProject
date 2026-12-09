@@ -1,44 +1,26 @@
 ﻿@model IEnumerable<Erp.Modules.CRM.DTOs.MotherCompanyDto>
 @{
     Layout = "_Layout";
+    ViewData["Title"] = "Mother companies";
+    var serial = 1;
 }
-@*
-    For more information on enabling MVC for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
-*@
-@{
-}
-
-<div class="d-flex">
-    <h5> All Mother Companies</h5>
-    <a class="btn btn-primary ms-auto" asp-action="Create" asp-area="hrm">Create</a>
+<div class="page-header"><span class="page-icon"><i class="bi bi-diagram-3"></i></span><div><h1 class="page-title">Mother companies</h1><p class="page-subtitle text-muted">Groups that companies belong to.</p></div>
+    <div class="page-actions"><a class="btn btn-primary" asp-action="Create"><i class="bi bi-plus-lg"></i> New mother company</a></div>
 </div>
-<hr />
-
-@if (TempData["success"] != null)
-{
-    <div class="alert alert-success alert-dismissible fade show" role="alert">
-        <i class="bi bi-check-circle-fill me-2"></i>
-        @TempData["success"]
-        <button type="button" class="btn-close"
-                data-bs-dismiss="alert"></button>
-    </div>
-}
-<table class="table table-striped table-hover">
+<partial name="_Alerts" />
+<table class="table table-hover align-middle">
     <thead>
-        <tr>
-            <th scope="col">#</th>
-            <th scope="col">Name</th>
-            <th scope="col">Description</th>
-        </tr>
+        <tr><th scope="col" style="width:4rem">#</th><th scope="col">Name</th><th scope="col">Description</th></tr>
     </thead>
     <tbody>
         @foreach (var item in Model)
         {
             <tr>
-                <th scope="row">1</th>
-                <td>@item.Name</td>
-                <td>@item.Description</td>               
+                <td class="text-muted">@(serial++)</td>
+                <td class="fw-semibold">@item.Name</td>
+                <td>@item.Description</td>
             </tr>
         }
+        @if (!Model.Any()) { <tr><td colspan="3" class="empty-state"><i class="bi bi-diagram-3"></i>No mother companies yet.</td></tr> }
     </tbody>
 </table>

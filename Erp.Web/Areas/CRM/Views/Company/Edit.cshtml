@@ -1,46 +1,49 @@
-﻿@model Erp.Modules.CRM.ViewModels.CompanyFormViewModel
-
+@model Erp.Modules.CRM.ViewModels.CompanyFormViewModel
 @{
     Layout = "_Layout";
+    ViewData["Title"] = "Edit company";
 }
-<h1>Edit Company</h1>
-<hr />
-<form asp-action="Edit" asp-route-id="@Model.Id">
+<div class="page-header"><div><h1 class="page-title">Edit company</h1><p class="page-subtitle text-muted">@Model.Name</p></div></div>
+<form asp-action="Edit" asp-route-id="@Model.Id" class="row g-3" style="max-width:48rem">
     @Html.AntiForgeryToken()
-    <div asp-validation-summary="All" class="text-bg-danger"></div>
-    <div class="mb-3">
-        <label>Mother Company</label>
-        <select asp-for="MotherCompanyId" class="form-control"
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <div class="col-12">
+        <label asp-for="MotherCompanyId" class="form-label">Mother company</label>
+        <select asp-for="MotherCompanyId" class="form-select"
                 asp-items="@(new SelectList(ViewBag.MotherCompanies, "Id", "Name"))">
             <option value="">-- Select Company --</option>
         </select>
-        <a asp-action="Create" asp-controller="MotherCompany" class="mb-3">+ Create New </a>
+        <div class="form-text"><a asp-action="Create" asp-controller="MotherCompany"><i class="bi bi-plus-lg"></i> New mother company</a></div>
     </div>
-    <div class="mb-3">
-        <label for="exampleFormControlInput1" class="form-label">Name</label>
-        <input asp-for="Name" type="text" class="form-control" id="exampleFormControlInput1" placeholder="">
+    <div class="col-md-6">
+        <label asp-for="Name" class="form-label">Name</label>
+        <input asp-for="Name" type="text" class="form-control" />
         <span asp-validation-for="Name" class="text-danger small"></span>
     </div>
-    <div class="mb-3">
-        <label for="exampleFormControlInput1" class="form-label">Description</label>
-        <input asp-for="Description" type="text" class="form-control" id="exampleFormControlInput1" placeholder="">
+    <div class="col-md-6">
+        <label asp-for="Description" class="form-label">Description</label>
+        <input asp-for="Description" type="text" class="form-control" />
         <span asp-validation-for="Description" class="text-danger small"></span>
     </div>
-    <div class="mb-3">
-        <label for="exampleFormControlInput1" class="form-label">Company Email</label>
-        <input asp-for="CompanyEmail" type="text" class="form-control" id="exampleFormControlInput1" placeholder="">
+    <div class="col-12"><div class="section-title mt-2 mb-0"><i class="bi bi-person-lines-fill"></i> Contact</div></div>
+    <div class="col-md-6">
+        <label asp-for="CompanyEmail" class="form-label">Company email</label>
+        <input asp-for="CompanyEmail" type="text" class="form-control" />
         <span asp-validation-for="CompanyEmail" class="text-danger small"></span>
     </div>
-    <div class="mb-3">
-        <label for="exampleFormControlInput1" class="form-label">Company Address</label>
-        <input asp-for="CompanyAddress" type="text" class="form-control" id="exampleFormControlInput1" placeholder="">
+    <div class="col-md-6">
+        <label asp-for="CompanyAddress" class="form-label">Company address</label>
+        <input asp-for="CompanyAddress" type="text" class="form-control" />
         <span asp-validation-for="CompanyAddress" class="text-danger small"></span>
     </div>
-
-    <div class="form-check mb-3">
-        <input asp-for="IsCustomer" class="form-check-input" />
-        <label asp-for="IsCustomer" class="form-check-label">Customer (available to Accounting)</label>
+    <div class="col-12">
+        <div class="form-check">
+            <input asp-for="IsCustomer" class="form-check-input" />
+            <label asp-for="IsCustomer" class="form-check-label">Customer (available to Accounting)</label>
+        </div>
     </div>
-
-    <button type="submit" class="btn btn-primary">Save</button>
+    <div class="col-12 form-actions">
+        <button type="submit" class="btn btn-primary"><i class="bi bi-check2"></i> Save</button>
+        <a class="btn btn-outline-secondary" asp-action="Index">Cancel</a>
+    </div>
 </form>

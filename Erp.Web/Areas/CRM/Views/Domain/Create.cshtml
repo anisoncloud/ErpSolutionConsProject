@@ -1,105 +1,95 @@
 ﻿@model Erp.Modules.CRM.ViewModels.DomainFormViewModel
-
 @{
     Layout = "_Layout";
+    ViewData["Title"] = "New domain";
 }
-@if (TempData["Success"] != null)
-{
-    <div class="alert alert-success">@TempData["Success"]</div>
-}
-@if (TempData["Error"] != null)
-{
-    <div class="alert alert-danger">@TempData["Error"]</div>
-}
-<h1>Create Domain</h1>
-<hr />
-<form asp-action="Create">
+<div class="page-header"><div><h1 class="page-title">New domain</h1><p class="page-subtitle text-muted">Record a client domain, where it is hosted and when it renews.</p></div></div>
+<partial name="_Alerts" />
+<form asp-action="Create" class="row g-3" style="max-width:60rem">
     @Html.AntiForgeryToken()
-    <div asp-validation-summary="ModelOnly" class="text-bg-danger"></div>
-    <div class="row">
-        <div class="col">
-    <div class="mb-3">
-        <label>Select Company</label>
-        <select asp-for="CompanyId" class="form-control"
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    <div class="col-12"><div class="section-title mt-0 mb-0"><i class="bi bi-globe2"></i> Domain</div></div>
+    <div class="col-md-6">
+        <label asp-for="CompanyId" class="form-label">Company</label>
+        <select asp-for="CompanyId" class="form-select"
                 asp-items="@(new SelectList(ViewBag.Companies, "Id", "Name"))">
             <option value="">-- Select Company --</option>
         </select>
     </div>
-    <div class="mb-3">
-        <label for="exampleFormControlInput1" class="form-label" asp-for="Name">Domain Name</label>
-        <input asp-for="Name" type="text" class="form-control" id="exampleFormControlInput1" placeholder="">
+    <div class="col-md-6">
+        <label asp-for="Name" class="form-label">Domain name</label>
+        <input asp-for="Name" type="text" class="form-control" />
         <span asp-validation-for="Name" class="text-danger small"></span>
     </div>
-    <div class="mb-3">
-        <label for="exampleFormControlInput1" class="form-label">Ip Address</label>
-        <input asp-for="IpAddress" type="text" class="form-control" id="exampleFormControlInput1" placeholder="">
+    <div class="col-md-4">
+        <label asp-for="IpAddress" class="form-label">IP address</label>
+        <input asp-for="IpAddress" type="text" class="form-control" />
         <span asp-validation-for="IpAddress" class="text-danger small"></span>
     </div>
-    <div class="mb-3">
-        <label for="exampleFormControlInput1" class="form-label">Hosting</label>
-        <input asp-for="Hosting" type="text" class="form-control" id="exampleFormControlInput1" placeholder="">
+    <div class="col-md-4">
+        <label asp-for="Hosting" class="form-label">Hosting</label>
+        <input asp-for="Hosting" type="text" class="form-control" />
         <span asp-validation-for="Hosting" class="text-danger small"></span>
     </div>
-            <div class="mb-3">
-                <label for="exampleFormControlInput1" class="form-label">Domain Registrant</label>
-                <input asp-for="DomainRegistrant" type="text" class="form-control" id="exampleFormControlInput1" placeholder="">
-                <span asp-validation-for="DomainRegistrant" class="text-danger small"></span>
-            </div>
+    <div class="col-md-4">
+        <label asp-for="DomainRegistrant" class="form-label">Domain registrant</label>
+        <input asp-for="DomainRegistrant" type="text" class="form-control" />
+        <span asp-validation-for="DomainRegistrant" class="text-danger small"></span>
     </div>
-    
-     <div class="col">
-    
-    <div class="mb-3">
-        <label for="exampleFormControlInput1" class="form-label">Registar Date</label>
+
+    <div class="col-12"><div class="section-title mt-2 mb-0"><i class="bi bi-calendar3"></i> Dates</div></div>
+    <div class="col-md-3">
+        <label for="RegistarDate" class="form-label">Registered</label>
         <input asp-for="RegistarDate" type="text" class="form-control datepicker" id="RegistarDate" asp-format="{0:dd/MM/yyyy}" placeholder="dd/mm/yyyy" required>
         <span asp-validation-for="RegistarDate" class="text-danger small"></span>
     </div>
-    <div class="mb-3">
-        <label for="exampleFormControlInput1" class="form-label">Last Updated</label>
+    <div class="col-md-3">
+        <label for="LastUpdated" class="form-label">Last updated</label>
         <input asp-for="LastUpdated" type="text" class="form-control datepicker" id="LastUpdated" asp-format="{0:dd/MM/yyyy}" placeholder="dd/mm/yyyy" required>
         <span asp-validation-for="LastUpdated" class="text-danger small"></span>
     </div>
-    <div class="mb-3">
-        <label for="exampleFormControlInput1" class="form-label" asp-for="ExpireDate"></label>
+    <div class="col-md-3">
+        <label for="DemoStartDate" class="form-label">Expires</label>
         <input asp-for="ExpireDate" type="text" class="form-control datepicker" id="DemoStartDate" asp-format="{0:dd/MM/yyyy}" placeholder="dd/mm/yyyy" required>
         <span asp-validation-for="ExpireDate" class="text-danger small"></span>
     </div>
-    <div class="mb-3">
-        <label for="exampleFormControlInput1" class="form-label" asp-for="ForYear "></label>
+    <div class="col-md-3">
+        <label for="ForYear" class="form-label">For (years)</label>
         <input asp-for="ForYear" type="text" class="form-control" id="ForYear">
-        <span asp-validation-for="ExpireDate" class="text-danger small"></span>
+        <span asp-validation-for="ForYear" class="text-danger small"></span>
     </div>
-    <div class="mb-3">
-        <label for="exampleFormControlInput1" class="form-label" asp-for="Dns"></label>
+
+    <div class="col-12"><div class="section-title mt-2 mb-0"><i class="bi bi-gear"></i> Setup</div></div>
+    <div class="col-md-6">
+        <label for="dns" class="form-label">DNS</label>
         <input asp-for="Dns" type="text" class="form-control" id="dns">
         <span asp-validation-for="Dns" class="text-danger small"></span>
     </div>
-    <div class="mb-3">
-        <label for="exampleFormControlInput1" class="form-label" asp-for="Analytics"></label>
+    <div class="col-md-6">
+        <label for="analytics" class="form-label">Analytics</label>
         <input asp-for="Analytics" type="text" class="form-control" id="analytics">
         <span asp-validation-for="Analytics" class="text-danger small"></span>
     </div>
-    <div class="mb-3">
-        <label for="exampleFormControlInput1" class="form-label" asp-for="Comments"></label>
+    <div class="col-12">
+        <label for="comments" class="form-label">Comments</label>
         <input asp-for="Comments" type="text" class="form-control" id="comments">
         <span asp-validation-for="Comments" class="text-danger small"></span>
     </div>
-    <div></div>
-    <button type="submit" class="btn btn-primary">Create</button>
+    <div class="col-12 form-actions">
+        <button type="submit" class="btn btn-primary"><i class="bi bi-check2"></i> Create</button>
+        <a class="btn btn-outline-secondary" asp-action="Index">Cancel</a>
+    </div>
 </form>
 @section Scripts {
-
-    
-    <!-- 3. Load jQuery UI Library -->
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/jqueryui/jquery-ui.min.js"></script>
     <script>
         $(document).ready(function () {
-        $('.datepicker').datepicker({
-        dateFormat: 'dd MM yy', // Note: jQuery UI uses 'yy' for 4-digit years
-        changeMonth: true,
-        changeYear: true
-        });
+            $('.datepicker').datepicker({
+                dateFormat: 'dd MM yy', // Note: jQuery UI uses 'yy' for 4-digit years
+                changeMonth: true,
+                changeYear: true
+            });
         });
     </script>
 }
