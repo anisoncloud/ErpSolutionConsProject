@@ -6,8 +6,7 @@
     ViewData["Title"] = isEdit ? "Edit tax code" : "New tax code";
     var accounts = (List<Erp.Modules.Accounting.DTOs.AccountNodeDto>)ViewBag.Accounts;
 }
-<h5>@ViewData["Title"]</h5>
-<hr />
+<div class="page-header"><div><h1 class="page-title">@ViewData["Title"]</h1></div></div>
 <partial name="_Alerts" />
 <form method="post" asp-action="@(isEdit ? "Edit" : "Create")" class="row g-3" style="max-width:48rem">
     <div asp-validation-summary="All" class="text-danger"></div>
@@ -23,6 +22,7 @@
     <div class="col-md-4"><label asp-for="Rounding" class="form-label"></label><select asp-for="Rounding" class="form-select" asp-items="Html.GetEnumSelectList<TaxRounding>()"></select></div>
     <div class="col-md-4"><label asp-for="EffectiveFrom" class="form-label"></label><input asp-for="EffectiveFrom" type="date" value="@Model.EffectiveFrom.ToString("yyyy-MM-dd")" class="form-control" /></div>
     <div class="col-md-4"><label asp-for="EffectiveTo" class="form-label"></label><input asp-for="EffectiveTo" type="date" value="@(Model.EffectiveTo?.ToString("yyyy-MM-dd"))" class="form-control" /></div>
+    <div class="col-12"><div class="section-title mt-2 mb-0"><i class="bi bi-journal-text"></i> Posting</div></div>
     <div class="col-md-12">
         <label asp-for="LedgerAccountId" class="form-label">Ledger account (payable for output VAT/TDS/VDS, receivable for input VAT/AIT)</label>
         <select asp-for="LedgerAccountId" class="form-select" asp-items="@(new SelectList(accounts.Select(a => new { a.Id, Text = $"{a.Code} {a.Name} ({a.AccountType})" }), "Id", "Text", Model.LedgerAccountId))">
@@ -30,5 +30,5 @@
         </select>
     </div>
     <div class="col-12"><label asp-for="Notes" class="form-label"></label><input asp-for="Notes" class="form-control" maxlength="300" /></div>
-    <div class="col-12 d-flex gap-2"><button class="btn btn-primary">Save</button><a class="btn btn-outline-secondary" asp-action="Index">Cancel</a></div>
+    <div class="col-12 form-actions"><button class="btn btn-primary"><i class="bi bi-check2"></i> Save</button><a class="btn btn-outline-secondary" asp-action="Index">Cancel</a></div>
 </form>

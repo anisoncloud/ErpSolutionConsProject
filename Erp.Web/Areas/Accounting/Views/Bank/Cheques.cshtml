@@ -9,26 +9,24 @@
     ChequeStatus? status = ViewBag.Status;
     var canManage = (await Auth.AuthorizeAsync(User, Erp.Modules.Accounting.Security.AccountingPermissions.BankManage)).Succeeded;
 }
-<div class="d-flex align-items-center mb-2">
-    <h5 class="mb-0">Cheques</h5>
-    <a class="btn btn-outline-secondary btn-sm ms-auto" asp-action="Index">Bank accounts</a>
+<div class="page-header"><span class="page-icon"><i class="bi bi-credit-card-2-front"></i></span><div><h1 class="page-title">Cheques</h1><p class="page-subtitle text-muted">Cheques issued and received, and whether they have cleared.</p></div>
+    <div class="page-actions"><a class="btn btn-outline-secondary" asp-action="Index"><i class="bi bi-bank"></i> Bank accounts</a></div>
 </div>
-<hr />
 <partial name="_Alerts" />
 
-<form method="get" class="d-flex gap-2 mb-3">
-    <select name="bankAccountId" class="form-select form-select-sm" style="width:auto">
+<form method="get" class="filter-bar">
+    <select name="bankAccountId" class="form-select" style="width:auto">
         <option value="">All banks</option>
         @foreach (var b in banks) { <option value="@b.Id" selected="@(b.Id == bankId)">@b.BankName @b.AccountNumber</option> }
     </select>
-    <select name="status" class="form-select form-select-sm" style="width:auto" asp-items="Html.GetEnumSelectList<ChequeStatus>()"><option value="">Any status</option></select>
-    <button class="btn btn-sm btn-primary">Filter</button>
+    <select name="status" class="form-select" style="width:auto" asp-items="Html.GetEnumSelectList<ChequeStatus>()"><option value="">Any status</option></select>
+    <button class="btn btn-outline-secondary"><i class="bi bi-funnel"></i> Filter</button>
 </form>
 
 @if (canManage && banks.Count > 0)
 {
     <form asp-action="AddCheque" method="post" class="card card-body mb-3">
-        <h6>Register a cheque</h6>
+        <div class="section-title mt-0"><i class="bi bi-plus-circle"></i> Register a cheque</div>
         <div class="row g-2 align-items-end">
             <div class="col-md-3"><label class="form-label small">Bank</label>
                 <select name="BankAccountId" class="form-select form-select-sm">@foreach (var b in banks.Where(b => b.IsActive)) { <option value="@b.Id" selected="@(b.Id == bankId)">@b.BankName @b.AccountNumber</option> }</select></div>
@@ -40,22 +38,22 @@
             <div class="col-md-3"><label class="form-label small">Payee / drawer</label><input name="Party" class="form-control form-control-sm" maxlength="150" /></div>
             <div class="col-md-3"><label class="form-label small">Voucher id (optional)</label><input name="VoucherId" type="number" class="form-control form-control-sm" /></div>
             <div class="col-md-4"><label class="form-label small">Notes</label><input name="Notes" class="form-control form-control-sm" maxlength="300" /></div>
-            <div class="col-md-2"><button class="btn btn-primary btn-sm w-100">Register</button></div>
+            <div class="col-md-2"><button class="btn btn-primary btn-sm w-100"><i class="bi bi-plus-lg"></i> Register</button></div>
         </div>
         <div class="form-text">A cheque dated in the future is post-dated. When a matched statement line carries the same cheque number and amount, the cheque is marked cleared automatically.</div>
     </form>
 }
 
-<table class="table table-sm align-middle">
+<table class="table table-hover align-middle">
     <thead><tr><th>Bank</th><th>Cheque</th><th>Date</th><th>Type</th><th>Party</th><th class="text-end">Amount</th><th>Status</th><th></th></tr></thead>
     <tbody>
     @foreach (var c in Model)
     {
         <tr>
-            <td>@c.BankName</td><td>@c.ChequeNo</td>
-            <td>@c.ChequeDate.ToString("dd-MMM-yyyy") @if (c.IsPostDated) { <span class="badge text-bg-info">post-dated</span> }</td>
-            <td>@c.Direction</td><td>@c.Party</td><td class="text-end">@c.Amount.ToString("N2")</td>
-            <td>@(c.Status == ChequeStatus.Issued ? "Outstanding" : c.Status.ToString()) @if (c.StatusDate != null) { <span class="text-muted small">@c.StatusDate?.ToString("dd-MMM-yy")</span> }
+            <td>@c.BankName</td><td class="doc-no">@c.ChequeNo</td>
+            <td class="muted-date">@c.ChequeDate.ToString("dd MMM yyyy") @if (c.IsPostDated) { <span class="badge text-bg-info">post-dated</span> }</td>
+            <td><i class="bi @(c.Direction.ToString() == "Issued" ? "bi-box-arrow-up text-danger" : "bi-box-arrow-in-down text-success")"></i> @c.Direction</td><td>@c.Party</td><td class="text-end">@c.Amount.ToString("N2")</td>
+            <td><span class="badge text-bg-@(c.Status switch { ChequeStatus.Cleared => "success", ChequeStatus.Bounced => "danger", ChequeStatus.Cancelled => "light", _ => "warning" })">@(c.Status == ChequeStatus.Issued ? "Outstanding" : c.Status.ToString())</span> @if (c.StatusDate != null) { <span class="text-muted small">@c.StatusDate?.ToString("dd MMM yyyy")</span> }
                 @if (!string.IsNullOrEmpty(c.Notes)) { <div class="small text-muted">@c.Notes</div> }</td>
             <td class="text-end">
             @if (canManage && (c.Status == ChequeStatus.Issued || c.Status == ChequeStatus.Bounced))
@@ -65,15 +63,15 @@
                     <input name="note" class="form-control form-control-sm" style="width:9rem" placeholder="reason (for bounce)" />
                     @if (c.Status == ChequeStatus.Issued)
                     {
-                        <button name="status" value="Cleared" class="btn btn-outline-success btn-sm p-1">Cleared</button>
-                        <button name="status" value="Bounced" class="btn btn-outline-danger btn-sm p-1">Bounced</button>
+                        <button name="status" value="Cleared" class="btn btn-outline-success btn-sm">Cleared</button>
+                        <button name="status" value="Bounced" class="btn btn-outline-danger btn-sm">Bounced</button>
                     }
-                    <button name="status" value="Cancelled" class="btn btn-outline-secondary btn-sm p-1">Cancel</button>
+                    <button name="status" value="Cancelled" class="btn btn-outline-secondary btn-sm">Cancel</button>
                 </form>
             }
             </td>
         </tr>
     }
-    @if (Model.Count == 0) { <tr><td colspan="8" class="text-muted">No cheques.</td></tr> }
+    @if (Model.Count == 0) { <tr><td colspan="8" class="empty-state"><i class="bi bi-credit-card-2-front"></i>No cheques.</td></tr> }
     </tbody>
 </table>

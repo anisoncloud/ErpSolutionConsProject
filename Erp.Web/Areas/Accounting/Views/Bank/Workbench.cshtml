@@ -7,23 +7,23 @@
     var accounts = (List<Erp.Modules.Accounting.DTOs.AccountNodeDto>)ViewBag.AdjustmentAccounts;
     var s = Model.Statement;
 }
-<div class="d-flex align-items-center mb-2">
-    <h5 class="mb-0">@Model.Bank.BankName <small class="text-muted">statement @s.FromDate.ToString("dd-MMM-yyyy") to @s.ToDate.ToString("dd-MMM-yyyy")</small></h5>
-    <div class="ms-auto d-flex gap-2">
-        <a class="btn btn-outline-primary btn-sm" asp-action="Reconcile" asp-route-id="@s.Id">Reconciliation statement</a>
-        <a class="btn btn-outline-secondary btn-sm" asp-action="Statements" asp-route-id="@Model.Bank.Id">Back</a>
+<div class="doc-header">
+    <div><h1 class="doc-title"><i class="bi bi-link-45deg text-primary"></i> Match statement</h1>
+        <div class="doc-meta">@Model.Bank.BankName @Model.Bank.AccountNumber · @s.FromDate.ToString("dd MMM yyyy") to @s.ToDate.ToString("dd MMM yyyy")</div></div>
+    <div class="doc-actions">
+        <a class="btn btn-outline-secondary btn-sm" asp-action="Statements" asp-route-id="@Model.Bank.Id"><i class="bi bi-arrow-left"></i> Back</a>
+        <a class="btn btn-outline-primary btn-sm" asp-action="Reconcile" asp-route-id="@s.Id"><i class="bi bi-check2-square"></i> Reconciliation statement</a>
     </div>
 </div>
-<hr />
 <partial name="_Alerts" />
 
 @if (canManage)
 {
-    <form asp-action="AutoMatch" method="post" class="d-flex gap-2 align-items-center mb-3">
+    <form asp-action="AutoMatch" method="post" class="filter-bar">
         <input type="hidden" name="id" value="@s.Id" /><input type="hidden" name="bankAccountId" value="@Model.Bank.Id" />
-        <label class="form-label mb-0 small">Date window (days)</label>
-        <input name="windowDays" type="number" min="0" max="30" value="5" class="form-control form-control-sm" style="width:5rem" />
-        <button class="btn btn-sm btn-outline-primary">Auto-match</button>
+        <label class="form-label">Date window (days)</label>
+        <input name="windowDays" type="number" min="0" max="30" value="5" class="form-control" style="width:5rem" />
+        <button class="btn btn-outline-primary"><i class="bi bi-magic"></i> Auto-match</button>
         <span class="text-muted small">Same amount, dates within the window, and the cheque/reference number when both have one. Ambiguous cases are left for you.</span>
     </form>
 }
@@ -32,7 +32,7 @@
     <input type="hidden" name="id" value="@s.Id" /><input type="hidden" name="bankAccountId" value="@Model.Bank.Id" />
     <div class="row g-3">
         <div class="col-lg-6">
-            <h6>Bank statement lines not matched <span class="badge text-bg-secondary">@Model.UnmatchedLines.Count</span></h6>
+            <div class="section-title mt-0"><i class="bi bi-bank"></i> Bank statement lines not matched <span class="badge text-bg-secondary">@Model.UnmatchedLines.Count</span></div>
             <table class="table table-sm align-middle">
                 <thead><tr><th></th><th>Date</th><th>Description / ref</th><th class="text-end">Amount</th><th></th></tr></thead>
                 <tbody>
@@ -40,12 +40,12 @@
                 {
                     <tr>
                         <td><input type="checkbox" name="lineIds" value="@l.Id" data-amount="@l.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="pick-line" /></td>
-                        <td class="text-nowrap">@l.Date.ToString("dd-MMM-yy")</td>
+                        <td class="muted-date">@l.Date.ToString("dd MMM yy")</td>
                         <td>@l.Description @if (!string.IsNullOrEmpty(l.Reference)) { <span class="badge text-bg-light">@l.Reference</span> }</td>
                         <td class="text-end @(l.Amount < 0 ? "text-danger" : "")">@l.Amount.ToString("N2")</td>
                         <td class="text-end text-nowrap">
                         @if (l.AdjustmentVoucherId is int av) { <a asp-controller="Voucher" asp-action="Details" asp-route-id="@av" class="small">Draft #@av</a> }
-                        else if (canManage) { <button type="button" class="btn btn-outline-secondary btn-sm p-1" data-bs-toggle="collapse" data-bs-target="#adj@(l.Id)">Record</button> }
+                        else if (canManage) { <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="collapse" data-bs-target="#adj@(l.Id)">Record</button> }
                         </td>
                     </tr>
                     @if (canManage && l.AdjustmentVoucherId == null)
@@ -64,12 +64,12 @@
                         </tr>
                     }
                 }
-                @if (Model.UnmatchedLines.Count == 0) { <tr><td colspan="5" class="text-muted">All lines matched.</td></tr> }
+                @if (Model.UnmatchedLines.Count == 0) { <tr><td colspan="5" class="empty-state"><i class="bi bi-check2-circle"></i>All lines matched.</td></tr> }
                 </tbody>
             </table>
         </div>
         <div class="col-lg-6">
-            <h6>Ledger entries not matched <span class="badge text-bg-secondary">@Model.UnmatchedEntries.Count</span></h6>
+            <div class="section-title mt-0"><i class="bi bi-journal-text"></i> Ledger entries not matched <span class="badge text-bg-secondary">@Model.UnmatchedEntries.Count</span></div>
             <table class="table table-sm align-middle">
                 <thead><tr><th></th><th>Date</th><th>Voucher</th><th class="text-end">Net (in +)</th></tr></thead>
                 <tbody>
@@ -77,24 +77,24 @@
                 {
                     <tr>
                         <td><input type="checkbox" name="entryIds" value="@e.Id" data-amount="@e.Net.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="pick-entry" /></td>
-                        <td class="text-nowrap">@e.Date.ToString("dd-MMM-yy")</td>
-                        <td><a asp-controller="Voucher" asp-action="Details" asp-route-id="@e.VoucherId">@e.VoucherNo</a>
+                        <td class="muted-date">@e.Date.ToString("dd MMM yy")</td>
+                        <td><a class="doc-no" asp-controller="Voucher" asp-action="Details" asp-route-id="@e.VoucherId">@e.VoucherNo</a>
                             @if (!string.IsNullOrEmpty(e.Reference)) { <span class="badge text-bg-light">@e.Reference</span> }
                             <span class="text-muted small">@e.Narration</span></td>
                         <td class="text-end @(e.Net < 0 ? "text-danger" : "")">@e.Net.ToString("N2")</td>
                     </tr>
                 }
-                @if (Model.UnmatchedEntries.Count == 0) { <tr><td colspan="4" class="text-muted">All entries matched.</td></tr> }
+                @if (Model.UnmatchedEntries.Count == 0) { <tr><td colspan="4" class="empty-state"><i class="bi bi-check2-circle"></i>All entries matched.</td></tr> }
                 </tbody>
             </table>
         </div>
     </div>
     @if (canManage)
     {
-        <div class="d-flex gap-3 align-items-center mb-3 p-2 border rounded">
+        <div class="d-flex gap-3 align-items-center mb-3 p-2 px-3 border rounded bg-body-tertiary">
             <span>Selected: lines <strong id="selLines">0.00</strong> / entries <strong id="selEntries">0.00</strong></span>
             <span id="selDiff" class="small"></span>
-            <button class="btn btn-primary btn-sm ms-auto" id="matchBtn" disabled>Match selected (split / merge ok)</button>
+            <button class="btn btn-primary btn-sm ms-auto" id="matchBtn" disabled><i class="bi bi-link-45deg"></i> Match selected (split / merge ok)</button>
         </div>
     }
 </form>
@@ -107,26 +107,26 @@
     }
 }
 
-<h6>Matched on this statement <span class="badge text-bg-secondary">@Model.Matches.Count</span></h6>
+<div class="section-title"><i class="bi bi-link"></i> Matched on this statement <span class="badge text-bg-secondary">@Model.Matches.Count</span></div>
 <table class="table table-sm align-middle">
     <thead><tr><th>Statement</th><th>Ledger</th><th></th></tr></thead>
     <tbody>
     @foreach (var g in Model.Matches)
     {
         <tr>
-            <td>@foreach (var l in g.Lines) { <div class="small">@l.Date.ToString("dd-MMM-yy") @l.Description @l.Reference <strong>@l.Amount.ToString("N2")</strong></div> }</td>
-            <td>@foreach (var e in g.Entries) { <div class="small">@e.Date.ToString("dd-MMM-yy") <a asp-controller="Voucher" asp-action="Details" asp-route-id="@e.VoucherId">@e.VoucherNo</a> <strong>@e.Net.ToString("N2")</strong></div> }</td>
+            <td>@foreach (var l in g.Lines) { <div class="small">@l.Date.ToString("dd MMM yy") @l.Description @l.Reference <strong>@l.Amount.ToString("N2")</strong></div> }</td>
+            <td>@foreach (var e in g.Entries) { <div class="small">@e.Date.ToString("dd MMM yy") <a asp-controller="Voucher" asp-action="Details" asp-route-id="@e.VoucherId">@e.VoucherNo</a> <strong>@e.Net.ToString("N2")</strong></div> }</td>
             <td class="text-end text-nowrap">
-                @(g.IsAuto ? "auto" : "manual")
+                <span class="badge text-bg-light">@(g.IsAuto ? "auto" : "manual")</span>
                 @if (g.IsLocked) { <span class="badge text-bg-success">reconciled</span> }
                 else if (canManage)
                 {
-                    <form asp-action="Unmatch" method="post" class="d-inline"><input type="hidden" name="id" value="@s.Id" /><input type="hidden" name="groupId" value="@g.GroupId" /><button class="btn btn-outline-danger btn-sm p-1">Undo</button></form>
+                    <form asp-action="Unmatch" method="post" class="d-inline"><input type="hidden" name="id" value="@s.Id" /><input type="hidden" name="groupId" value="@g.GroupId" /><button class="btn btn-outline-danger btn-sm"><i class="bi bi-x-lg"></i> Undo</button></form>
                 }
             </td>
         </tr>
     }
-    @if (Model.Matches.Count == 0) { <tr><td colspan="3" class="text-muted">Nothing matched yet.</td></tr> }
+    @if (Model.Matches.Count == 0) { <tr><td colspan="3" class="empty-state"><i class="bi bi-link"></i>Nothing matched yet.</td></tr> }
     </tbody>
 </table>
 

@@ -7,41 +7,48 @@
     var charges = Model.Items.Where(i => i.IsCharge).ToList();
     var credits = Model.Items.Where(i => !i.IsCharge).ToList();
 }
-<div class="d-flex align-items-center mb-2">
-    <h5 class="mb-0">@Model.Party.Code - @Model.Party.Name <small class="text-muted">(@Model.Party.Kind)</small></h5>
-    <a class="btn btn-outline-secondary btn-sm ms-auto" asp-action="Index" asp-route-kind="@Model.Party.Kind">Back</a>
+<div class="doc-header">
+    <span class="app-avatar" style="width:52px;height:52px;font-size:1.25rem">@(Model.Party.Name.Length > 0 ? char.ToUpperInvariant(Model.Party.Name[0]) : '?')</span>
+    <div>
+        <h1 class="doc-title">@Model.Party.Name <span class="badge text-bg-light">@Model.Party.Kind</span>@if (!Model.Party.IsActive) { <span class="badge text-bg-danger">Inactive</span> }</h1>
+        <div class="doc-meta">@Model.Party.Code @(Model.Party.Phone is null ? "" : " · " + Model.Party.Phone) · @Model.Party.PaymentTermsDays days</div>
+    </div>
+    <div class="doc-actions"><a class="btn btn-outline-secondary btn-sm" asp-action="Index" asp-route-kind="@Model.Party.Kind"><i class="bi bi-arrow-left"></i> Back</a></div>
 </div>
-<hr />
 <partial name="_Alerts" />
-<p>Owed: <strong>@Model.Charges.ToString("N2")</strong> &middot; Advances/credits: <strong>@Model.Advances.ToString("N2")</strong> &middot; Net: <strong>@Model.Net.ToString("N2")</strong>
-    @if (Model.Party.CreditLimit > 0) { <span class="text-muted">(credit limit @Model.Party.CreditLimit.ToString("N2"))</span> }</p>
+<div class="facts">
+    <div><div class="fact-label">Owed</div><div class="fact-value">@Model.Charges.ToString("N2")</div></div>
+    <div><div class="fact-label">Advances / credits</div><div class="fact-value">@Model.Advances.ToString("N2")</div></div>
+    <div><div class="fact-label">Net</div><div class="fact-value fw-bold">@Model.Net.ToString("N2")</div></div>
+    <div><div class="fact-label">Credit limit</div><div class="fact-value">@(Model.Party.CreditLimit > 0 ? Model.Party.CreditLimit.ToString("N2") : "No limit")</div></div>
+</div>
 
-<h6>Invoices / bills outstanding</h6>
-<table class="table table-sm align-middle">
+<div class="section-title"><i class="bi bi-receipt"></i> Invoices / bills outstanding</div>
+<table class="table table-hover align-middle">
     <thead><tr><th>Document</th><th>Date</th><th>Due</th><th>Status</th><th class="text-end">Original</th><th class="text-end">Outstanding</th></tr></thead>
     <tbody>
     @foreach (var i in charges)
     {
         <tr>
-            <td><a asp-controller="Voucher" asp-action="Details" asp-route-id="@i.VoucherId">@i.VoucherNo</a></td>
-            <td>@i.DocumentDate.ToString("dd-MMM-yyyy")</td><td>@i.DueDate.ToString("dd-MMM-yyyy")</td>
-            <td>@(i.Status == Erp.Modules.Accounting.Enums.ItemStatus.Overdue ? $"Overdue {i.DaysOverdue}d" : i.Status.ToString())</td>
+            <td><a class="doc-no" asp-controller="Voucher" asp-action="Details" asp-route-id="@i.VoucherId">@i.VoucherNo</a></td>
+            <td class="muted-date">@i.DocumentDate.ToString("dd MMM yyyy")</td><td class="muted-date">@i.DueDate.ToString("dd MMM yyyy")</td>
+            <td>@if (i.Status == Erp.Modules.Accounting.Enums.ItemStatus.Overdue) { <span class="badge text-bg-danger">Overdue @(i.DaysOverdue)d</span> } else { <span class="badge text-bg-light">@i.Status</span> }</td>
             <td class="text-end">@i.OriginalAmount.ToString("N2")</td><td class="text-end">@i.OutstandingAmount.ToString("N2")</td>
         </tr>
     }
-    @if (charges.Count == 0) { <tr><td colspan="6" class="text-muted">Nothing outstanding.</td></tr> }
+    @if (charges.Count == 0) { <tr><td colspan="6" class="empty-state"><i class="bi bi-check2-circle"></i>Nothing outstanding.</td></tr> }
     </tbody>
 </table>
 
-<h6>Unallocated credits (advances, notes)</h6>
-<table class="table table-sm align-middle">
+<div class="section-title"><i class="bi bi-wallet2"></i> Unallocated credits (advances, notes)</div>
+<table class="table table-hover align-middle">
     <thead><tr><th>Document</th><th>Date</th><th class="text-end">Original</th><th class="text-end">Unallocated</th><th></th></tr></thead>
     <tbody>
     @foreach (var c in credits)
     {
         <tr>
-            <td><a asp-controller="Voucher" asp-action="Details" asp-route-id="@c.VoucherId">@c.VoucherNo</a></td>
-            <td>@c.DocumentDate.ToString("dd-MMM-yyyy")</td>
+            <td><a class="doc-no" asp-controller="Voucher" asp-action="Details" asp-route-id="@c.VoucherId">@c.VoucherNo</a></td>
+            <td class="muted-date">@c.DocumentDate.ToString("dd MMM yyyy")</td>
             <td class="text-end">@c.OriginalAmount.ToString("N2")</td><td class="text-end">@c.OutstandingAmount.ToString("N2")</td>
             <td>
             @if (canAllocate && charges.Count > 0)
@@ -52,12 +59,12 @@
                         @foreach (var ch in charges) { <option value="@ch.Id">@ch.VoucherNo (@ch.OutstandingAmount.ToString("N2"))</option> }
                     </select>
                     <input name="Amount" class="form-control form-control-sm" style="width:7rem" value="@c.OutstandingAmount.ToString("0.##")" />
-                    <button class="btn btn-sm btn-outline-primary">Allocate</button>
+                    <button class="btn btn-sm btn-outline-primary"><i class="bi bi-diagram-2"></i> Allocate</button>
                 </form>
             }
             </td>
         </tr>
     }
-    @if (credits.Count == 0) { <tr><td colspan="5" class="text-muted">None.</td></tr> }
+    @if (credits.Count == 0) { <tr><td colspan="5" class="empty-state"><i class="bi bi-wallet2"></i>None.</td></tr> }
     </tbody>
 </table>

@@ -43,6 +43,24 @@ The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The so
 
 ## Change log (newest first)
 
+### 2026-12-09 (UI refresh: Accounting pages, branch `ui-refresh`)
+- The look changed, nothing else: no behaviour, routes, form field names or script element ids changed, and there is no migration.
+- List, report and setup pages:
+  - a page header with an icon, a help line and the actions on the right;
+  - a filter bar instead of the small inline forms;
+  - bold voucher, account and cheque numbers and `dd MMM yyyy` dates;
+  - status, kind and type values shown as badges;
+  - empty states with an icon;
+  - Edit, Open, Deactivate and Delete as icon buttons instead of yellow and outline ones.
+- Reports keep an "All reports" button in the header. The report index lists each report with an icon. Balanced and not-balanced banners get icons.
+- Details pages (voucher, post preview, party statement, fiscal year, year close, bank statements, match workbench, reconciliation):
+  - a title row with a status badge and the actions;
+  - the facts in a soft panel (voucher, preview, statement, audit row);
+  - section titles with icons;
+  - icons on Submit, Approve, Reject, Post, Reverse, Match, Reconcile, Lock and similar buttons.
+- Forms (vouchers, account, party, tax code, bank account, CSV import): a page header, section titles, and an action bar with Save/Cancel. The remove-line icon in voucher forms has `pe-none`, so clicks still reach the button that the `remove-row` script checks.
+- `Shared/_Alerts` shows icons and the Warning message, as in Sales and Purchase & Inventory.
+
 ### 2026-12-07 (for Sales slice 6: credit notes)
 - Contract (`ISalesPostingGateway`): `CreateDraftSalesCreditNoteAsync(SalesInvoiceVoucherRequest)`, a draft **SalesCreditNote** voucher with VAT as Sales credited it (per code, at the invoice's rates), locked to Sales, idempotent by `CN:{id}`. The gateway builds invoices and credit notes through one method (`PartyDocumentAsync`), differing only in the voucher type.
 - `SalesMatchRequest.ReceiptSourceKey` renamed `CreditSourceKey`: a match's credit side is now a receipt or a credit note (`CMATCH:{id}`).

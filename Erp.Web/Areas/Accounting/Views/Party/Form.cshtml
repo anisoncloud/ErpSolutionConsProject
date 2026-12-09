@@ -5,15 +5,14 @@
     ViewData["Title"] = (isEdit ? "Edit " : "New ") + Model.Kind.ToString().ToLower();
     var controls = (List<Erp.Modules.Accounting.DTOs.AccountNodeDto>)ViewBag.ControlAccounts;
 }
-<h5>@ViewData["Title"]</h5>
-<hr />
+<div class="page-header"><div><h1 class="page-title">@ViewData["Title"]</h1></div></div>
 <partial name="_Alerts" />
 <form method="post" asp-action="@(isEdit ? "Edit" : "Create")" class="row g-3" style="max-width:48rem">
     <div asp-validation-summary="All" class="text-danger"></div>
     <input type="hidden" asp-for="Id" /><input type="hidden" asp-for="Kind" />
     @if (Model.CrmCompanyId is not null)
     {
-        <div class="col-12"><div class="form-text">Linked to CRM company #@Model.CrmCompanyId. Name and contact details are refreshed from CRM when it changes; credit limit, terms, TIN/BIN and the control account stay here.</div></div>
+        <div class="col-12"><div class="alert alert-info py-2 mb-0 small">Linked to CRM company #@Model.CrmCompanyId. Name and contact details are refreshed from CRM when it changes; credit limit, terms, TIN/BIN and the control account stay here.</div></div>
     }
     <div class="col-md-4"><label asp-for="Code" class="form-label"></label><input asp-for="Code" class="form-control" /></div>
     <div class="col-md-8"><label asp-for="Name" class="form-label"></label><input asp-for="Name" class="form-control" /></div>
@@ -24,16 +23,18 @@
         </select>
         @if (controls.Count == 0) { <div class="form-text text-danger">No control account exists. Mark a posting account as a control account in the chart of accounts first.</div> }
     </div>
+    <div class="col-12"><div class="section-title mt-2 mb-0"><i class="bi bi-person-lines-fill"></i> Contact</div></div>
     <div class="col-md-6"><label asp-for="ContactPerson" class="form-label"></label><input asp-for="ContactPerson" class="form-control" /></div>
     <div class="col-md-3"><label asp-for="Phone" class="form-label"></label><input asp-for="Phone" class="form-control" /></div>
     <div class="col-md-3"><label asp-for="Email" class="form-label"></label><input asp-for="Email" class="form-control" /></div>
     <div class="col-12"><label asp-for="Address" class="form-label"></label><input asp-for="Address" class="form-control" /></div>
+    <div class="col-12"><div class="section-title mt-2 mb-0"><i class="bi bi-receipt"></i> Tax and credit</div></div>
     <div class="col-md-3"><label asp-for="Tin" class="form-label">TIN</label><input asp-for="Tin" class="form-control" /></div>
     <div class="col-md-3"><label asp-for="Bin" class="form-label">BIN</label><input asp-for="Bin" class="form-control" /></div>
     <div class="col-md-3"><label asp-for="PaymentTermsDays" class="form-label">Payment terms (days)</label><input asp-for="PaymentTermsDays" class="form-control" /></div>
     <div class="col-md-3"><label asp-for="CreditLimit" class="form-label">Credit limit (0 = none)</label><input asp-for="CreditLimit" class="form-control" /></div>
-    <div class="col-12 d-flex gap-2">
-        <button class="btn btn-primary">Save</button>
+    <div class="col-12 form-actions">
+        <button class="btn btn-primary"><i class="bi bi-check2"></i> Save</button>
         <a class="btn btn-outline-secondary" asp-action="Index" asp-route-kind="@Model.Kind">Cancel</a>
     </div>
 </form>

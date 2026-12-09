@@ -7,45 +7,43 @@
     ViewData["Title"] = label;
     var canManage = (await Auth.AuthorizeAsync(User, Erp.Modules.Accounting.Security.AccountingPermissions.AccountManage)).Succeeded;
 }
-<div class="d-flex align-items-center mb-2">
-    <h5 class="mb-0">@label</h5>
-    <div class="ms-auto d-flex gap-2">
-        <a class="btn btn-outline-secondary btn-sm" asp-action="Aging" asp-route-kind="@kind">Aging</a>
+<div class="page-header"><span class="page-icon"><i class="bi @(kind == Erp.Modules.Accounting.Enums.PartyKind.Customer ? "bi-people" : "bi-person-vcard")"></i></span><div><h1 class="page-title">@label</h1><p class="page-subtitle text-muted">@(kind == Erp.Modules.Accounting.Enums.PartyKind.Customer ? "Customer accounts: what each owes and its credit terms." : "Supplier accounts: what we owe each and the terms.")</p></div>
+    <div class="page-actions">
+        <a class="btn btn-outline-secondary" asp-action="Aging" asp-route-kind="@kind"><i class="bi bi-hourglass-split"></i> Aging</a>
         @if (canManage && ViewBag.CrmAvailable == true)
         {
-            <a class="btn btn-outline-primary btn-sm" asp-action="CrmImport">Import from CRM</a>
-            <form asp-action="CrmSync" method="post" class="d-inline"><button class="btn btn-outline-primary btn-sm">Sync from CRM</button></form>
+            <a class="btn btn-outline-secondary" asp-action="CrmImport"><i class="bi bi-cloud-download"></i> Import from CRM</a>
+            <form asp-action="CrmSync" method="post" class="d-inline"><button class="btn btn-outline-secondary"><i class="bi bi-arrow-repeat"></i> Sync from CRM</button></form>
         }
-        @if (canManage) { <a class="btn btn-primary btn-sm" asp-action="Create" asp-route-kind="@kind">New @kind.ToString().ToLower()</a> }
+        @if (canManage) { <a class="btn btn-primary" asp-action="Create" asp-route-kind="@kind"><i class="bi bi-plus-lg"></i> New @kind.ToString().ToLower()</a> }
     </div>
 </div>
-<hr />
 <partial name="_Alerts" />
-<table class="table table-sm table-hover align-middle">
+<table class="table table-hover align-middle">
     <thead><tr><th>Code</th><th>Name</th><th>Phone</th><th>Terms</th><th class="text-end">Credit limit</th><th class="text-end">Balance</th><th>Status</th><th></th></tr></thead>
     <tbody>
     @foreach (var p in Model)
     {
-        <tr class="@(p.IsActive ? "" : "text-muted")">
-            <td>@p.Code</td>
-            <td><a asp-action="Statement" asp-route-id="@p.Id">@p.Name</a>@if (p.CrmCompanyId is not null) { <span class="badge text-bg-light border ms-1">CRM</span> }</td>
+        <tr class="@(p.IsActive ? "" : "row-muted")">
+            <td class="doc-no">@p.Code</td>
+            <td><a asp-action="Statement" asp-route-id="@p.Id">@p.Name</a>@if (p.CrmCompanyId is not null) { <span class="badge text-bg-light ms-1">CRM</span> }</td>
             <td>@p.Phone</td>
             <td>@p.PaymentTermsDays days</td>
             <td class="text-end">@(p.CreditLimit == 0 ? "" : p.CreditLimit.ToString("N2"))</td>
             <td class="text-end @(kind == Erp.Modules.Accounting.Enums.PartyKind.Customer && p.CreditLimit > 0 && p.Balance > p.CreditLimit ? "text-danger fw-semibold" : "")">@p.Balance.ToString("N2")</td>
-            <td>@(p.IsActive ? "Active" : "Inactive")</td>
+            <td>@if (p.IsActive) { <span class="badge text-bg-success">Active</span> } else { <span class="badge text-bg-light">Inactive</span> }</td>
             <td class="text-end text-nowrap">
             @if (canManage)
             {
-                <a class="btn btn-warning btn-sm p-1" asp-action="Edit" asp-route-id="@p.Id">Edit</a>
+                <a class="btn btn-light border btn-icon-sm" asp-action="Edit" asp-route-id="@p.Id" title="Edit"><i class="bi bi-pencil"></i></a>
                 <form asp-action="SetActive" method="post" class="d-inline">
                     <input type="hidden" name="id" value="@p.Id" /><input type="hidden" name="kind" value="@kind" /><input type="hidden" name="active" value="@((!p.IsActive).ToString().ToLower())" />
-                    <button class="btn btn-outline-secondary btn-sm p-1">@(p.IsActive ? "Deactivate" : "Activate")</button>
+                    <button class="btn btn-outline-secondary btn-sm">@(p.IsActive ? "Deactivate" : "Activate")</button>
                 </form>
             }
             </td>
         </tr>
     }
-    @if (Model.Count == 0) { <tr><td colspan="8" class="text-muted">None yet.</td></tr> }
+    @if (Model.Count == 0) { <tr><td colspan="8" class="empty-state"><i class="bi bi-people"></i>None yet.</td></tr> }
     </tbody>
 </table>

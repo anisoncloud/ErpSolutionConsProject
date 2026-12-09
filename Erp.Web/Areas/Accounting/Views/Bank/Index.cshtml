@@ -5,32 +5,30 @@
     ViewData["Title"] = "Bank accounts";
     var canManage = (await Auth.AuthorizeAsync(User, Erp.Modules.Accounting.Security.AccountingPermissions.BankManage)).Succeeded;
 }
-<div class="d-flex align-items-center mb-2">
-    <h5 class="mb-0">Bank accounts and reconciliation</h5>
-    <div class="ms-auto d-flex gap-2">
-        <a class="btn btn-outline-secondary btn-sm" asp-action="Cheques">Cheques</a>
-        @if (canManage) { <a class="btn btn-primary btn-sm" asp-action="Create">Register bank account</a> }
+<div class="page-header"><span class="page-icon"><i class="bi bi-bank"></i></span><div><h1 class="page-title">Bank accounts and reconciliation</h1><p class="page-subtitle text-muted">Import statements, match them to the ledger and track cheques.</p></div>
+    <div class="page-actions">
+        <a class="btn btn-outline-secondary" asp-action="Cheques"><i class="bi bi-credit-card-2-front"></i> Cheques</a>
+        @if (canManage) { <a class="btn btn-primary" asp-action="Create"><i class="bi bi-plus-lg"></i> Register bank account</a> }
     </div>
 </div>
-<hr />
 <partial name="_Alerts" />
-<table class="table table-sm align-middle">
+<table class="table table-hover align-middle">
     <thead><tr><th>Bank</th><th>Account no.</th><th>Ledger</th><th>Currency</th><th class="text-end">Unmatched lines</th><th>Reconciled to</th><th></th></tr></thead>
     <tbody>
     @foreach (var b in Model)
     {
-        <tr class="@(b.IsActive ? "" : "text-muted")">
-            <td>@b.BankName @if (!string.IsNullOrEmpty(b.Branch)) { <span class="text-muted small">(@b.Branch)</span> }</td>
-            <td>@b.AccountNumber</td><td>@b.LedgerName</td><td>@b.CurrencyCode</td>
-            <td class="text-end">@b.UnmatchedLines</td>
-            <td>@(b.LastReconciledTo?.ToString("dd-MMM-yyyy") ?? "never")</td>
+        <tr class="@(b.IsActive ? "" : "row-muted")">
+            <td class="fw-semibold">@b.BankName @if (!string.IsNullOrEmpty(b.Branch)) { <span class="text-muted small fw-normal">(@b.Branch)</span> } @if (!b.IsActive) { <span class="badge text-bg-light">inactive</span> }</td>
+            <td class="doc-no">@b.AccountNumber</td><td>@b.LedgerName</td><td>@b.CurrencyCode</td>
+            <td class="text-end">@if (b.UnmatchedLines > 0) { <span class="badge text-bg-warning">@b.UnmatchedLines</span> } else { <span class="text-muted">0</span> }</td>
+            <td class="muted-date">@(b.LastReconciledTo?.ToString("dd MMM yyyy") ?? "never")</td>
             <td class="text-end text-nowrap">
-                <a class="btn btn-primary btn-sm p-1" asp-action="Statements" asp-route-id="@b.Id">Statements</a>
-                <a class="btn btn-outline-secondary btn-sm p-1" asp-action="Cheques" asp-route-bankAccountId="@b.Id">Cheques</a>
-                @if (canManage) { <a class="btn btn-warning btn-sm p-1" asp-action="Edit" asp-route-id="@b.Id">Edit</a> }
+                <a class="btn btn-primary btn-sm" asp-action="Statements" asp-route-id="@b.Id"><i class="bi bi-file-earmark-text"></i> Statements</a>
+                <a class="btn btn-outline-secondary btn-sm" asp-action="Cheques" asp-route-bankAccountId="@b.Id">Cheques</a>
+                @if (canManage) { <a class="btn btn-light border btn-icon-sm" asp-action="Edit" asp-route-id="@b.Id" title="Edit"><i class="bi bi-pencil"></i></a> }
             </td>
         </tr>
     }
-    @if (Model.Count == 0) { <tr><td colspan="7" class="text-muted">No bank accounts registered. Mark a ledger account as a bank account in the chart of accounts, then register it here.</td></tr> }
+    @if (Model.Count == 0) { <tr><td colspan="7" class="empty-state"><i class="bi bi-bank"></i>No bank accounts registered. Mark a ledger account as a bank account in the chart of accounts, then register it here.</td></tr> }
     </tbody>
 </table>

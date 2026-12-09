@@ -3,24 +3,23 @@
     Layout = "_Layout";
     ViewData["Title"] = "Close " + Model.FiscalYearName;
 }
-<div class="d-flex align-items-center mb-2">
-    <h5 class="mb-0">Close fiscal year @Model.FiscalYearName</h5>
-    <a class="btn btn-link ms-auto" asp-action="Details" asp-route-id="@Model.FiscalYearId">Back</a>
+<div class="doc-header">
+    <div><h1 class="doc-title"><i class="bi bi-lock text-primary"></i> Close fiscal year @Model.FiscalYearName</h1><div class="doc-meta">Closing entry dated @Model.ClosingDate.ToString("dd MMM yyyy")</div></div>
+    <div class="doc-actions"><a class="btn btn-outline-secondary btn-sm" asp-action="Details" asp-route-id="@Model.FiscalYearId"><i class="bi bi-arrow-left"></i> Back</a></div>
 </div>
-<hr />
 <partial name="_Alerts" />
 
-<p class="text-muted">
-    Closing moves every income and expense balance to retained earnings with one entry dated @Model.ClosingDate.ToString("dd-MMM-yyyy"),
+<div class="alert alert-warning small d-flex gap-2 align-items-start"><i class="bi bi-exclamation-triangle-fill mt-1"></i><div>
+    Closing moves every income and expense balance to retained earnings with one entry dated @Model.ClosingDate.ToString("dd MMM yyyy"),
     then hard-locks all periods of the year. Balance-sheet balances other than retained earnings are checked to be unchanged.
     <strong>This cannot be undone from the screens</strong>: closed periods cannot be reopened and the closing voucher cannot be reversed.
-</p>
+</div></div>
 
-<form method="get" class="d-flex gap-2 align-items-end mb-3">
+<form method="get" class="filter-bar">
     <input type="hidden" name="id" value="@Model.FiscalYearId" />
     <div>
-        <label class="form-label small mb-0">Retained earnings account</label>
-        <select name="retainedEarningsAccountId" class="form-select form-select-sm" style="min-width:20rem" onchange="this.form.submit()">
+        <label class="form-label">Retained earnings account</label>
+        <select name="retainedEarningsAccountId" class="form-select" style="min-width:20rem" onchange="this.form.submit()">
             <option value="">-- choose --</option>
             @foreach (var a in Model.EquityAccounts) { <option value="@a.Id" selected="@(a.Id == Model.RetainedEarningsAccountId)">@a.Code @a.Name</option> }
         </select>
@@ -29,12 +28,12 @@
 
 @if (Model.Errors.Count > 0)
 {
-    <div class="alert alert-danger py-2"><ul class="mb-0">@foreach (var e in Model.Errors) { <li>@e</li> }</ul></div>
+    <div class="alert alert-danger py-2 d-flex gap-2"><i class="bi bi-exclamation-octagon-fill"></i><ul class="mb-0">@foreach (var e in Model.Errors) { <li>@e</li> }</ul></div>
 }
 
 @if (Model.Lines.Count > 0)
 {
-    <table class="table table-sm" style="max-width:48rem">
+    <table class="table" style="max-width:48rem">
         <thead><tr><th>Account</th><th class="text-end">Debit</th><th class="text-end">Credit</th></tr></thead>
         <tbody>
         @foreach (var l in Model.Lines)
@@ -51,8 +50,8 @@
 
 @if (Model.CanClose)
 {
-    <form asp-action="Close" asp-route-id="@Model.FiscalYearId" method="post" onsubmit="return confirm('Close @Model.FiscalYearName? This locks the whole year and cannot be undone from the screens.');">
+    <form asp-action="Close" asp-route-id="@Model.FiscalYearId" method="post" class="form-actions" onsubmit="return confirm('Close @Model.FiscalYearName? This locks the whole year and cannot be undone from the screens.');">
         <input type="hidden" name="retainedEarningsAccountId" value="@Model.RetainedEarningsAccountId" />
-        <button class="btn btn-danger">Post closing entry and close the year</button>
+        <button class="btn btn-danger"><i class="bi bi-lock"></i> Post closing entry and close the year</button>
     </form>
 }

@@ -8,12 +8,11 @@
     var c = Model.Criteria;
 }
 
-<div class="d-flex align-items-center mb-2">
-    <h5 class="mb-0">Vouchers</h5>
+<div class="page-header"><span class="page-icon"><i class="bi bi-journal-text"></i></span><div><h1 class="page-title">Vouchers</h1><p class="page-subtitle text-muted">Enter, approve and post to the ledger.</p></div>
     @if (canCreate)
     {
-        <div class="dropdown ms-auto">
-            <button class="btn btn-primary btn-sm dropdown-toggle" data-bs-toggle="dropdown">New voucher</button>
+        <div class="page-actions dropdown">
+            <button class="btn btn-primary dropdown-toggle" data-bs-toggle="dropdown"><i class="bi bi-plus-lg"></i> New voucher</button>
             <ul class="dropdown-menu dropdown-menu-end">
                 <li><a class="dropdown-item" asp-action="Create" asp-route-type="Sales">Sales invoice</a></li>
                 <li><a class="dropdown-item" asp-action="Create" asp-route-type="SalesCreditNote">Sales credit note</a></li>
@@ -28,43 +27,42 @@
         </div>
     }
 </div>
-<hr />
 <partial name="_Alerts" />
 
-<form method="get" class="row g-2 mb-3">
-    <div class="col-md-3"><input name="Text" value="@c.Text" class="form-control form-control-sm" placeholder="Search no., reference, narration" /></div>
+<form method="get" class="filter-bar">
+    <div class="input-icon grow"><i class="bi bi-search"></i><input name="Text" value="@c.Text" class="form-control" placeholder="Search no., reference, narration" /></div>
     <div class="col-md-2">
-        <select name="Status" class="form-select form-select-sm" asp-items="Html.GetEnumSelectList<VoucherStatus>()">
+        <select name="Status" class="form-select" asp-items="Html.GetEnumSelectList<VoucherStatus>()">
             <option value="">All statuses</option>
         </select>
     </div>
     <div class="col-md-2">
-        <select name="VoucherType" class="form-select form-select-sm" asp-items="Html.GetEnumSelectList<VoucherType>()">
+        <select name="VoucherType" class="form-select" asp-items="Html.GetEnumSelectList<VoucherType>()">
             <option value="">All types</option>
         </select>
     </div>
-    <div class="col-md-2"><input type="date" name="From" value="@c.From?.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
-    <div class="col-md-2"><input type="date" name="To" value="@c.To?.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
-    <div class="col-md-1"><button class="btn btn-outline-secondary btn-sm w-100">Filter</button></div>
+    <div class="col-md-2"><input type="date" name="From" value="@c.From?.ToString("yyyy-MM-dd")" class="form-control" /></div>
+    <div class="col-md-2"><input type="date" name="To" value="@c.To?.ToString("yyyy-MM-dd")" class="form-control" /></div>
+    <div class="col-md-1"><button class="btn btn-outline-secondary"><i class="bi bi-funnel"></i> Filter</button></div>
 </form>
 
-<table class="table table-sm table-hover align-middle">
+<table class="table table-hover align-middle">
     <thead><tr><th>No.</th><th>Date</th><th>Type</th><th>Reference</th><th>Narration</th><th class="text-end">Amount</th><th>Status</th><th></th></tr></thead>
     <tbody>
     @foreach (var v in Model.Items)
     {
         <tr>
-            <td>@(v.VoucherNo ?? "(draft #" + v.Id + ")")</td>
-            <td>@v.VoucherDate.ToString("yyyy-MM-dd")</td>
-            <td>@v.VoucherType</td>
+            <td><a class="doc-no" asp-action="Details" asp-route-id="@v.Id">@(v.VoucherNo ?? "(draft #" + v.Id + ")")</a></td>
+            <td class="muted-date">@v.VoucherDate.ToString("dd MMM yyyy")</td>
+            <td><span class="badge text-bg-light">@v.VoucherType</span></td>
             <td>@v.Reference</td>
             <td class="text-truncate" style="max-width:20rem">@v.Narration</td>
             <td class="text-end">@v.TotalDebit.ToString("N2")</td>
             <td><span class="badge text-bg-@(v.Status switch { VoucherStatus.Posted => "success", VoucherStatus.Draft => "secondary", VoucherStatus.Rejected or VoucherStatus.Reversed => "danger", _ => "warning" })">@v.Status</span></td>
-            <td><a class="btn btn-warning btn-sm p-1" asp-action="Details" asp-route-id="@v.Id">Open</a></td>
+            <td class="text-end"><a class="btn btn-light border btn-icon-sm" asp-action="Details" asp-route-id="@v.Id" title="Open"><i class="bi bi-eye"></i></a></td>
         </tr>
     }
-    @if (Model.Items.Count == 0) { <tr><td colspan="8" class="text-muted">No vouchers found.</td></tr> }
+    @if (Model.Items.Count == 0) { <tr><td colspan="8" class="empty-state"><i class="bi bi-journal-text"></i>No vouchers found.</td></tr> }
     </tbody>
 </table>
 

@@ -4,29 +4,27 @@
     Layout = "_Layout";
     ViewData["Title"] = "Trial balance";
 }
-<div class="d-flex align-items-center">
-    <h5 class="mb-0">Trial balance</h5>
-    <a class="btn btn-link btn-sm ms-auto" asp-action="Index">All reports</a>
+<div class="page-header"><span class="page-icon"><i class="bi bi-list-columns-reverse"></i></span><div><h1 class="page-title">Trial balance</h1><p class="page-subtitle text-muted">@Model.From.ToString("dd MMM yyyy") to @Model.To.ToString("dd MMM yyyy")</p></div>
+    <div class="page-actions d-print-none"><a class="btn btn-outline-secondary" asp-action="Index"><i class="bi bi-arrow-left"></i> All reports</a></div>
 </div>
-<hr />
-@if (ViewBag.Error is string err) { <div class="alert alert-danger py-2">@err</div> }
+@if (ViewBag.Error is string err) { <div class="alert alert-danger py-2 d-flex gap-2"><i class="bi bi-exclamation-octagon-fill"></i><div>@err</div></div> }
 
-<form method="get" class="row g-2 mb-3 align-items-end">
-    <div class="col-auto"><label class="form-label small mb-0">From</label><input type="date" name="from" value="@Model.From.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
-    <div class="col-auto"><label class="form-label small mb-0">To</label><input type="date" name="to" value="@Model.To.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
-    <div class="col-auto form-check ms-2 mb-1"><input type="checkbox" class="form-check-input" id="hz" name="hideZero" value="true" checked="@Model.HideZero" /><label class="form-check-label small" for="hz">Hide accounts with no activity</label></div>
-    <div class="col-auto"><button class="btn btn-primary btn-sm">Show</button></div>
+<form method="get" class="filter-bar d-print-none">
+    <div class="col-auto"><label class="form-label">From</label><input type="date" name="from" value="@Model.From.ToString("yyyy-MM-dd")" class="form-control" /></div>
+    <div class="col-auto"><label class="form-label">To</label><input type="date" name="to" value="@Model.To.ToString("yyyy-MM-dd")" class="form-control" /></div>
+    <div class="col-auto form-check"><input type="checkbox" class="form-check-input" id="hz" name="hideZero" value="true" checked="@Model.HideZero" /><label class="form-check-label" for="hz">Hide accounts with no activity</label></div>
+    <div class="col-auto"><button class="btn btn-outline-secondary">Show</button></div>
 </form>
 
 @if (Model.Rows.Count > 0)
 {
     @if (Model.IsBalanced)
     {
-        <div class="alert alert-success py-2">Balanced: total debits equal total credits.</div>
+        <div class="alert alert-success py-2"><i class="bi bi-check-circle-fill"></i> Balanced: total debits equal total credits.</div>
     }
     else
     {
-        <div class="alert alert-danger py-2">Not balanced. Opening, movement or closing debits differ from credits. Check the opening balances on the chart of accounts.</div>
+        <div class="alert alert-danger py-2"><i class="bi bi-exclamation-octagon-fill"></i> Not balanced. Opening, movement or closing debits differ from credits. Check the opening balances on the chart of accounts.</div>
     }
     <table class="table table-sm table-hover align-middle">
         <thead>
@@ -45,7 +43,7 @@
             @foreach (var r in grp)
             {
                 <tr class="text-end">
-                    <td class="text-start">@r.Code</td>
+                    <td class="text-start doc-no">@r.Code</td>
                     <td class="text-start"><a asp-action="GeneralLedger" asp-route-accountId="@r.AccountId" asp-route-from="@Model.From.ToString("yyyy-MM-dd")" asp-route-to="@Model.To.ToString("yyyy-MM-dd")">@r.Name</a></td>
                     <td>@ReportFormat.Money(r.OpeningDebit)</td><td>@ReportFormat.Money(r.OpeningCredit)</td>
                     <td>@ReportFormat.Money(r.PeriodDebit)</td><td>@ReportFormat.Money(r.PeriodCredit)</td>
@@ -66,5 +64,5 @@
 }
 else
 {
-    <p class="text-muted">No postings in this period.</p>
+    <div class="empty-state"><i class="bi bi-list-columns-reverse"></i>No postings in this period.</div>
 }

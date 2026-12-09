@@ -5,30 +5,28 @@
     ViewData["Title"] = "Balance sheet";
     var asOf = Model.AsOf.ToString("yyyy-MM-dd");
 }
-<div class="d-flex align-items-center">
-    <h5 class="mb-0">Balance sheet</h5>
-    <a class="btn btn-link btn-sm ms-auto" asp-action="Index">All reports</a>
+<div class="page-header"><span class="page-icon"><i class="bi bi-bank"></i></span><div><h1 class="page-title">Balance sheet</h1><p class="page-subtitle text-muted">As of @Model.AsOf.ToString("dd MMM yyyy")</p></div>
+    <div class="page-actions d-print-none"><a class="btn btn-outline-secondary" asp-action="Index"><i class="bi bi-arrow-left"></i> All reports</a></div>
 </div>
-<hr />
-@if (ViewBag.Error is string err) { <div class="alert alert-danger py-2">@err</div> }
+@if (ViewBag.Error is string err) { <div class="alert alert-danger py-2 d-flex gap-2"><i class="bi bi-exclamation-octagon-fill"></i><div>@err</div></div> }
 
-<form method="get" class="row g-2 mb-3 align-items-end">
-    <div class="col-auto"><label class="form-label small mb-0">As of</label><input type="date" name="asOf" value="@asOf" class="form-control form-control-sm" /></div>
-    <div class="col-auto"><button class="btn btn-primary btn-sm">Show</button></div>
+<form method="get" class="filter-bar d-print-none">
+    <div class="col-auto"><label class="form-label">As of</label><input type="date" name="asOf" value="@asOf" class="form-control" /></div>
+    <div class="col-auto"><button class="btn btn-outline-secondary">Show</button></div>
 </form>
 
 @if (Model.IsBalanced)
 {
-    <div class="alert alert-success py-2">Balanced: assets equal liabilities plus equity.</div>
+    <div class="alert alert-success py-2"><i class="bi bi-check-circle-fill"></i> Balanced: assets equal liabilities plus equity.</div>
 }
 else
 {
-    <div class="alert alert-danger py-2">Not balanced: difference @Model.Difference.ToString("N2"). Check the opening balances on the chart of accounts.</div>
+    <div class="alert alert-danger py-2"><i class="bi bi-exclamation-octagon-fill"></i> Not balanced: difference @Model.Difference.ToString("N2"). Check the opening balances on the chart of accounts.</div>
 }
 
 <div class="row">
     <div class="col-lg-6">
-        <table class="table table-sm align-middle">
+        <table class="table align-middle">
             <tbody>
                 <partial name="_StatementBlock" model="@(("Assets", Model.Assets, asOf))" />
                 <tr class="fw-bold"><td colspan="2" class="text-end">Total assets</td><td class="text-end">@Model.TotalAssets.ToString("N2")</td></tr>
@@ -36,7 +34,7 @@ else
         </table>
     </div>
     <div class="col-lg-6">
-        <table class="table table-sm align-middle">
+        <table class="table align-middle">
             <tbody>
                 <partial name="_StatementBlock" model="@(("Liabilities", Model.Liabilities, asOf))" />
                 <tr class="fw-semibold"><td colspan="2" class="text-end">Total liabilities</td><td class="text-end">@Model.TotalLiabilities.ToString("N2")</td></tr>
