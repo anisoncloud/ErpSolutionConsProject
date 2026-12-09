@@ -1,0 +1,14 @@
+@* A task's workflow status as a badge. Model: the status string. *@
+@model string
+@{
+    var (tone, icon, text) = Model switch
+    {
+        "Backlog" => ("secondary", "bi-inbox", "Backlog"),
+        "InDevelopment" => ("warning", "bi-lightning-charge", "In development"),
+        "ReadyForReview" => ("info", "bi-send", "Ready for review"),
+        "ClientFeedback" => ("danger", "bi-flag", "Client feedback"),
+        "Completed" => ("success", "bi-check2-circle", "Completed"),
+        _ => ("light", "bi-circle", Model)
+    };
+}
+<span class="badge text-bg-@tone"><i class="bi @icon"></i> @text</span>
