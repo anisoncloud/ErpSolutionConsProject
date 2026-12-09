@@ -1,0 +1,42 @@
+@model Erp.Modules.Sales.DTOs.PosSessionReportDto
+@{
+    Layout = "_Slip";
+    ViewData["Title"] = (Model.IsFinal ? "Z report " : "X report ") + Model.Number;
+    string M(decimal v) => v.ToString("N2");
+}
+@if (!string.IsNullOrWhiteSpace((string?)ViewBag.Header)) { <div class="pre">@ViewBag.Header</div><hr /> }
+<h1>@(Model.IsFinal ? "Z REPORT (session closed)" : "X REPORT (so far)")</h1>
+<table>
+    <tr><td>Terminal</td><td class="r">@Model.Terminal @Model.TerminalName</td></tr>
+    <tr><td>Session</td><td class="r">@Model.Number</td></tr>
+    <tr><td>Opened</td><td class="r">@Model.OpenedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm") @Model.OpenedBy</td></tr>
+    @if (Model.ClosedAt != null) { <tr><td>Closed</td><td class="r">@Model.ClosedAt?.ToLocalTime().ToString("yyyy-MM-dd HH:mm") @Model.ClosedBy</td></tr> }
+    <tr><td>Printed</td><td class="r">@Model.PrintedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td></tr>
+</table>
+<hr />
+<table>
+    <tr><td>Sales (@Model.Sales)</td><td class="r">@M(Model.SalesTotal)</td></tr>
+    <tr><td>Returns (@Model.Returns)</td><td class="r">-@M(Model.ReturnsTotal)</td></tr>
+    <tr class="big"><td>Net sales</td><td class="r">@M(Model.NetTotal)</td></tr>
+    <tr><td>Discounts given</td><td class="r">@M(Model.Discounts)</td></tr>
+    <tr><td>On credit</td><td class="r">@M(Model.CreditSales)</td></tr>
+    @if (Model.Flagged > 0) { <tr><td>Flagged for review</td><td class="r">@Model.Flagged</td></tr> }
+</table>
+<hr />
+<table>
+    <tr><td>VAT rate</td><td class="r">Net</td><td class="r">VAT</td></tr>
+    @foreach (var v in Model.VatByRate) { <tr><td>@v.RatePercent.ToString("0.##")%</td><td class="r">@M(v.Net)</td><td class="r">@M(v.Vat)</td></tr> }
+</table>
+<hr />
+<table>
+    <tr><td>Opening float</td><td class="r" colspan="2">@M(Model.OpeningFloat)</td></tr>
+    @foreach (var m in Model.Methods)
+    {
+        <tr><td colspan="3"><b>@Erp.Modules.Sales.Entities.PosText.Of(m.Method)</b></td></tr>
+        <tr><td>&nbsp;taken</td><td class="r" colspan="2">@M(m.Takings)</td></tr>
+        @if (m.Refunds != 0) { <tr><td>&nbsp;refunded</td><td class="r" colspan="2">-@M(m.Refunds)</td></tr> }
+        <tr><td>&nbsp;expected</td><td class="r" colspan="2">@M(m.Expected)</td></tr>
+        @if (m.Counted != null) { <tr><td>&nbsp;counted</td><td class="r" colspan="2">@M(m.Counted.Value)</td></tr><tr><td>&nbsp;over/short</td><td class="r" colspan="2">@M(m.Difference!.Value)</td></tr> }
+    }
+    @if (Model.Difference != null) { <tr class="big"><td>Over/short</td><td class="r" colspan="2">@M(Model.Difference.Value)</td></tr> }
+</table>

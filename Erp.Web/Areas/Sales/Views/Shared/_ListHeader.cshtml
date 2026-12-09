@@ -1,0 +1,11 @@
+@* A list page's header. ViewData: Title, Icon, Subtitle; the actions come from the "PageActions" section of the page, passed as Model. *@
+@model Microsoft.AspNetCore.Html.IHtmlContent?
+<div class="page-header">
+    @if (ViewData["Icon"] is string icon) { <span class="page-icon"><i class="bi @icon"></i></span> }
+    <div>
+        <h1 class="page-title">@ViewData["Title"]</h1>
+        @if (ViewData["Subtitle"] is string sub) { <p class="page-subtitle text-muted">@sub</p> }
+    </div>
+    @if (Model is not null) { <div class="page-actions">@Model</div> }
+</div>
+<partial name="_Alerts" />

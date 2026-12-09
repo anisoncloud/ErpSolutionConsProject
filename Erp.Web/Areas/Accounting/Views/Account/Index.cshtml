@@ -6,24 +6,22 @@
     var canManage = (await Auth.AuthorizeAsync(User, Erp.Modules.Accounting.Security.AccountingPermissions.AccountManage)).Succeeded;
 }
 
-<div class="d-flex align-items-center mb-2">
-    <h5 class="mb-0">Chart of Accounts</h5>
-    <div class="ms-auto d-flex gap-2">
-        <a class="btn btn-outline-secondary btn-sm" asp-action="Export">Export CSV</a>
+<div class="page-header"><span class="page-icon"><i class="bi bi-list-nested"></i></span><div><h1 class="page-title">Chart of Accounts</h1><p class="page-subtitle text-muted">Groups roll up; postings go to the accounts under them.</p></div>
+    <div class="page-actions">
+        <a class="btn btn-outline-secondary" asp-action="Export"><i class="bi bi-download"></i> Export CSV</a>
         @if (canManage)
         {
             @if (Model.All(a => a.Level == 1))
             {
                 <form asp-action="LoadTemplate" method="post" class="d-inline" onsubmit="return confirm('Load the standard Bangladesh chart of accounts?');">
-                    <button class="btn btn-outline-primary btn-sm">Load standard chart</button>
+                    <button class="btn btn-outline-primary"><i class="bi bi-magic"></i> Load standard chart</button>
                 </form>
             }
-            <a class="btn btn-outline-secondary btn-sm" asp-action="Import">Import CSV</a>
-            <a class="btn btn-primary btn-sm" asp-action="Create">New account</a>
+            <a class="btn btn-outline-secondary" asp-action="Import"><i class="bi bi-upload"></i> Import CSV</a>
+            <a class="btn btn-primary" asp-action="Create"><i class="bi bi-plus-lg"></i> New account</a>
         }
     </div>
 </div>
-<hr />
 <partial name="_Alerts" />
 
 <table class="table table-sm table-hover align-middle">
@@ -33,39 +31,39 @@
     <tbody>
     @foreach (var a in Model)
     {
-        <tr class="@(a.IsActive ? "" : "text-muted")">
-            <td class="text-nowrap">@a.Code</td>
+        <tr class="@(a.IsActive ? "" : "row-muted")">
+            <td class="text-nowrap doc-no">@a.Code</td>
             <td style="padding-left:@((a.Level - 1) * 1.5 + 0.5)rem" class="@(a.IsGroup ? "fw-semibold" : "")">
-                @a.Name @if (!string.IsNullOrEmpty(a.NameBn)) { <span class="text-muted small">(@a.NameBn)</span> }
+                @if (a.IsGroup) { <i class="bi bi-folder2 text-muted me-1"></i> } @a.Name @if (!string.IsNullOrEmpty(a.NameBn)) { <span class="text-muted small">(@a.NameBn)</span> }
             </td>
             <td>@a.AccountType</td>
             <td>@a.NormalBalance</td>
             <td>
-                @(a.IsGroup ? "Group" : "Posting")
+                <span class="text-muted small">@(a.IsGroup ? "Group" : "Posting")</span>
                 @if (a.IsBankAccount) { <span class="badge text-bg-info">Bank</span> }
                 @if (a.IsCashAccount) { <span class="badge text-bg-info">Cash</span> }
-                @if (a.IsControlAccount) { <span class="badge text-bg-secondary">Control</span> }
+                @if (a.IsControlAccount) { <span class="badge text-bg-warning">Control</span> }
             </td>
             <td class="text-end">@(a.OpeningBalance == 0 ? "" : a.OpeningBalance.ToString("N2"))</td>
-            <td>@(a.IsActive ? "Active" : "Inactive")</td>
+            <td>@if (a.IsActive) { <span class="badge text-bg-success">Active</span> } else { <span class="badge text-bg-light">Inactive</span> }</td>
             <td class="text-end text-nowrap">
             @if (canManage)
             {
                 @if (a.IsGroup && a.IsActive)
                 {
-                    <a class="btn btn-outline-primary btn-sm p-1" asp-action="Create" asp-route-parentId="@a.Id">+ Child</a>
+                    <a class="btn btn-light border btn-icon-sm" asp-action="Create" asp-route-parentId="@a.Id" title="New child account"><i class="bi bi-plus-lg"></i></a>
                 }
-                <a class="btn btn-warning btn-sm p-1" asp-action="Edit" asp-route-id="@a.Id">Edit</a>
+                <a class="btn btn-light border btn-icon-sm" asp-action="Edit" asp-route-id="@a.Id" title="Edit"><i class="bi bi-pencil"></i></a>
                 @if (!a.IsSystem)
                 {
                     <form asp-action="@(a.IsActive ? "Deactivate" : "Activate")" asp-route-id="@a.Id" method="post" class="d-inline">
-                        <button class="btn btn-outline-secondary btn-sm p-1">@(a.IsActive ? "Deactivate" : "Activate")</button>
+                        <button class="btn btn-light border btn-icon-sm" title="@(a.IsActive ? "Deactivate" : "Activate")"><i class="bi @(a.IsActive ? "bi-pause-circle" : "bi-play-circle")"></i></button>
                     </form>
                     @if (!a.HasPostings)
                     {
                         <form asp-action="Delete" asp-route-id="@a.Id" method="post" class="d-inline"
                               onsubmit="return confirm('Delete @a.Code?');">
-                            <button class="btn btn-outline-danger btn-sm p-1">Delete</button>
+                            <button class="btn btn-light border btn-icon-sm text-danger" title="Delete"><i class="bi bi-trash"></i></button>
                         </form>
                     }
                 }
@@ -73,5 +71,6 @@
             </td>
         </tr>
     }
+    @if (Model.Count == 0) { <tr><td colspan="8" class="empty-state"><i class="bi bi-list-nested"></i>No accounts yet. Load the standard chart or create the first account.</td></tr> }
     </tbody>
 </table>

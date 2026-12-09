@@ -1,0 +1,35 @@
+@model List<Erp.Modules.Sales.DTOs.PosSessionListDto>
+@using Erp.Modules.Sales.Entities
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "POS sessions";
+    ViewData["Icon"] = "bi-clock-history";
+    ViewData["Subtitle"] = "A session runs from opening the drawer with a float to the closing count. Closed sessions are sent to Accounting.";
+    var status = (PosSessionStatus?)ViewBag.Status;
+}
+<partial name="_ListHeader" model="null" />
+<form method="get" class="filter-bar">
+    <select name="status" class="form-select">
+        <option value="">Any status</option>
+        @foreach (var s in Enum.GetValues<PosSessionStatus>()) { <option value="@s" selected="@(s == status)">@s</option> }
+    </select>
+    <button class="btn btn-outline-secondary">Filter</button>
+</form>
+<table class="table table-hover align-middle">
+    <thead><tr><th>Number</th><th>Terminal</th><th>Opened</th><th>By</th><th>Closed</th><th>Status</th><th class="text-end">Over / short</th></tr></thead>
+    <tbody>
+    @foreach (var s in Model)
+    {
+        <tr>
+            <td><a class="doc-no" asp-action="Details" asp-route-id="@s.Id">@s.Number</a></td>
+            <td>@s.Terminal</td>
+            <td class="muted-date">@s.OpenedAt.ToLocalTime().ToString("dd MMM yyyy HH:mm")</td>
+            <td>@s.OpenedBy</td>
+            <td class="muted-date">@s.ClosedAt?.ToLocalTime().ToString("dd MMM yyyy HH:mm")</td>
+            <td><span class="badge text-bg-light">@s.Status</span></td>
+            <td class="text-end fw-semibold @(s.Difference < 0 ? "text-danger" : s.Difference > 0 ? "text-success" : "")">@(s.Status == "Closed" ? s.Difference.ToString("N2") : "")</td>
+        </tr>
+    }
+    @if (Model.Count == 0) { <tr><td colspan="7" class="empty-state"><i class="bi bi-clock-history"></i>No sessions yet.</td></tr> }
+    </tbody>
+</table>

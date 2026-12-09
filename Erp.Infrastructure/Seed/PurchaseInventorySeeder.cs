@@ -11,13 +11,13 @@ namespace Erp.Infrastructure.Seed
 {
     public static class PurchaseInventorySeeder
     {
-        /// <summary>Idempotent: grants permissions to roles, and seeds common units and one root category on an empty catalog.</summary>
+        /// <summary>Idempotent: grants permissions to roles, and seeds common units, one root category and one warehouse when there are none.</summary>
         public static async Task SeedAsync(IServiceProvider services)
         {
             var roles = services.GetRequiredService<RoleManager<ApplicationRole>>();
             var db = services.GetRequiredService<AppDbContext>();
 
-            await GrantAsync(roles, "Admin", PurchaseInventoryPermissions.All);
+            await GrantAsync(roles, "Admin", PurchaseInventoryPermissions.AdminDefaults);
 
             if (!await db.Set<UnitOfMeasure>().AnyAsync())
             {
@@ -26,6 +26,8 @@ namespace Erp.Infrastructure.Seed
             }
             if (!await db.Set<ProductCategory>().AnyAsync())
                 db.Set<ProductCategory>().Add(new ProductCategory { Code = "GENERAL", Name = "General", CreatedBy = "seed" });
+            if (!await db.Set<Warehouse>().AnyAsync())
+                db.Set<Warehouse>().Add(new Warehouse { Code = "MAIN", Name = "Main warehouse", CreatedBy = "seed" });
             await db.SaveChangesAsync();
         }
 

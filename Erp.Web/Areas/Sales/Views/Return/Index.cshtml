@@ -1,0 +1,9 @@
+@model List<Erp.Modules.Sales.DTOs.CreditListItemDto>
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Sales returns";
+    ViewData["Icon"] = "bi-arrow-return-left";
+    ViewData["Subtitle"] = "Goods coming back. Start a return from a posted invoice (\"Goods returned\"); approving it puts the goods back and makes its credit note.";
+}
+<partial name="_ListHeader" model="null" />
+<partial name="_CreditList" model="Model" view-data='new ViewDataDictionary(ViewData) { ["IsReturn"] = true }' />

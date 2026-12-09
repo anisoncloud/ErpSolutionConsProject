@@ -4,25 +4,26 @@
     Layout = "_Layout";
     ViewData["Title"] = "Tax register";
 }
-<h5>Tax register <small class="text-muted">@Model.From.ToString("dd-MMM-yyyy") to @Model.To.ToString("dd-MMM-yyyy")</small></h5>
-<form method="get" class="d-flex gap-2 mb-2">
-    <input type="date" name="from" class="form-control form-control-sm" style="width:auto" value="@Model.From.ToString("yyyy-MM-dd")" />
-    <input type="date" name="to" class="form-control form-control-sm" style="width:auto" value="@Model.To.ToString("yyyy-MM-dd")" />
-    <select name="kind" class="form-select form-select-sm" style="width:auto" asp-items="Html.GetEnumSelectList<TaxKind>()"><option value="">All kinds</option></select>
-    <button class="btn btn-sm btn-primary">Show</button>
-    <a class="btn btn-sm btn-outline-secondary" asp-action="RegisterCsv" asp-route-from="@Model.From.ToString("yyyy-MM-dd")" asp-route-to="@Model.To.ToString("yyyy-MM-dd")" asp-route-kind="@Model.Kind">Export CSV</a>
+<div class="page-header"><span class="page-icon"><i class="bi bi-journal-bookmark"></i></span><div><h1 class="page-title">Tax register</h1><p class="page-subtitle text-muted">@Model.From.ToString("dd MMM yyyy") to @Model.To.ToString("dd MMM yyyy")</p></div>
+    <div class="page-actions"><a class="btn btn-outline-secondary" asp-action="RegisterCsv" asp-route-from="@Model.From.ToString("yyyy-MM-dd")" asp-route-to="@Model.To.ToString("yyyy-MM-dd")" asp-route-kind="@Model.Kind"><i class="bi bi-filetype-csv"></i> Export CSV</a></div>
+</div>
+<form method="get" class="filter-bar">
+    <div class="col-auto"><label class="form-label">From</label><input type="date" name="from" class="form-control" value="@Model.From.ToString("yyyy-MM-dd")" /></div>
+    <div class="col-auto"><label class="form-label">To</label><input type="date" name="to" class="form-control" value="@Model.To.ToString("yyyy-MM-dd")" /></div>
+    <div class="col-auto"><select name="kind" class="form-select" asp-items="Html.GetEnumSelectList<TaxKind>()"><option value="">All kinds</option></select></div>
+    <div class="col-auto"><button class="btn btn-outline-secondary">Show</button></div>
 </form>
-<div class="alert alert-warning py-2 small">Generic layout of the data a Mushak-style sales/purchase register and a deduction register need. It is not an official form: verify against current NBR rules before filing. Credit/debit notes appear as negative amounts.</div>
-<table class="table table-sm align-middle">
+<div class="alert alert-warning py-2 small d-flex gap-2"><i class="bi bi-exclamation-triangle-fill"></i><div>Generic layout of the data a Mushak-style sales/purchase register and a deduction register need. It is not an official form: verify against current NBR rules before filing. Credit/debit notes appear as negative amounts.</div></div>
+<table class="table table-hover align-middle">
     <thead><tr><th>Date</th><th>Voucher</th><th>Invoice/Ref</th><th>Party</th><th>TIN</th><th>BIN</th><th>Code</th><th class="text-end">Rate %</th><th class="text-end">Taxable</th><th class="text-end">Tax</th></tr></thead>
     <tbody>
     @foreach (var r in Model.Rows)
     {
-        <tr><td>@r.Date.ToString("dd-MMM-yyyy")</td><td><a asp-controller="Voucher" asp-action="Details" asp-route-id="@r.VoucherId">@r.VoucherNo</a></td>
-            <td>@r.Reference</td><td>@r.PartyName</td><td>@r.PartyTin</td><td>@r.PartyBin</td><td>@r.TaxCode</td>
+        <tr><td class="muted-date">@r.Date.ToString("dd MMM yyyy")</td><td><a class="doc-no" asp-controller="Voucher" asp-action="Details" asp-route-id="@r.VoucherId">@r.VoucherNo</a></td>
+            <td>@r.Reference</td><td>@r.PartyName</td><td>@r.PartyTin</td><td>@r.PartyBin</td><td><span class="badge text-bg-light">@r.TaxCode</span></td>
             <td class="text-end">@r.Rate.ToString("0.####")</td><td class="text-end">@r.Base.ToString("N2")</td><td class="text-end">@r.Tax.ToString("N2")</td></tr>
     }
-    @if (Model.Rows.Count == 0) { <tr><td colspan="10" class="text-muted">No tax lines in this period.</td></tr> }
+    @if (Model.Rows.Count == 0) { <tr><td colspan="10" class="empty-state"><i class="bi bi-journal-bookmark"></i>No tax lines in this period.</td></tr> }
     </tbody>
     <tfoot class="fw-semibold"><tr><td colspan="8">Total</td><td class="text-end">@Model.TotalBase.ToString("N2")</td><td class="text-end">@Model.TotalTax.ToString("N2")</td></tr></tfoot>
 </table>

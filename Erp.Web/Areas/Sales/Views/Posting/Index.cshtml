@@ -1,0 +1,76 @@
+@model List<Erp.Modules.Sales.DTOs.SalesPostingDto>
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Send to Accounting";
+    var all = (bool)ViewBag.All;
+    var available = (bool)ViewBag.Available;
+    var notSent = Model.Count(r => !r.Sent && r.WaitingFor == null);
+    var waiting = Model.Count(r => !r.Sent && r.WaitingFor != null);
+}
+<div class="page-header">
+    <span class="page-icon"><i class="bi bi-send"></i></span>
+    <div>
+        <h1 class="page-title">Send to Accounting</h1>
+        <p class="page-subtitle text-muted">Sales entries become <b>draft</b> vouchers in Accounting; nothing reaches the ledger until Accounting approves and posts them. Sending is safe to repeat.</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-outline-secondary" asp-controller="Settings" asp-action="Index"><i class="bi bi-gear"></i> Sales accounts</a>
+        <a class="btn btn-outline-secondary" asp-action="Index" asp-route-all="@(!all)"><i class="bi @(all ? "bi-funnel" : "bi-list-ul")"></i> @(all ? "Only not sent" : "Show sent too")</a>
+        @if (available && notSent > 0)
+        {
+            <form asp-action="SendAll" method="post" onsubmit="return confirm('Create a draft voucher for every entry not sent yet?')"><button class="btn btn-primary"><i class="bi bi-send-fill"></i> Send all (@notSent)</button></form>
+        }
+    </div>
+</div>
+<partial name="_Alerts" />
+@if (!available) { <div class="alert alert-warning">Accounting is not available.</div> }
+<div class="d-flex flex-wrap gap-2 mb-3">
+    <span class="badge text-bg-primary fs-6 fw-semibold">@notSent ready to send</span>
+    @if (waiting > 0) { <span class="badge text-bg-warning fs-6 fw-semibold">@waiting waiting for Accounting</span> }
+</div>
+<details class="mb-3 small text-muted">
+    <summary class="mb-1">What is sent</summary>
+    Posted invoices become draft <b>sales vouchers</b>: the customer's receivable, income (goods and services to their own accounts) and output VAT exactly as the invoice charged it.
+    The cost of delivered goods (and of reversed deliveries), and cost corrections for goods sold below zero, become draft journal vouchers: cost of goods sold against Purchase &amp; Inventory's inventory account, dated when the stock moved.
+    Customer receipts become draft <b>receipt vouchers</b>, unmatched; each match of a receipt to an invoice is its own entry, sent once Accounting has posted both.
+    A closed till session becomes one sales voucher for its cash sales, a receipt per payment method, a credit note for refunds, a cost journal and a cash over/short journal.
+</details>
+<table class="table table-hover align-middle">
+    <thead><tr><th>Date</th><th>Document</th><th>What happened</th><th class="text-end">Value</th><th>In Accounting</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var r in Model)
+    {
+        <tr>
+            <td class="muted-date">@r.Date.ToString("dd MMM yyyy")</td>
+            <td>@if (string.IsNullOrEmpty(r.Controller)) { <span class="doc-no">@r.DocumentNumber</span> } else { <a class="doc-no" asp-controller="@r.Controller" asp-action="Details" asp-route-id="@r.DocumentId">@r.DocumentNumber</a> }</td>
+            <td>@r.Description</td>
+            <td class="text-end fw-semibold">@r.Amount.ToString("N2")</td>
+            <td>
+                @if (r.Matched)
+                {
+                    <span class="badge text-bg-success"><i class="bi bi-link-45deg"></i> Matched</span>
+                }
+                else if (r.WaitingFor != null)
+                {
+                    <span class="badge text-bg-warning" title="@r.WaitingFor"><i class="bi bi-hourglass-split"></i> Waiting</span> <span class="small text-muted">@r.WaitingFor</span>
+                }
+                else if (r.VoucherId == null)
+                {
+                    <span class="badge text-bg-light">Not sent</span>
+                }
+                else
+                {
+                    <a asp-area="Accounting" asp-controller="Voucher" asp-action="Details" asp-route-id="@r.VoucherId">@(r.VoucherNo ?? "Voucher")</a> <span class="badge text-bg-secondary">@r.VoucherStatus</span>
+                }
+            </td>
+            <td class="text-end">
+                @if (available && !r.Sent && r.WaitingFor == null)
+                {
+                    <form asp-action="Send" method="post"><input type="hidden" name="key" value="@r.Key" /><button class="btn btn-outline-primary btn-sm"><i class="bi bi-send"></i> Send</button></form>
+                }
+            </td>
+        </tr>
+    }
+    @if (Model.Count == 0) { <tr><td colspan="6" class="empty-state"><i class="bi bi-check2-circle"></i>@(all ? "Nothing with a value has happened yet." : "Everything has been sent.")</td></tr> }
+    </tbody>
+</table>

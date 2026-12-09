@@ -1,0 +1,33 @@
+@model Erp.Modules.Sales.DTOs.ReceiptMatchFormDto
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Match an advance";
+}
+<div class="page-header"><div><h1 class="page-title">Match @Model.ReceiptNumber to invoices <span class="text-muted fw-normal fs-6">@Model.CustomerName</span></h1><p class="page-subtitle text-muted">Advance left: @Model.Unallocated.ToString("N2"). The amounts suggested pay the oldest due invoices first; change them as needed. Matches are applied today.</p></div></div>
+<partial name="_Alerts" />
+<form method="post" asp-action="Match" asp-route-id="@Model.ReceiptId" style="max-width:52rem">
+    <table class="table table-sm align-middle">
+        <thead><tr><th>Invoice</th><th>Date</th><th>Due</th><th class="text-end">Total</th><th class="text-end">Unpaid</th><th style="width:9rem">Pay now</th></tr></thead>
+        <tbody>
+        @for (var i = 0; i < Model.Matches.Count; i++)
+        {
+            var m = Model.Matches[i];
+            <tr>
+                <td><a asp-controller="Invoice" asp-action="Details" asp-route-id="@m.InvoiceId" target="_blank">@m.InvoiceNumber</a></td>
+                <td>@m.InvoiceDate.ToString("yyyy-MM-dd")</td>
+                <td class="@(m.DueDate < DateTime.Today ? "text-danger" : "")">@m.DueDate.ToString("yyyy-MM-dd")</td>
+                <td class="text-end">@m.Total.ToString("N2")</td>
+                <td class="text-end">@m.Unpaid.ToString("N2")</td>
+                <td>
+                    <input type="hidden" name="Matches[@i].InvoiceId" value="@m.InvoiceId" />
+                    <input name="Matches[@i].Amount" value="@m.Amount.ToString("0.##")" class="form-control form-control-sm text-end" />
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+    <div class="d-flex gap-2">
+        <button class="btn btn-primary">Match</button>
+        <a class="btn btn-outline-secondary" asp-action="Details" asp-route-id="@Model.ReceiptId">Cancel</a>
+    </div>
+</form>

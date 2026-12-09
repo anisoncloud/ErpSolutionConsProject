@@ -15,7 +15,7 @@ namespace Erp.Modules.Accounting.Services
             _uow.Parties.Query().AsNoTracking().Where(p => p.Kind == PartyKind.Supplier && !p.IsDeleted);
 
         private static SupplierLookupDto Map(Entities.Party p) =>
-            new(p.Id, p.Code, p.Name, p.ContactPerson, p.Phone, p.Email, p.PaymentTermsDays, p.IsActive);
+            new(p.Id, p.Code, p.Name, p.ContactPerson, p.Phone, p.Email, p.PaymentTermsDays, p.IsActive, p.Address, p.Tin, p.Bin, p.PurchaseSupplierId);
 
         public async Task<SupplierLookupDto?> GetByIdAsync(int supplierId, CancellationToken ct = default)
         {

@@ -1,0 +1,45 @@
+@model List<Erp.Modules.Sales.DTOs.PosTerminalListDto>
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "POS terminals";
+}
+<div class="page-header">
+    <span class="page-icon"><i class="bi bi-display"></i></span>
+    <div>
+        <h1 class="page-title">POS terminals</h1>
+        <p class="page-subtitle text-muted">A terminal is used from one device. To link a device, open the till on it while signed in as someone who manages terminals, and choose the terminal there.</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-outline-secondary" asp-controller="Pos" asp-action="Index" target="_blank"><i class="bi bi-shop"></i> Open the till</a>
+        <a class="btn btn-primary" asp-action="Create"><i class="bi bi-plus-lg"></i> New terminal</a>
+    </div>
+</div>
+<partial name="_Alerts" />
+<table class="table table-hover align-middle">
+    <thead><tr><th>Terminal</th><th>Warehouse</th><th>Receipt prefix</th><th>Device</th><th>Open session</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var t in Model)
+    {
+        <tr class="@(t.IsActive ? "" : "row-muted")">
+            <td><a class="fw-semibold" asp-action="Edit" asp-route-id="@t.Id">@t.Code</a><div class="small text-muted">@t.Name</div></td>
+            <td>@t.Warehouse</td>
+            <td><code class="text-body">@t.ReceiptPrefix</code></td>
+            <td class="small">
+                @if (t.DeviceId is null) { <span class="text-muted"><i class="bi bi-link-45deg"></i> not linked</span> }
+                else { <span class="text-success"><i class="bi bi-check-circle-fill"></i></span> <code>@t.DeviceId[..Math.Min(8, t.DeviceId.Length)]…</code><div class="text-muted">by @t.DeviceLinkedBy, @t.DeviceLinkedAt?.ToLocalTime().ToString("dd MMM yyyy")</div> }
+            </td>
+            <td>@if (t.OpenSession is not null) { <span class="badge text-bg-warning">@t.OpenSession</span> }</td>
+            <td><span class="badge @(t.IsActive ? "text-bg-success" : "text-bg-secondary")">@(t.IsActive ? "Active" : "Inactive")</span></td>
+            <td class="text-end">
+                @if (t.DeviceId is not null)
+                {
+                    <form asp-action="Unlink" asp-route-id="@t.Id" method="post" onsubmit="return confirm('Unlink the device from @t.Code?')">
+                        <button class="btn btn-outline-danger btn-sm"><i class="bi bi-x-lg"></i> Unlink device</button>
+                    </form>
+                }
+            </td>
+        </tr>
+    }
+    @if (Model.Count == 0) { <tr><td colspan="7" class="empty-state"><i class="bi bi-display"></i>No terminals yet.</td></tr> }
+    </tbody>
+</table>

@@ -28,6 +28,8 @@ The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The so
 - Audit: no hash chain (viewer, CSV export, DB append-only trigger and correlation id are done).
 - Opening balances are stored on the account only; no opening-balance voucher yet.
 - Services and repositories have no tests (only domain entity tests).
+- The Bangladesh chart template has no goods-received-not-invoiced account (needed by Purchase & Inventory).
+- Suppliers made from purchase orders: a supplier made by hand in Accounting is not matched by name, so buying from it through Purchase & Inventory creates a second party unless it was imported into the directory first. The Party screen does not show the directory link.
 
 ## Planned slices (vertical, compiling and green after each)
 1. **Voucher core**: `Voucher`, `VoucherLine`, `VoucherSequence`, `LedgerEntry`, `ApprovalRecord`; double-entry/balance invariants in the aggregate; Journal voucher type first; sequential gap-free numbering.
@@ -40,6 +42,72 @@ The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The so
 8. **Year-end closing**, audit viewer, integration events/contracts, seed templates, README, remaining tests.
 
 ## Change log (newest first)
+
+### 2026-12-09 (UI refresh: Accounting pages, branch `ui-refresh`)
+- The look changed, nothing else: no behaviour, routes, form field names or script element ids changed, and there is no migration.
+- List, report and setup pages:
+  - a page header with an icon, a help line and the actions on the right;
+  - a filter bar instead of the small inline forms;
+  - bold voucher, account and cheque numbers and `dd MMM yyyy` dates;
+  - status, kind and type values shown as badges;
+  - empty states with an icon;
+  - Edit, Open, Deactivate and Delete as icon buttons instead of yellow and outline ones.
+- Reports keep an "All reports" button in the header. The report index lists each report with an icon. Balanced and not-balanced banners get icons.
+- Details pages (voucher, post preview, party statement, fiscal year, year close, bank statements, match workbench, reconciliation):
+  - a title row with a status badge and the actions;
+  - the facts in a soft panel (voucher, preview, statement, audit row);
+  - section titles with icons;
+  - icons on Submit, Approve, Reject, Post, Reverse, Match, Reconcile, Lock and similar buttons.
+- Forms (vouchers, account, party, tax code, bank account, CSV import): a page header, section titles, and an action bar with Save/Cancel. The remove-line icon in voucher forms has `pe-none`, so clicks still reach the button that the `remove-row` script checks.
+- `Shared/_Alerts` shows icons and the Warning message, as in Sales and Purchase & Inventory.
+- Commit `edd5fcf`.
+
+### 2026-12-07 (for Sales slice 6: credit notes)
+- Contract (`ISalesPostingGateway`): `CreateDraftSalesCreditNoteAsync(SalesInvoiceVoucherRequest)`, a draft **SalesCreditNote** voucher with VAT as Sales credited it (per code, at the invoice's rates), locked to Sales, idempotent by `CN:{id}`. The gateway builds invoices and credit notes through one method (`PartyDocumentAsync`), differing only in the voucher type.
+- `SalesMatchRequest.ReceiptSourceKey` renamed `CreditSourceKey`: a match's credit side is now a receipt or a credit note (`CMATCH:{id}`).
+- No schema change in Accounting.
+- Gaps: the credit-note call has no service-level test (no DB fixture in this project), as for the invoice call.
+- Tests: no new Accounting tests; 242 pass. Commit `81e160f` (branch `sales-pos-spec`).
+
+### 2026-12-07 (for Sales slice 5c: customer receipts and their matches)
+- Contract (`ISalesPostingGateway`): `CreateDraftCustomerReceiptAsync(SalesReceiptVoucherRequest)` (draft **Receipt** voucher with the customer party and the chosen cash/bank account, unmatched, idempotent by source key `RCV:{id}`); `MatchAsync(SalesMatchRequest)` (matches a posted receipt to a posted invoice, found by their source keys, as an applied `Allocation`, idempotent by `MATCH:{id}`; needs `VoucherPost`, like a manual match); `FindMatchesAsync`; `ListCashAccountsAsync` (active postable cash and bank accounts). Implemented by `SalesAccountingGateway`.
+- `Allocation.SourceModule` / `SourceKey` + `SetSource` (unique per company when set, not counting deleted rows).
+- `Voucher.TaxAsCharged` renamed `LockedToSource` (`LockToSource()`), now also set on Sales receipts; `VoucherSaveDto.LockToSource` lets a gateway ask for it. Such a voucher cannot be edited in Accounting (delete the draft and send again from its module).
+- Migration `20261207082044_AddSalesReceipts` (renames the column, adds the allocation source columns and index, with the Sales receipt tables). Applied to the local database, as are the earlier Sales migrations (`AddSalesCustomerDirectory`, `AddSalesInvoices`), confirmed with `dotnet ef migrations list`.
+- Gaps: an Accounting user can still reverse a posted Sales receipt or invoice voucher (after removing its matches by reversal); Sales is not told. `MatchAsync` has no service-level test (no DB fixture in this project).
+- Tests: `AllocationTests` +1 (a match's source is set once). 242 Accounting tests pass. Commit `2bcdd32` (branch `sales-pos-spec`).
+
+### 2026-12-07 (for Sales slice 5b: sales invoices with VAT as charged)
+- Contract: `ISalesPostingGateway.CreateDraftSalesInvoiceAsync(SalesInvoiceVoucherRequest)` with `SalesInvoiceVoucherLine` (income account code, net, VAT code) and `SalesInvoiceVat` (code, base, amount, rate used), in `Erp.Core/Contracts/Accounting/SalesAccountingContracts.cs`.
+- `SalesAccountingGateway` implements it (now optionally takes `IVoucherService`): a draft **Sales** voucher for the customer party (Dr receivable for the gross, Cr income per line, Cr output VAT per code), source module `Sales`, key `INV:{id}`, idempotent; saved and given its source key in one transaction. Rejections come back as `AccountingRejectedException`.
+- `TaxCalculator.Charged` (pure): VAT given by another module. The codes are checked as usual (active, effective, mapped, output VAT on a sale); every code on the lines needs exactly one entry whose base is the net of its lines; amount ≥ 0; rate 0–100. The amount is taken as given. `TaxResult` gained an optional `Rate`, so the tax line shows the rate actually charged (custom VAT) in its narration and `TaxRate`.
+- `VoucherSaveDto.ChargedTaxes` (`ChargedTaxDto`): when set, `VoucherService.SaveDraftAsync` uses `TaxCalculator.Charged` instead of `Compute` (no withholding allowed with it) and marks the voucher.
+- `Voucher.TaxAsCharged` (+ `MarkTaxAsCharged`): such a voucher cannot be edited in Accounting (`UpdateDraft` refuses; the detail DTO reports it not editable). To change it, delete the draft and send it again from Sales. It is submitted, approved, posted and reversed like any sales voucher, and creates the customer's open item as usual.
+- Migration `20261207080330_AddSalesInvoices` (adds `acc.Voucher.TaxAsCharged`, default 0, with the Sales invoice tables). **Not yet applied.**
+- Tests: `TaxTests` +3 (VAT as charged with its own rate, coverage and base checks, a VAT-as-charged voucher cannot be edited). 241 Accounting tests pass. The gateway itself has no service-level test (no DB fixture in this project). Commit `f0cd2c7` (branch `sales-pos-spec`).
+
+### 2026-12-07 (for the Sales module: gateway, customer parties, journals)
+Catch-up entry: these Accounting changes were made with Sales slices 1, 2 and 5a (branch `sales-pos-spec`) and are described in full in `Erp.Modules.Sales-Progress.md`.
+- Slice 1 (commit `5aebec6`): contract `ISalesAccountingGateway` in `Erp.Core/Contracts/Accounting/SalesAccountingContracts.cs` (postable accounts; active output VAT codes with a ledger account), implemented by `Services/SalesAccountingGateway.cs`.
+- Slice 2 (commit `e0f1a67`): `Party.SalesCustomerId` + `LinkSalesCustomer` (unique per company and kind when set; migration `AddSalesCustomerDirectory`); contract `ISalesCustomerPartyService` implemented by `Services/SalesCustomerPartyService.cs`: a Sales directory customer becomes an Accounting customer party on its first approved order (links the unlinked CRM party of the same company, or creates one on `DefaultReceivableControlAccountCode` / the only receivable control account); opens no transaction; audited `SalesCreate`, `SalesLink`, `SalesUpdate`.
+- Slice 5a (commit `9d65e2a`): contract `ISalesPostingGateway` (draft journals through `IAccountingIntegrationService`, find by source key), also implemented by `SalesAccountingGateway` (now optionally takes `IAccountingIntegrationService`). Sales sends cost of goods sold and negative-stock cost corrections as draft journals (source module `Sales`).
+- Coming in Sales slice 5b (agreed with the user): a sales-invoice call that posts VAT **as Sales charged it** (amount per tax code), not recalculated by `TaxCalculator`.
+
+### 2026-12-03 (suppliers created from purchase orders)
+- A supplier is now entered in the Purchase & Inventory supplier directory and becomes an Accounting supplier when its first purchase order is approved.
+- `Party.PurchaseSupplierId` (soft link to the directory supplier, unique per company and kind when set), `Party.LinkPurchaseSupplier`, and a generic `Party.ApplyContact` (CRM's `ApplyCrmContact` now calls it).
+- New contract `ISupplierPartyService` in `Erp.Core/Contracts/Accounting/SupplierContracts.cs` (Ensure, Link, UpdateContact), implemented by `Services/SupplierPartyService.cs`. It opens no transaction, so the order approval and the new party commit together; it needs no Accounting permission (a consequence of an approved order); it is audited (`PurchaseCreate`, `PurchaseLink`, `PurchaseUpdate`).
+- Payable control account for those parties: new option `Accounting:DefaultPayableControlAccountCode`, or the only active payable control account when there is one.
+- `SupplierLookupDto` also carries address, TIN, BIN and the link (used by the directory's import of hand-made Accounting suppliers).
+- Migration `AddSupplierDirectory` (shared with Purchase & Inventory) adds the column and index and links every existing supplier party to a directory copy with the same id. **Not yet applied.**
+- 238 Accounting tests pass; the new service is tested through the Purchase & Inventory integration tests. Commit `a16502a` (branch `purchase-inventory-stock`).
+
+### 2026-12-03 (README: purchase gateway)
+- `Erp.Modules.Accounting/README.md` now describes `IPurchaseAccountingGateway`. Documentation only. Commit `ead97a4` (branch `purchase-inventory-stock`).
+
+### 2026-12-03 (purchase gateway for Purchase & Inventory, slice 6)
+- `PurchaseAccountingGateway` implements `Erp.Core/Contracts/Accounting/IPurchaseAccountingGateway`: lists postable accounts and purchase tax codes, creates draft journals (via `AccountingIntegrationService`) and draft **Purchase** vouchers for a supplier (via `VoucherService.SaveDraftAsync` plus source key, in one transaction), and looks vouchers up by source. Drafts only; Accounting's approval and posting still apply, and the acting user needs voucher-create permission. Registered in `Program.cs`.
+- No Accounting entity or migration change. 238 tests pass; exercised only by a throwaway in-memory run (see `Erp.Modules.PurchaseInventory-Progress.md`), no repository test of the gateway. Gap: the standard chart template has no goods-received-not-invoiced account. Commit `20f218a` (branch `purchase-inventory-stock`).
 
 ### 2026-12-02 (supplier lookup contract for Purchase & Inventory)
 - `Erp.Core/Contracts/Accounting/SupplierContracts.cs` (`ISupplierQuery`, `SupplierLookupDto`) and `SupplierQuery` (read-only, parties of kind Supplier), registered in `Program.cs`. No entity or migration change. See `Erp.Modules.PurchaseInventory-Progress.md`. Not committed.

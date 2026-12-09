@@ -1,19 +1,22 @@
 ﻿@model Erp.Modules.TPM.ViewModels.ProjectItemDetailsViewModel
-
 @{
     Layout = "_Layout";
+    ViewData["Title"] = Model.Name;
 }
-<h1>@Model.Name</h1>
-<hr />
-<table class="table table-striped">
-    <tr><th>Name</th><td>@Model.ProjectDeliveryDate</td></tr>
-    <tr><th>Advanced</th><td>@Model.Advanced</td></tr>
-    <tr><th>Demo Start Date</th><td>@Model.DemoStartDate</td></tr>
-    <tr><th>Due Payment</th><td>@Model.DuePayment</td></tr>
-    <tr><th>Comments</th><td>@Model.Comments</td></tr>
-    <tr><th>Project Days</th><td>@Model.ProjectDays</td></tr>
-    <tr><th>Project Status</th><td>@Model.ProjectItemStatus</td></tr>
-    <tr><th>Project WO</th><td>@Model.WorkOrderDate</td></tr>
-    <tr><th>Domain Name</th><td>@Model.DomainName</td></tr>
-</table>
-
+<div class="doc-header">
+    <div>
+        <h1 class="doc-title"><i class="bi bi-kanban text-primary"></i> @Model.Name <span class="badge text-bg-light">@Model.ProjectItemStatus</span></h1>
+        <div class="doc-meta">@(string.IsNullOrEmpty(Model.DomainName) ? "No domain yet" : Model.DomainName)</div>
+    </div>
+    <div class="doc-actions"><a class="btn btn-outline-secondary btn-sm" asp-action="Index"><i class="bi bi-arrow-left"></i> Back</a></div>
+</div>
+<div class="facts">
+    <div><div class="fact-label">Work order</div><div class="fact-value">@Model.WorkOrderDate</div></div>
+    <div><div class="fact-label">Demo start</div><div class="fact-value">@Model.DemoStartDate</div></div>
+    <div><div class="fact-label">Delivery date</div><div class="fact-value">@Model.ProjectDeliveryDate</div></div>
+    <div><div class="fact-label">Project days</div><div class="fact-value">@Model.ProjectDays</div></div>
+    <div><div class="fact-label">Advanced</div><div class="fact-value">@Model.Advanced</div></div>
+    <div><div class="fact-label">Due payment</div><div class="fact-value">@Model.DuePayment</div></div>
+    <div><div class="fact-label">Domain</div><div class="fact-value">@Model.DomainName</div></div>
+    <div style="grid-column:1/-1"><div class="fact-label">Comments</div><div class="fact-value">@Model.Comments</div></div>
+</div>

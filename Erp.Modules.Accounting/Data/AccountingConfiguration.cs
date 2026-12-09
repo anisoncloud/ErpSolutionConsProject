@@ -194,6 +194,10 @@ namespace Erp.Modules.Accounting.Data
             b.HasIndex(x => new { x.CompanyId, x.Kind, x.Code }).IsUnique().HasFilter("[IsDeleted] = 0");
             // One party per CRM company and kind. No foreign key: CRM is optional.
             b.HasIndex(x => new { x.CompanyId, x.Kind, x.CrmCompanyId }).IsUnique().HasFilter("[IsDeleted] = 0 AND [CrmCompanyId] IS NOT NULL");
+            // One party per directory supplier. No foreign key: Purchase & Inventory is optional.
+            b.HasIndex(x => new { x.CompanyId, x.Kind, x.PurchaseSupplierId }).IsUnique().HasFilter("[IsDeleted] = 0 AND [PurchaseSupplierId] IS NOT NULL");
+            // One party per sales directory customer. No foreign key: Sales is optional.
+            b.HasIndex(x => new { x.CompanyId, x.Kind, x.SalesCustomerId }).IsUnique().HasFilter("[IsDeleted] = 0 AND [SalesCustomerId] IS NOT NULL");
         }
     }
 
@@ -225,6 +229,10 @@ namespace Erp.Modules.Accounting.Data
             b.HasIndex(x => x.VoucherId);
             b.HasIndex(x => x.ChargeItemId);
             b.HasIndex(x => x.CreditItemId);
+            b.Property(x => x.SourceModule).HasMaxLength(50);
+            b.Property(x => x.SourceKey).HasMaxLength(100);
+            b.HasIndex(x => new { x.CompanyId, x.SourceModule, x.SourceKey }).IsUnique()
+                .HasFilter("[SourceModule] IS NOT NULL AND [IsDeleted] = 0");
         }
     }
 

@@ -1,31 +1,29 @@
-﻿@model Erp.Modules.HRM.DTOs.CompanyCreateDto
-@*
-    For more information on enabling MVC for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
-*@
-@{
-}
+@model Erp.Modules.HRM.DTOs.CompanyCreateDto
 @{
     Layout = "_Layout";
+    ViewData["Title"] = "New company";
 }
-<h1>Create Company</h1>
-<hr />
-<form asp-action="Create">
+<div class="page-header"><div><h1 class="page-title">New company</h1></div></div>
+<form asp-action="Create" class="row g-3" style="max-width:44rem">
     @Html.AntiForgeryToken()
-    <div asp-validation-summary="ModelOnly" class="text-bg-danger"></div>
-    <div class="mb-3">
-        <label for="exampleFormControlInput1" class="form-label">Company</label>
-        <input asp-for="Name" type="text" class="form-control" id="exampleFormControlInput1" placeholder="Company will be goes in here">
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    <div class="col-md-8">
+        <label asp-for="Name" class="form-label">Company</label>
+        <input asp-for="Name" type="text" class="form-control" placeholder="Company name" />
         <span asp-validation-for="Name" class="text-danger small"></span>
     </div>
-    <div class="mb-3">
-        <label for="exampleFormControlInput1" class="form-label">Company Code</label>
-        <input asp-for="CompanyCode" type="text" class="form-control" id="exampleFormControlInput1" placeholder="Company Code be goes in here">
+    <div class="col-md-4">
+        <label asp-for="CompanyCode" class="form-label">Code</label>
+        <input asp-for="CompanyCode" type="text" class="form-control" />
         <span asp-validation-for="CompanyCode" class="text-danger small"></span>
     </div>
-    <div class="mb-3">
-    <label for="exampleFormControlTextarea1" class="form-label">Designaton Description</label>
-        <textarea asp-for="Description" class="form-control" id="exampleFormControlTextarea1" rows="3"></textarea>
+    <div class="col-12">
+        <label asp-for="Description" class="form-label">Description</label>
+        <textarea asp-for="Description" class="form-control" rows="3"></textarea>
         <span asp-validation-for="Description" class="text-danger small"></span>
     </div>
-    <button type="submit" class="btn btn-primary">Create Company</button>
+    <div class="col-12 form-actions">
+        <button type="submit" class="btn btn-primary"><i class="bi bi-check2"></i> Create company</button>
+        <a class="btn btn-outline-secondary" asp-action="Index">Cancel</a>
+    </div>
 </form>

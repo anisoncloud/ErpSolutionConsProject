@@ -30,8 +30,11 @@ namespace Erp.Modules.Accounting.Services
         };
     }
 
-    /// <summary>One computed tax line, ready to become a voucher line.</summary>
-    public record TaxResult(TaxCode Code, decimal Base, decimal Amount);
+    /// <summary>One computed tax line, ready to become a voucher line. <see cref="Rate"/>: the rate charged, when not the code's own.</summary>
+    public record TaxResult(TaxCode Code, decimal Base, decimal Amount, decimal? Rate = null);
+
+    /// <summary>VAT as another module charged it on one code: the base (net of the lines with that code), the amount and the rate used.</summary>
+    public record ChargedTax(TaxCode Code, decimal Base, decimal Amount, decimal RatePercent);
 
     /// <summary>
     /// Works out the tax lines of a customer/supplier document. VAT is charged per counter line and added to the party's
@@ -57,6 +60,32 @@ namespace Erp.Modules.Accounting.Services
                 Check(withholding, allowed, type, date, vatExpected: false);
                 var net = lines.Sum(l => l.Amount);
                 results.Add(new TaxResult(withholding, net, withholding.Compute(net)));
+            }
+            return results;
+        }
+
+        /// <summary>
+        /// VAT that another module already charged (its own rounding, VAT-inclusive prices, custom VAT). The codes are checked like any
+        /// other, and every code on the counter lines must have exactly one entry whose base is the net of those lines; the amounts are
+        /// taken as given.
+        /// </summary>
+        public static IReadOnlyList<TaxResult> Charged(ITaxPolicy policy, VoucherType type, DateTime date,
+            IReadOnlyList<(decimal Amount, int? VatCodeId)> lines, IReadOnlyList<ChargedTax> charged)
+        {
+            var allowed = policy.AllowedKinds(type);
+            if (charged.Select(c => c.Code.Id).Distinct().Count() != charged.Count) throw new AccountingDomainException("A VAT code appears more than once.");
+            var used = lines.Where(l => l.VatCodeId != null).Select(l => l.VatCodeId!.Value).Distinct().ToList();
+            if (used.Count != charged.Count || used.Any(id => charged.All(c => c.Code.Id != id)))
+                throw new AccountingDomainException("Give the VAT charged for every VAT code on the lines, and for no other code.");
+            var results = new List<TaxResult>();
+            foreach (var c in charged)
+            {
+                Check(c.Code, allowed, type, date, vatExpected: true);
+                if (c.Amount < 0) throw new AccountingDomainException($"The VAT on {c.Code.Code} cannot be negative.");
+                if (c.RatePercent is < 0 or > 100) throw new AccountingDomainException($"The VAT rate on {c.Code.Code} must be between 0 and 100.");
+                var net = lines.Where(l => l.VatCodeId == c.Code.Id).Sum(l => l.Amount);
+                if (net != c.Base) throw new AccountingDomainException($"The VAT base on {c.Code.Code} ({c.Base:N2}) is not the net of its lines ({net:N2}).");
+                results.Add(new TaxResult(c.Code, c.Base, c.Amount, c.RatePercent));
             }
             return results;
         }

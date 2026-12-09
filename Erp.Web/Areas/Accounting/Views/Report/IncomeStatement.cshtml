@@ -3,20 +3,18 @@
     Layout = "_Layout";
     ViewData["Title"] = "Income statement";
 }
-<div class="d-flex align-items-center">
-    <h5 class="mb-0">Income statement</h5>
-    <a class="btn btn-link btn-sm ms-auto" asp-action="Index">All reports</a>
+<div class="page-header"><span class="page-icon"><i class="bi bi-graph-up-arrow"></i></span><div><h1 class="page-title">Income statement</h1><p class="page-subtitle text-muted">@Model.From.ToString("dd MMM yyyy") to @Model.To.ToString("dd MMM yyyy")</p></div>
+    <div class="page-actions d-print-none"><a class="btn btn-outline-secondary" asp-action="Index"><i class="bi bi-arrow-left"></i> All reports</a></div>
 </div>
-<hr />
-@if (ViewBag.Error is string err) { <div class="alert alert-danger py-2">@err</div> }
+@if (ViewBag.Error is string err) { <div class="alert alert-danger py-2 d-flex gap-2"><i class="bi bi-exclamation-octagon-fill"></i><div>@err</div></div> }
 
-<form method="get" class="row g-2 mb-3 align-items-end">
-    <div class="col-auto"><label class="form-label small mb-0">From</label><input type="date" name="from" value="@Model.From.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
-    <div class="col-auto"><label class="form-label small mb-0">To</label><input type="date" name="to" value="@Model.To.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
-    <div class="col-auto"><button class="btn btn-primary btn-sm">Show</button></div>
+<form method="get" class="filter-bar d-print-none">
+    <div class="col-auto"><label class="form-label">From</label><input type="date" name="from" value="@Model.From.ToString("yyyy-MM-dd")" class="form-control" /></div>
+    <div class="col-auto"><label class="form-label">To</label><input type="date" name="to" value="@Model.To.ToString("yyyy-MM-dd")" class="form-control" /></div>
+    <div class="col-auto"><button class="btn btn-outline-secondary">Show</button></div>
 </form>
 
-<table class="table table-sm align-middle" style="max-width:48rem">
+<table class="table align-middle" style="max-width:48rem">
     <tbody>
         <tr class="table-light"><td colspan="3" class="fw-semibold">Income</td></tr>
         @foreach (var l in Model.Income)
@@ -38,4 +36,4 @@
         </tr>
     </tbody>
 </table>
-@if (Model.Income.Count == 0 && Model.Expenses.Count == 0) { <p class="text-muted">No income or expense postings in this period.</p> }
+@if (Model.Income.Count == 0 && Model.Expenses.Count == 0) { <div class="empty-state"><i class="bi bi-graph-up-arrow"></i>No income or expense postings in this period.</div> }

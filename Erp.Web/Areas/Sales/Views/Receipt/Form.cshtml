@@ -1,0 +1,76 @@
+@model Erp.Modules.Sales.DTOs.ReceiptEditDto
+@using Erp.Core.Contracts.Accounting
+@using Erp.Modules.Sales.DTOs
+@using Erp.Modules.Sales.Entities
+@{
+    Layout = "_Layout";
+    var isEdit = Model.Id != 0;
+    ViewData["Title"] = isEdit ? "Edit receipt" : "Record a receipt";
+    var customers = (List<CustomerOptionDto>)ViewBag.Customers;
+    var accounts = (IReadOnlyList<PostingAccountDto>)ViewBag.Accounts;
+}
+<div class="page-header"><div><h1 class="page-title">@ViewData["Title"]</h1></div></div>
+@if (!(bool)ViewBag.Available) { <div class="alert alert-warning">Accounting is not available, so there are no cash or bank accounts to choose.</div> }
+<form method="post" asp-action="@(isEdit ? "Edit" : "Create")" asp-route-id="@(isEdit ? Model.Id : null)" class="row g-3" style="max-width:60rem">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <div class="col-md-6">
+        <label class="form-label">Customer</label>
+        <select name="CustomerId" class="form-select" onchange="@(isEdit ? null : "location.href='?customerId='+this.value")">
+            <option value="0">-- choose --</option>
+            @foreach (var c in customers) { <option value="@c.Id" selected="@(c.Id == Model.CustomerId)">@c.Label</option> }
+        </select>
+        @if (!isEdit) { <div class="form-text">Choosing the customer shows their unpaid invoices.</div> }
+    </div>
+    <div class="col-md-3"><label class="form-label">Date received</label><input name="ReceiptDate" type="date" value="@Model.ReceiptDate.ToString("yyyy-MM-dd")" class="form-control" /></div>
+    <div class="col-md-3"><label class="form-label">Amount</label><input name="Amount" value="@(Model.Amount == 0 ? "" : Model.Amount.ToString("0.##"))" class="form-control text-end" /></div>
+    <div class="col-md-3">
+        <label class="form-label">Method</label>
+        <select name="Method" class="form-select">
+            @foreach (var m in Enum.GetValues<ReceiptMethod>()) { <option value="@m" selected="@(m == Model.Method)">@ReceiptText.Of(m)</option> }
+        </select>
+    </div>
+    <div class="col-md-3"><label class="form-label">Reference</label><input name="Reference" value="@Model.Reference" class="form-control" placeholder="Cheque no. / transaction id" /></div>
+    <div class="col-md-6">
+        <label class="form-label">Into account</label>
+        <select name="CashAccountCode" class="form-select">
+            <option value="">-- choose --</option>
+            @foreach (var a in accounts) { <option value="@a.Code" selected="@(a.Code == Model.CashAccountCode)">@a.Code - @a.Name</option> }
+        </select>
+    </div>
+    <div class="col-12"><label class="form-label">Notes</label><input name="Notes" value="@Model.Notes" class="form-control" /></div>
+    <div class="col-12">
+        <div class="section-title"><i class="bi bi-link-45deg"></i> Match to unpaid invoices</div>
+        @if (Model.Matches.Count == 0)
+        {
+            <p class="text-muted small">@(Model.CustomerId == 0 ? "Choose a customer first." : "This customer has no unpaid posted invoices. The whole amount will be an advance.")</p>
+        }
+        else
+        {
+            <table class="table table-sm align-middle">
+                <thead><tr><th>Invoice</th><th>Date</th><th>Due</th><th class="text-end">Total</th><th class="text-end">Unpaid</th><th style="width:9rem">Pay now</th></tr></thead>
+                <tbody>
+                @for (var i = 0; i < Model.Matches.Count; i++)
+                {
+                    var m = Model.Matches[i];
+                    <tr>
+                        <td><a asp-controller="Invoice" asp-action="Details" asp-route-id="@m.InvoiceId" target="_blank">@m.InvoiceNumber</a></td>
+                        <td>@m.InvoiceDate.ToString("yyyy-MM-dd")</td>
+                        <td class="@(m.DueDate < DateTime.Today ? "text-danger" : "")">@m.DueDate.ToString("yyyy-MM-dd")</td>
+                        <td class="text-end">@m.Total.ToString("N2")</td>
+                        <td class="text-end">@m.Unpaid.ToString("N2")</td>
+                        <td>
+                            <input type="hidden" name="Matches[@i].InvoiceId" value="@m.InvoiceId" />
+                            <input name="Matches[@i].Amount" value="@(m.Amount == 0 ? "0" : m.Amount.ToString("0.##"))" class="form-control form-control-sm text-end" />
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+            <div class="form-text">What is not matched stays the customer's advance, and can be matched to invoices later from the receipt.</div>
+        }
+    </div>
+    <div class="col-12 form-actions">
+        <button class="btn btn-primary"><i class="bi bi-check2"></i> Save draft</button>
+        <a class="btn btn-outline-secondary" asp-action="Index">Cancel</a>
+    </div>
+</form>

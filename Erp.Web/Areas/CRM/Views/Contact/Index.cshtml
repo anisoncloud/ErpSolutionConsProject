@@ -1,60 +1,46 @@
-﻿@* @model IEnumerable<MyErp.Models.CrmContact> *@
-@model IEnumerable<Erp.Modules.CRM.DTOs.CompanyDto>
+﻿@model IEnumerable<Erp.Modules.CRM.DTOs.CompanyDto>
 @{
     Layout = "_Layout";
-}
-@if (TempData["Success"] != null)
-{
-    <div class="alert alert-success">@TempData["Success"]</div>
-}
-@if (TempData["Error"] != null)
-{
-    <div class="alert alert-danger">@TempData["Error"]</div>
+    ViewData["Title"] = "Contacts";
+    var serial = 1;
 }
 @section Styles {
     <link href="https://cdn.datatables.net/2.3.4/css/dataTables.bootstrap5.css" rel="stylesheet" type="text/css" />
 }
-<h1 class="display-3">Contacts</h1> <a asp-action="Create" asp-controller="CrmContacts">Create</a>
-<table id="example" class="table table-striped">
-        <thead>
+<div class="page-header"><span class="page-icon"><i class="bi bi-person-rolodex"></i></span><div><h1 class="page-title">Contacts</h1><p class="page-subtitle text-muted">People at each company.</p></div></div>
+<partial name="_Alerts" />
+<table id="example" class="table table-hover align-middle">
+    <thead>
+        <tr>
+            <th scope="col" style="width:4rem">#</th>
+            <th scope="col">Company</th>
+            <th scope="col">Contacts (name, phone, email)</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var item in Model)
+        {
             <tr>
-                <th scope="col">#</th>
-                <th scope="col">Name</th>
-                <th scope="col">Designation</th>
-                <th scope="col">Contact</th>
-                <th scope="col">Phone</th>
-                              
-            </tr>
-        </thead>
-        <tbody>
-            @{
-                var serial = 1;
-            }
-            @foreach (var item in Model)
-            {
-                <tr>
-                    <td scope="row">@serial</td>
-                    <td>@item.Name</td>
-                @if (item.Contacts != null && item.Contacts.Any())
-                {
-                    <td>@foreach (var c in item.Contacts)
+                <td class="text-muted">@(serial++)</td>
+                <td class="fw-semibold">@item.Name</td>
+                <td>
+                    @if (item.Contacts != null && item.Contacts.Any())
+                    {
+                        @foreach (var c in item.Contacts)
                         {
-                            <div>@c.Name — @c.Phone - @c.Email</div>
+                            <div><i class="bi bi-person text-muted"></i> @c.Name <span class="text-muted small">@c.Phone @c.Email</span></div>
+                        }
                     }
-                    </td>
-                }
-                    <td></td>
-                    <td></td>                           
-                </tr>
-                serial++;
-            }
-        </tbody>
-    </table>
+                    else { <span class="text-muted small">No contacts</span> }
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
 @section Scripts {
     <script src="https://cdn.datatables.net/2.3.4/js/dataTables.js"></script>
     <script src="https://cdn.datatables.net/2.3.4/js/dataTables.bootstrap5.js"></script>
     <script>
         new DataTable('#example');
     </script>
-
 }

@@ -2,13 +2,12 @@
     Layout = "_Layout";
     ViewData["Title"] = "Reports";
 }
-<h5>Reports</h5>
-<hr />
-<div class="list-group" style="max-width:30rem">
-    <a class="list-group-item list-group-item-action" asp-action="TrialBalance"><strong>Trial balance</strong><br /><small class="text-muted">Opening, movement and closing for every account</small></a>
-    <a class="list-group-item list-group-item-action" asp-action="GeneralLedger"><strong>General ledger</strong><br /><small class="text-muted">All entries of one account with a running balance</small></a>
-    <a class="list-group-item list-group-item-action" asp-action="CashBook"><strong>Cash and bank book</strong><br /><small class="text-muted">Ledger of a cash or bank account, plus current balances</small></a>
-    <a class="list-group-item list-group-item-action" asp-action="DayBook"><strong>Day book</strong><br /><small class="text-muted">Every posted entry in date order</small></a>
-    <a class="list-group-item list-group-item-action" asp-action="IncomeStatement"><strong>Income statement</strong><br /><small class="text-muted">Income minus expenses for a period</small></a>
-    <a class="list-group-item list-group-item-action" asp-action="BalanceSheet"><strong>Balance sheet</strong><br /><small class="text-muted">Assets, liabilities and equity as of a date</small></a>
+<div class="page-header"><span class="page-icon"><i class="bi bi-bar-chart-line"></i></span><div><h1 class="page-title">Reports</h1><p class="page-subtitle text-muted">Ledgers and financial statements from posted vouchers.</p></div></div>
+<div class="list-group" style="max-width:36rem">
+    <a class="list-group-item list-group-item-action d-flex gap-3 align-items-center" asp-action="TrialBalance"><i class="bi bi-list-columns-reverse fs-5 text-primary"></i><div><strong>Trial balance</strong><br /><small class="text-muted">Opening, movement and closing for every account</small></div></a>
+    <a class="list-group-item list-group-item-action d-flex gap-3 align-items-center" asp-action="GeneralLedger"><i class="bi bi-journal-text fs-5 text-primary"></i><div><strong>General ledger</strong><br /><small class="text-muted">All entries of one account with a running balance</small></div></a>
+    <a class="list-group-item list-group-item-action d-flex gap-3 align-items-center" asp-action="CashBook"><i class="bi bi-cash-stack fs-5 text-primary"></i><div><strong>Cash and bank book</strong><br /><small class="text-muted">Ledger of a cash or bank account, plus current balances</small></div></a>
+    <a class="list-group-item list-group-item-action d-flex gap-3 align-items-center" asp-action="DayBook"><i class="bi bi-calendar3 fs-5 text-primary"></i><div><strong>Day book</strong><br /><small class="text-muted">Every posted entry in date order</small></div></a>
+    <a class="list-group-item list-group-item-action d-flex gap-3 align-items-center" asp-action="IncomeStatement"><i class="bi bi-graph-up-arrow fs-5 text-primary"></i><div><strong>Income statement</strong><br /><small class="text-muted">Income minus expenses for a period</small></div></a>
+    <a class="list-group-item list-group-item-action d-flex gap-3 align-items-center" asp-action="BalanceSheet"><i class="bi bi-bank fs-5 text-primary"></i><div><strong>Balance sheet</strong><br /><small class="text-muted">Assets, liabilities and equity as of a date</small></div></a>
 </div>

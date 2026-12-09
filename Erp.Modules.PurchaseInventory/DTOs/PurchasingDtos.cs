@@ -135,6 +135,7 @@ namespace Erp.Modules.PurchaseInventory.DTOs
         public int? RfqId { get; set; }
         public string? RfqNumber { get; set; }
         public List<OrderLineViewDto> Lines { get; set; } = new();
+        public List<ReceiptRefDto> Receipts { get; set; } = new();
     }
 
     public class OrderLineViewDto

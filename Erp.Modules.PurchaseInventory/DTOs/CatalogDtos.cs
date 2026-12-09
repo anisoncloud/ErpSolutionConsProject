@@ -37,6 +37,9 @@ namespace Erp.Modules.PurchaseInventory.DTOs
         public decimal ReorderLevel { get; set; }
         public decimal PurchasePrice { get; set; }
         public decimal SalePrice { get; set; }
+        public bool IsService { get; set; }
+        public bool PriceIncludesVat { get; set; }
+        public int? SalesVatCodeId { get; set; }
         public string? Barcode { get; set; }
         public bool IsActive { get; set; } = true;
         public int SupplierCount { get; set; }
@@ -56,6 +59,8 @@ namespace Erp.Modules.PurchaseInventory.DTOs
         public int Id { get; set; }
         public int ProductId { get; set; }
         public int SupplierId { get; set; }
+        public string? ProductCode { get; set; }
+        public string? ProductName { get; set; }
         public string? SupplierCode { get; set; }
         public string? SupplierName { get; set; }
         public string? SupplierSku { get; set; }
@@ -66,5 +71,9 @@ namespace Erp.Modules.PurchaseInventory.DTOs
         public bool IsPreferred { get; set; }
     }
 
-    public record SupplierOptionDto(int Id, string Code, string Name);
+    /// <summary>A directory supplier to choose. A prospect becomes a supplier (and an Accounting party) on its first approved order.</summary>
+    public record SupplierOptionDto(int Id, string Code, string Name, bool IsProspect = false)
+    {
+        public string Label => IsProspect ? $"{Name} (prospect)" : Name;
+    }
 }

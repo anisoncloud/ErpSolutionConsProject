@@ -6,22 +6,14 @@
     var thisYear = DateTime.UtcNow.Year;
 }
 
-<div class="container mt-4">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h3>My Leave - @Model.Year</h3>
-        <a asp-action="Apply" class="btn btn-primary">Apply for Leave</a>
+<div>
+    <div class="page-header"><span class="page-icon"><i class="bi bi-calendar-week"></i></span><div><h1 class="page-title">My leave</h1><p class="page-subtitle text-muted">Balances and applications for @Model.Year.</p></div>
+        <div class="page-actions"><a asp-action="Apply" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Apply for leave</a></div>
     </div>
 
-    @if (TempData["Success"] is string ok)
-    {
-        <div class="alert alert-success">@ok</div>
-    }
-    @if (TempData["Error"] is string err)
-    {
-        <div class="alert alert-danger">@err</div>
-    }
+    <partial name="_Alerts" />
 
-    <form method="get" class="row g-2 mb-3">
+    <form method="get" class="filter-bar">
         <div class="col-auto">
             <select name="year" class="form-select" onchange="this.form.submit()">
                 @for (var y = thisYear + 1; y >= thisYear - 5; y--)
@@ -32,8 +24,9 @@
         </div>
     </form>
 
-    <table class="table table-bordered align-middle">
-        <thead class="table-light">
+    <div class="section-title mt-0"><i class="bi bi-pie-chart"></i> Balances</div>
+    <table class="table align-middle">
+        <thead>
             <tr>
                 <th>Leave type</th>
                 <th class="text-end">Allocated</th>
@@ -48,7 +41,7 @@
             {
                 <tr>
                     <td>
-                        @b.Type.ToString();
+                        <span class="fw-semibold">@b.Type.ToString()</span>
                         <div class="small text-muted">@b.Scope</div>
                     </td>
                     <td class="text-end">@b.Allocated</td>
@@ -72,23 +65,23 @@
     </table>
     <p class="small text-muted">Earned CF is shown separately and is not included in the Earned figures. Earned leave uses the year's own Earned days first, then Earned CF.</p>
 
-    <h5 class="mt-4">Applications</h5>
-    <table class="table table-striped">
+    <div class="section-title"><i class="bi bi-list-check"></i> Applications</div>
+    <table class="table table-hover align-middle">
         <thead>
             <tr><th>Type</th><th>From</th><th>Return</th><th>Days</th><th>Status</th><th>Manager</th><th>Comment</th></tr>
         </thead>
         <tbody>
             @if (!Model.Applications.Any())
             {
-                <tr><td colspan="7" class="text-muted">No applications for @Model.Year.</td></tr>
+                <tr><td colspan="7" class="empty-state"><i class="bi bi-calendar-x"></i>No applications for @Model.Year.</td></tr>
             }
             @foreach (var a in Model.Applications)
             {
-                var badge = a.Status switch { LeaveStatus.Approved => "success", LeaveStatus.Declined => "danger", _ => "warning text-dark" };
+                var badge = a.Status switch { LeaveStatus.Approved => "success", LeaveStatus.Declined => "danger", _ => "warning" };
                 <tr>
-                    <td>@a.Type.ToString()</td>
-                    <td>@a.From.ToString("dd MMM yyyy")</td>
-                    <td>@a.Return.ToString("dd MMM yyyy")</td>
+                    <td class="fw-semibold">@a.Type.ToString()</td>
+                    <td class="muted-date">@a.From.ToString("dd MMM yyyy")</td>
+                    <td class="muted-date">@a.Return.ToString("dd MMM yyyy")</td>
                     <td>
                         @a.DaysInYear
                         @if (a.DaysInYear != a.TotalDays)
@@ -96,7 +89,7 @@
                             <span class="text-muted">(of @a.TotalDays)</span>
                         }
                     </td>
-                    <td><span class="badge bg-@badge">@a.Status</span></td>
+                    <td><span class="badge text-bg-@badge">@a.Status</span></td>
                     <td>@a.DecidedByName</td>
                     <td>@a.ManagerComment</td>
                 </tr>

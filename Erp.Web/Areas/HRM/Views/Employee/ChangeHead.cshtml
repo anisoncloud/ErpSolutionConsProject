@@ -1,24 +1,20 @@
 ﻿@model Erp.Modules.HRM.DTOs.DepartmentDto
 @{
     Layout = "_Layout";
+    ViewData["Title"] = "Change head: " + Model.Name;
 }
-<h2>Change head: @Model.Name</h2>
+<div class="page-header"><div><h1 class="page-title">Change head: @Model.Name</h1>
+    <p class="page-subtitle text-muted">Current head: @(string.IsNullOrEmpty(Model.HeadName) ? "None" : Model.HeadName)</p></div></div>
 
-<p class="text-muted">
-    Current head: @(string.IsNullOrEmpty(Model.HeadName) ? "None" : Model.HeadName)
-</p>
-
-<form asp-action="ChangeHead" method="post">
+<form asp-action="ChangeHead" method="post" style="max-width:36rem">
     <input type="hidden" name="id" value="@Model.Id" />
-
-    <div class="mb-3">
-        <label class="control-label">New head</label>
-        <select name="newHeadId" class="form-control"
-                asp-items="@((IEnumerable<SelectListItem>)ViewBag.Employees)">
-            <option value="">-- Select employee --</option>
-        </select>
+    <label for="newHeadId" class="form-label">New head</label>
+    <select id="newHeadId" name="newHeadId" class="form-select"
+            asp-items="@((IEnumerable<SelectListItem>)ViewBag.Employees)">
+        <option value="">-- Select employee --</option>
+    </select>
+    <div class="form-actions">
+        <button type="submit" class="btn btn-primary"><i class="bi bi-person-check"></i> Change head</button>
+        <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
     </div>
-
-    <button type="submit" class="btn btn-primary">Change head</button>
-    <a asp-action="Index" class="btn btn-secondary">Cancel</a>
 </form>

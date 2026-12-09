@@ -26,6 +26,11 @@ namespace Erp.Modules.Accounting.Entities
         /// <summary>Set when another module proposed the voucher; (SourceModule, SourceKey) is unique so the proposal is idempotent.</summary>
         public string? SourceModule { get; private set; }
         public string? SourceKey { get; private set; }
+        /// <summary>
+        /// Made by another module and kept equal to its document there (a Sales invoice with its VAT as charged, a Sales receipt), so it
+        /// cannot be edited in Accounting: delete the draft and send it again from its module. It is approved, posted and reversed as usual.
+        /// </summary>
+        public bool LockedToSource { get; private set; }
         public string? Narration { get; private set; }
         public string CurrencyCode { get; private set; } = "BDT";
         public decimal ExchangeRate { get; private set; } = 1m;
@@ -65,6 +70,8 @@ namespace Erp.Modules.Accounting.Entities
             decimal exchangeRate, IEnumerable<VoucherLineInput> lines, string? updatedBy)
         {
             EnsureEditable();
+            if (LockedToSource)
+                throw new AccountingDomainException($"This voucher was made by {SourceModule ?? "another module"} and must match its document there, so it cannot be changed here. Delete the draft and send it again from {SourceModule ?? "that module"}.");
             SetHeader(date, reference, narration, currencyCode, exchangeRate);
             SetLines(lines);
             Status = VoucherStatus.Draft;
@@ -82,6 +89,8 @@ namespace Erp.Modules.Accounting.Entities
             SubmittedBy = by; SubmittedAt = DateTime.UtcNow; RejectionReason = null;
             Touch(by);
         }
+
+        public void LockToSource() => LockedToSource = true;
 
         /// <summary>Maker-checker: the person who created the voucher cannot approve it unless explicitly allowed.</summary>
         public void SetSource(string module, string key)

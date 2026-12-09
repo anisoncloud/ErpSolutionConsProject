@@ -1,37 +1,27 @@
 ﻿@model IEnumerable<Erp.Modules.TPM.DTOs.ProjectMaintenanceDto>
-@*
-    For more information on enabling MVC for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
-*@
 @{
     Layout = "_Layout";
+    ViewData["Title"] = "Projects under maintenance";
+    var i = 1;
 }
-<h1>Projects under Maintenance</h1>
-<a asp-action="Create">Project Create</a>
-<table class="table table-striped">
+<div class="page-header"><span class="page-icon"><i class="bi bi-wrench-adjustable"></i></span><div><h1 class="page-title">Projects under maintenance</h1><p class="page-subtitle text-muted">Live projects on a maintenance contract.</p></div>
+    <div class="page-actions"><a class="btn btn-primary" asp-action="Create"><i class="bi bi-plus-lg"></i> New project</a></div>
+</div>
+<table class="table table-hover align-middle">
     <thead>
-        <tr>
-            <th>No</th>
-            <th>Project Name</th>
-            <th>Start Date</th>
-            <th>Live Date</th>
-            <th>Value</th>
-            
-        </tr>
+        <tr><th style="width:4rem">No</th><th>Project</th><th>Maintenance start</th><th>Live date</th><th class="text-end">Value</th></tr>
     </thead>
-    @{
-        var i = 1;
-    }
     <tbody>
         @foreach (var project in Model)
         {
             <tr>
-                <td>@i</td>
-                <td>@project.Name</td>                
-                <td>@project.MaintStartDate?.ToString("dd MMM yyyy")</td>
-                <td>@project.LiveServerDate?.ToString("dd MMM yyyy")</td>
-                <td>@project.MaintVale</td>
+                <td class="text-muted">@(i++)</td>
+                <td class="fw-semibold">@project.Name</td>
+                <td class="muted-date">@project.MaintStartDate?.ToString("dd MMM yyyy")</td>
+                <td class="muted-date">@project.LiveServerDate?.ToString("dd MMM yyyy")</td>
+                <td class="text-end">@project.MaintVale</td>
             </tr>
-            i++;
         }
-    </tbody>    
+        @if (!Model.Any()) { <tr><td colspan="5" class="empty-state"><i class="bi bi-wrench-adjustable"></i>No projects under maintenance.</td></tr> }
+    </tbody>
 </table>

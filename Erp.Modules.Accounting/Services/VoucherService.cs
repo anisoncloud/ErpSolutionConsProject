@@ -132,7 +132,9 @@ namespace Erp.Modules.Accounting.Services
                 var counters = (dto.Lines ?? new()).Select(l => new CounterLine(l.AccountId, l.Amount, l.Narration, l.CostCenter, l.TaxCodeId)).ToList();
                 var due = dto.DueDate ?? party.DueDateFor(dto.VoucherDate);
                 if (due.Date < dto.VoucherDate.Date) throw new AccountingDomainException("The due date cannot be before the document date.");
-                var taxes = await ComputeTaxesAsync(dto.VoucherType, dto.VoucherDate, counters, dto.WithholdingCodeId);
+                var taxes = dto.ChargedTaxes is { } charged
+                    ? await ChargedTaxesAsync(dto.VoucherType, dto.VoucherDate, counters, charged, dto.WithholdingCodeId)
+                    : await ComputeTaxesAsync(dto.VoucherType, dto.VoucherDate, counters, dto.WithholdingCodeId);
                 lines = PartyVoucherRules.Build(dto.VoucherType, party.Id, party.ControlAccountId, due, counters, taxes).ToList();
                 var accounts = (await _uow.Accounts.ListAsync(_user.CompanyId)).ToDictionary(a => a.Id);
                 PartyVoucherRules.ValidateCounters(counters.Select(c => accounts.TryGetValue(c.AccountId, out var a) ? a
@@ -173,6 +175,7 @@ namespace Erp.Modules.Accounting.Services
             {
                 var voucher = Voucher.Create(_user.CompanyId, dto.VoucherType, dto.VoucherDate, dto.Reference, dto.Narration,
                     dto.CurrencyCode, dto.ExchangeRate, lines, _user.UserName);
+                if (dto.ChargedTaxes is not null || dto.LockToSource) voucher.LockToSource();
                 await _uow.Vouchers.AddAsync(voucher);
                 await _uow.SaveChangesAsync(); // need the generated Id for the audit row
                 await _audit.LogAsync("Create", Entity, voucher.Id, after: Snapshot(voucher));
@@ -388,6 +391,19 @@ namespace Erp.Modules.Accounting.Services
             return TaxCalculator.Compute(_taxPolicy, type, date,
                 counters.Select(c => (c.Amount, c.TaxCodeId is int id ? Get(id) : null)).ToList(),
                 withholdingId is int wid ? Get(wid) : null);
+        }
+
+        private async Task<IReadOnlyList<TaxResult>> ChargedTaxesAsync(VoucherType type, DateTime date, IReadOnlyList<CounterLine> counters,
+            IReadOnlyList<ChargedTaxDto> charged, int? withholdingId)
+        {
+            if (withholdingId is not null) throw new AccountingDomainException("A document with VAT as charged cannot also carry a withholding.");
+            if (!PartyVoucherRules.IsPartyDocument(type)) throw new AccountingDomainException("Only a customer or supplier document carries VAT.");
+            var ids = charged.Select(c => c.TaxCodeId).ToList();
+            var codes = (await _uow.TaxCodes.FindAsync(t => ids.Contains(t.Id) && !t.IsDeleted && t.CompanyId == _user.CompanyId)).ToDictionary(t => t.Id);
+            var items = charged.Select(c => new ChargedTax(
+                codes.TryGetValue(c.TaxCodeId, out var code) ? code : throw new AccountingDomainException("A tax code on the voucher was not found."),
+                c.Base, c.Amount, c.RatePercent)).ToList();
+            return TaxCalculator.Charged(_taxPolicy, type, date, counters.Select(c => (c.Amount, c.TaxCodeId)).ToList(), items);
         }
 
         /// <summary>Credits (receipt, payment, credit/debit note) can be allocated to invoices or bills.</summary>

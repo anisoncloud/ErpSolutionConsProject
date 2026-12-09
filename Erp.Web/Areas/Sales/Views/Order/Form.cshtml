@@ -1,0 +1,28 @@
+@model Erp.Modules.Sales.DTOs.SalesOrderEditDto
+@{
+    Layout = "_Layout";
+    var isEdit = Model.Id != 0;
+    ViewData["Title"] = isEdit ? "Edit sales order" : "New sales order";
+}
+<div class="page-header"><div><h1 class="page-title">@ViewData["Title"]</h1></div></div>
+<form method="post" asp-action="@(isEdit ? "Edit" : "Create")" asp-route-id="@(isEdit ? Model.Id : null)" class="row g-3" style="max-width:60rem">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <partial name="_DocumentLines" model="Model" />
+    <div class="col-md-3"><label class="form-label">Customer's reference</label><input name="CustomerReference" value="@Model.CustomerReference" class="form-control" /></div>
+    <div class="col-md-3"><label class="form-label">Deliver by</label><input name="ExpectedDate" type="date" value="@Model.ExpectedDate?.ToString("yyyy-MM-dd")" class="form-control" /></div>
+    <div class="col-md-3">
+        <label class="form-label">Payment terms (days)</label>
+        <input name="PaymentTermsDays" value="@Model.PaymentTermsDays" class="form-control" />
+        <div class="form-text">Empty: the customer's terms.</div>
+    </div>
+    <div class="col-12">
+        <label class="form-label">Delivery address</label>
+        <input name="DeliveryAddress" value="@Model.DeliveryAddress" class="form-control" />
+        <div class="form-text">Empty on a new order: the customer's address.</div>
+    </div>
+    <div class="col-12"><label class="form-label">Notes</label><input name="Notes" value="@Model.Notes" class="form-control" /></div>
+    <div class="col-12 form-actions">
+        <button class="btn btn-primary"><i class="bi bi-check2"></i> Save draft</button>
+        <a class="btn btn-outline-secondary" asp-action="@(isEdit ? "Details" : "Index")" asp-route-id="@(isEdit ? Model.Id : null)">Cancel</a>
+    </div>
+</form>

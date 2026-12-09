@@ -1,0 +1,75 @@
+@model Erp.Modules.Sales.DTOs.DocumentEditDto
+@using Erp.Core.Contracts.Inventory
+@{
+    var items = (IReadOnlyList<CatalogItemDto>)ViewBag.Items;
+    var customers = (List<Erp.Modules.Sales.DTOs.CustomerOptionDto>)ViewBag.Customers;
+    var isEdit = Model.Id != 0;
+}
+<div class="col-md-6">
+    <label class="form-label">Customer</label>
+    <select name="CustomerId" class="form-select">
+        <option value="0">-- choose --</option>
+        @foreach (var c in customers) { <option value="@c.Id" selected="@(c.Id == Model.CustomerId)">@c.Code - @c.Label</option> }
+    </select>
+    <div class="form-text">A prospect becomes a customer, and is added to Accounting, when an order for it is approved. Walk-in sales are made at the point of sale.</div>
+</div>
+<div class="col-12">
+    <div class="section-title"><i class="bi bi-list-ul"></i> Items</div>
+    <table class="table table-sm align-middle">
+        <thead><tr><th>Item</th><th style="width:8rem">Quantity</th><th style="width:9rem">Discount (amount)</th></tr></thead>
+        <tbody>
+        @for (var i = 0; i < Model.Lines.Count; i++)
+        {
+            var line = Model.Lines[i];
+            <tr>
+                <td>
+                    <input type="hidden" name="Lines[@i].LineId" value="@line.LineId" />
+                    <select name="Lines[@i].ProductId" class="form-select form-select-sm">
+                        <option value="0">-- none --</option>
+                        @foreach (var p in items)
+                        {
+                            var kind = p.Kind == CatalogItemKind.Service ? " [service]" : "";
+                            var vat = p.PriceIncludesVat ? "incl. VAT" : "+ VAT";
+                            var price = p.Kind == CatalogItemKind.Service ? "customer price" : $"{p.SellingPrice:N2} {vat}";
+                            <option value="@p.Id" selected="@(p.Id == line.ProductId)">@p.Code - @p.Name (@p.UnitCode, @price)@kind</option>
+                        }
+                    </select>
+                </td>
+                <td><input name="Lines[@i].Quantity" value="@(line.Quantity == 0 ? "" : line.Quantity.ToString("0.####"))" class="form-control form-control-sm" /></td>
+                <td><input name="Lines[@i].Discount" value="@(line.Discount == 0 ? "" : line.Discount.ToString("0.##"))" class="form-control form-control-sm" /></td>
+            </tr>
+        }
+        </tbody>
+    </table>
+    <div class="form-text">
+        Prices are not typed: goods sell at the product's price, services at the price agreed with the customer (set up on the customer's page).
+        A saved line keeps the price it was saved with. A discount is on the line's price basis (including VAT when the price includes VAT).
+    </div>
+    @if (isEdit)
+    {
+        <div class="form-check mt-2">
+            <input type="checkbox" name="RefreshPrices" value="true" class="form-check-input" id="refresh" checked="@Model.RefreshPrices" />
+            <label class="form-check-label" for="refresh">Re-price every line at current prices</label>
+        </div>
+    }
+</div>
+<div class="col-12">
+    <details @(Model.VatOverrideRate != null || Model.VatOverrideAmount != null ? "open" : "")>
+        <summary class="small">Custom VAT for the whole document</summary>
+        <div class="row g-2 mt-1">
+            <div class="col-md-3">
+                <label class="form-label small">One VAT rate (%) for all lines</label>
+                <input name="VatOverrideRate" value="@Model.VatOverrideRate?.ToString("0.##")" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">or a VAT amount</label>
+                <input name="VatOverrideAmount" value="@Model.VatOverrideAmount?.ToString("0.##")" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-6">
+                <label class="form-label small">Reason</label>
+                <input name="VatOverrideReason" value="@Model.VatOverrideReason" class="form-control form-control-sm" />
+            </div>
+        </div>
+        <div class="form-text">Leave both empty for VAT from each item's rate. Needs the "Sales.Vat.Override" permission; who changed it and why is kept.</div>
+    </details>
+</div>

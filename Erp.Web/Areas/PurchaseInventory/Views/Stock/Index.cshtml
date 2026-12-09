@@ -1,0 +1,36 @@
+@model List<Erp.Modules.PurchaseInventory.DTOs.StockBalanceDto>
+@using Erp.Modules.PurchaseInventory.DTOs
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Stock on hand";
+    var warehouses = (List<WarehouseDto>)ViewBag.Warehouses;
+    var warehouseId = (int?)ViewBag.WarehouseId;
+}
+<div class="page-header"><span class="page-icon"><i class="bi bi-boxes"></i></span><div><h1 class="page-title">Stock on hand</h1></div></div>
+<form method="get" class="filter-bar">
+    <div class="input-icon grow"><i class="bi bi-search"></i><input name="term" value="@ViewBag.Term" class="form-control" placeholder="Product code or name" /></div>
+    <div class="col-md-3">
+        <select name="warehouseId" class="form-select">
+            <option value="">All warehouses</option>
+            @foreach (var w in warehouses) { <option value="@w.Id" selected="@(w.Id == warehouseId)">@w.Code - @w.Name</option> }
+        </select>
+    </div>
+    <div class="col-auto"><button class="btn btn-outline-secondary">Search</button></div>
+</form>
+<table class="table table-hover align-middle">
+    <thead><tr><th>Product</th><th>Warehouse</th><th class="text-end">Quantity</th><th class="text-end">Average cost</th><th class="text-end">Value</th></tr></thead>
+    <tbody>
+    @foreach (var b in Model)
+    {
+        <tr>
+            <td><a asp-action="Card" asp-route-productId="@b.ProductId">@b.ProductCode - @b.ProductName</a></td>
+            <td>@b.WarehouseName</td>
+            <td class="text-end">@b.Quantity.ToString("N2") @b.UnitCode</td>
+            <td class="text-end">@b.AverageCost.ToString("N4")</td>
+            <td class="text-end">@b.Value.ToString("N2")</td>
+        </tr>
+    }
+    @if (Model.Count == 0) { <tr><td colspan="5" class="empty-state"><i class="bi bi-boxes"></i>No stock.</td></tr> }
+    </tbody>
+    @if (Model.Count > 0) { <tfoot><tr class="fw-semibold"><td colspan="4" class="text-end">Total value</td><td class="text-end">@Model.Sum(b => b.Value).ToString("N2")</td></tr></tfoot> }
+</table>

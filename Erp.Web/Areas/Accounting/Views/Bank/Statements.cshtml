@@ -6,43 +6,42 @@
     ViewData["Title"] = bank.BankName + " statements";
     var canManage = (await Auth.AuthorizeAsync(User, Erp.Modules.Accounting.Security.AccountingPermissions.BankManage)).Succeeded;
 }
-<div class="d-flex align-items-center mb-2">
-    <h5 class="mb-0">@bank.BankName <small class="text-muted">@bank.AccountNumber</small></h5>
-    <a class="btn btn-outline-secondary btn-sm ms-auto" asp-action="Index">Back</a>
+<div class="doc-header">
+    <div><h1 class="doc-title"><i class="bi bi-bank text-primary"></i> @bank.BankName</h1><div class="doc-meta">@bank.AccountNumber @(string.IsNullOrEmpty(bank.Branch) ? "" : " · " + bank.Branch) · @bank.LedgerName</div></div>
+    <div class="doc-actions"><a class="btn btn-outline-secondary btn-sm" asp-action="Index"><i class="bi bi-arrow-left"></i> Back</a></div>
 </div>
-<hr />
 <partial name="_Alerts" />
 
 @if (canManage)
 {
     <form asp-action="Import" asp-route-id="@bank.Id" method="post" enctype="multipart/form-data" class="card card-body mb-3">
-        <h6>Import a statement (CSV)</h6>
+        <div class="section-title mt-0"><i class="bi bi-upload"></i> Import a statement (CSV)</div>
         <div class="row g-2 align-items-end">
             <div class="col-md-4"><label class="form-label">File</label><input type="file" name="file" accept=".csv" class="form-control form-control-sm" required /></div>
             <div class="col-md-3"><label class="form-label">Opening balance <span class="text-muted">(if no balance column)</span></label><input name="openingBalance" type="number" step="0.01" class="form-control form-control-sm" /></div>
             <div class="col-md-3"><label class="form-label">Closing balance <span class="text-muted">(optional)</span></label><input name="closingBalance" type="number" step="0.01" class="form-control form-control-sm" /></div>
-            <div class="col-md-2"><button class="btn btn-primary btn-sm w-100">Import</button></div>
+            <div class="col-md-2"><button class="btn btn-primary btn-sm w-100"><i class="bi bi-upload"></i> Import</button></div>
         </div>
         <div class="form-text">Header row with Date, Description, Reference/Cheque, Debit (or Withdrawal) and Credit (or Deposit) &mdash; or one signed Amount &mdash; and optionally Balance. Dates as yyyy-MM-dd or dd/MM/yyyy. Lines are matched automatically on import.</div>
     </form>
 }
 
-<table class="table table-sm align-middle">
+<table class="table table-hover align-middle">
     <thead><tr><th>Period</th><th class="text-end">Opening</th><th class="text-end">Closing</th><th class="text-end">Lines</th><th class="text-end">Unmatched</th><th>Status</th><th></th></tr></thead>
     <tbody>
     @foreach (var s in Model)
     {
         <tr>
-            <td>@s.FromDate.ToString("dd-MMM-yyyy") to @s.ToDate.ToString("dd-MMM-yyyy") <span class="text-muted small">@s.FileName</span></td>
+            <td><span class="fw-semibold">@s.FromDate.ToString("dd MMM yyyy") to @s.ToDate.ToString("dd MMM yyyy")</span> <span class="text-muted small">@s.FileName</span></td>
             <td class="text-end">@s.OpeningBalance.ToString("N2")</td><td class="text-end">@s.ClosingBalance.ToString("N2")</td>
-            <td class="text-end">@s.LineCount</td><td class="text-end">@s.UnmatchedCount</td>
-            <td>@(s.IsReconciled ? "Reconciled" : "Open")</td>
+            <td class="text-end">@s.LineCount</td><td class="text-end">@if (s.UnmatchedCount > 0) { <span class="badge text-bg-warning">@s.UnmatchedCount</span> } else { <span class="text-muted">0</span> }</td>
+            <td>@if (s.IsReconciled) { <span class="badge text-bg-success">Reconciled</span> } else { <span class="badge text-bg-primary">Open</span> }</td>
             <td class="text-end text-nowrap">
-                <a class="btn btn-primary btn-sm p-1" asp-action="Workbench" asp-route-id="@s.Id">Match</a>
-                <a class="btn btn-outline-primary btn-sm p-1" asp-action="Reconcile" asp-route-id="@s.Id">Reconcile</a>
+                <a class="btn btn-primary btn-sm" asp-action="Workbench" asp-route-id="@s.Id"><i class="bi bi-link-45deg"></i> Match</a>
+                <a class="btn btn-outline-secondary btn-sm" asp-action="Reconcile" asp-route-id="@s.Id"><i class="bi bi-check2-square"></i> Reconcile</a>
             </td>
         </tr>
     }
-    @if (Model.Count == 0) { <tr><td colspan="7" class="text-muted">No statements imported.</td></tr> }
+    @if (Model.Count == 0) { <tr><td colspan="7" class="empty-state"><i class="bi bi-file-earmark-text"></i>No statements imported.</td></tr> }
     </tbody>
 </table>

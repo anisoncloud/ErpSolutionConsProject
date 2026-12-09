@@ -9,37 +9,37 @@
     var canReopen = (await Auth.AuthorizeAsync(User, Erp.Modules.Accounting.Security.AccountingPermissions.PeriodReopen)).Succeeded;
 }
 
-<div class="d-flex align-items-center">
-    <h5 class="mb-0">@Model.Name <small class="text-muted">@Model.StartDate.ToString("yyyy-MM-dd") to @Model.EndDate.ToString("yyyy-MM-dd")</small></h5>
-    <div class="ms-auto d-flex gap-2 align-items-center">
-        @if (!Model.IsClosed && canClose) { <a class="btn btn-outline-danger btn-sm" asp-action="Close" asp-route-id="@Model.Id">Close year...</a> }
-        <a class="btn btn-link" asp-action="Index">Back</a>
+<div class="doc-header">
+    <div><h1 class="doc-title"><i class="bi bi-calendar3 text-primary"></i> @Model.Name @if (Model.IsClosed) { <span class="badge text-bg-secondary">Closed</span> } else { <span class="badge text-bg-success">Open</span> }</h1>
+        <div class="doc-meta">@Model.StartDate.ToString("dd MMM yyyy") to @Model.EndDate.ToString("dd MMM yyyy")</div></div>
+    <div class="doc-actions">
+        <a class="btn btn-outline-secondary btn-sm" asp-action="Index"><i class="bi bi-arrow-left"></i> Back</a>
+        @if (!Model.IsClosed && canClose) { <a class="btn btn-outline-danger btn-sm" asp-action="Close" asp-route-id="@Model.Id"><i class="bi bi-lock"></i> Close year...</a> }
     </div>
 </div>
-<hr />
 <partial name="_Alerts" />
 @if (Model.IsClosed)
 {
     <div class="alert alert-secondary py-2">
-        Closed by @Model.ClosedBy on @Model.ClosedAt?.ToString("yyyy-MM-dd HH:mm") UTC.
+        <i class="bi bi-lock-fill"></i> Closed by @Model.ClosedBy on @Model.ClosedAt?.ToString("dd MMM yyyy HH:mm") UTC.
         @if (Model.ClosingVoucherId is int cv) { <a asp-controller="Voucher" asp-action="Details" asp-route-id="@cv">Closing voucher</a> }
     </div>
 }
 
-<table class="table table-sm align-middle">
+<table class="table table-hover align-middle">
     <thead><tr><th>#</th><th>Period</th><th>Dates</th><th>Status</th><th>Last change</th><th></th></tr></thead>
     <tbody>
     @foreach (var p in Model.Periods)
     {
         <tr>
-            <td>@p.PeriodNumber</td>
-            <td>@p.Name</td>
-            <td>@p.StartDate.ToString("yyyy-MM-dd") to @p.EndDate.ToString("yyyy-MM-dd")</td>
+            <td class="text-muted">@p.PeriodNumber</td>
+            <td class="fw-semibold">@p.Name</td>
+            <td class="muted-date">@p.StartDate.ToString("dd MMM yyyy") to @p.EndDate.ToString("dd MMM yyyy")</td>
             <td>
                 <span class="badge text-bg-@(p.Status switch { PeriodStatus.Open => "success", PeriodStatus.SoftClosed => "warning", _ => "danger" })">@p.Status</span>
             </td>
             <td class="small text-muted">
-                @if (p.StatusChangedAt is not null) { <text>@p.StatusChangedBy, @p.StatusChangedAt.Value.ToString("yyyy-MM-dd HH:mm")</text> }
+                @if (p.StatusChangedAt is not null) { <text>@p.StatusChangedBy, @p.StatusChangedAt.Value.ToString("dd MMM yyyy HH:mm")</text> }
                 @if (!string.IsNullOrEmpty(p.StatusReason)) { <text><br />Reason: @p.StatusReason</text> }
             </td>
             <td class="text-end text-nowrap">
@@ -47,7 +47,7 @@
                 {
                     <form asp-action="SoftClose" asp-route-id="@Model.Id" method="post" class="d-inline">
                         <input type="hidden" name="periodId" value="@p.Id" />
-                        <button class="btn btn-outline-warning btn-sm p-1">Soft close</button>
+                        <button class="btn btn-outline-warning btn-sm"><i class="bi bi-pause-circle"></i> Soft close</button>
                     </form>
                 }
                 @if (canManage && p.Status != PeriodStatus.HardLocked)
@@ -55,7 +55,7 @@
                     <form asp-action="HardLock" asp-route-id="@Model.Id" method="post" class="d-inline"
                           onsubmit="return confirm('Hard-lock @p.Name? Nobody can post to it afterwards.');">
                         <input type="hidden" name="periodId" value="@p.Id" />
-                        <button class="btn btn-outline-danger btn-sm p-1">Hard lock</button>
+                        <button class="btn btn-outline-danger btn-sm"><i class="bi bi-lock"></i> Hard lock</button>
                     </form>
                 }
                 @if (canReopen && p.Status != PeriodStatus.Open && !Model.IsClosed)
@@ -63,7 +63,7 @@
                     <form asp-action="Reopen" asp-route-id="@Model.Id" method="post" class="d-inline-flex gap-1">
                         <input type="hidden" name="periodId" value="@p.Id" />
                         <input name="reason" class="form-control form-control-sm" placeholder="Reason" required style="width:10rem" />
-                        <button class="btn btn-outline-secondary btn-sm p-1">Reopen</button>
+                        <button class="btn btn-outline-secondary btn-sm"><i class="bi bi-unlock"></i> Reopen</button>
                     </form>
                 }
             </td>

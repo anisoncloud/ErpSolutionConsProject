@@ -1,15 +1,37 @@
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Purchase & Inventory";
+    ViewData["Bare"] = true;
+    (string, string, string, string, string, bool) T(string controller, string action, string icon, string tone, string title, string text, object? route = null, bool newTab = false) =>
+        (Url.Action(action, controller, route ?? new { area = "PurchaseInventory" })!, icon, tone, title, text, newTab);
 }
-<h1>Purchase &amp; Inventory</h1>
-<div class="list-group" style="max-width:24rem">
-    <a class="list-group-item list-group-item-action" asp-area="PurchaseInventory" asp-controller="Requisition" asp-action="Index">Purchase requisitions</a>
-    <a class="list-group-item list-group-item-action" asp-area="PurchaseInventory" asp-controller="Rfq" asp-action="Index">Requests for quotation</a>
-    <a class="list-group-item list-group-item-action" asp-area="PurchaseInventory" asp-controller="Order" asp-action="Index">Purchase orders</a>
-    <a class="list-group-item list-group-item-action" asp-area="PurchaseInventory" asp-controller="Order" asp-action="Index" asp-route-filter="Overdue">Overdue orders</a>
-    <a class="list-group-item list-group-item-action" asp-area="PurchaseInventory" asp-controller="Product" asp-action="Index">Products</a>
-    <a class="list-group-item list-group-item-action" asp-area="PurchaseInventory" asp-controller="Category" asp-action="Index">Product categories</a>
-    <a class="list-group-item list-group-item-action" asp-area="PurchaseInventory" asp-controller="Unit" asp-action="Index">Units of measure</a>
-    <a class="list-group-item list-group-item-action" asp-area="Accounting" asp-controller="Party" asp-action="Index" asp-route-kind="Supplier">Suppliers (Accounting)</a>
+<div class="page-header">
+    <div><h1 class="page-title">Purchase & Inventory</h1><div class="text-muted">Buying from suppliers, receiving goods and keeping stock.</div></div>
+</div>
+<div class="tile-section">Buying</div>
+<div class="module-tiles">
+    @await Html.PartialAsync("_Tile", T("Requisition","Index","bi-clipboard-check","amber","Requisitions","Requests to buy"))
+    @await Html.PartialAsync("_Tile", T("Rfq","Index","bi-chat-square-quote","sky","Requests for quotation","Prices from suppliers"))
+    @await Html.PartialAsync("_Tile", T("Order","Index","bi-cart","indigo","Purchase orders","Orders sent to suppliers"))
+    @await Html.PartialAsync("_Tile", T("Order","Index","bi-alarm","rose","Overdue orders","Orders past their delivery date", new { area = "PurchaseInventory", filter = "Overdue" }))
+    @await Html.PartialAsync("_Tile", T("Receipt","Index","bi-box-arrow-in-down","green","Goods receipts","Receive and inspect deliveries"))
+    @await Html.PartialAsync("_Tile", T("Invoice","Index","bi-receipt-cutoff","teal","Supplier invoices","Bills matched to orders and receipts"))
+</div>
+<div class="tile-section">Stock</div>
+<div class="module-tiles">
+    @await Html.PartialAsync("_Tile", T("Stock","Index","bi-boxes","indigo","Stock on hand","Quantities and values by warehouse"))
+    @await Html.PartialAsync("_Tile", T("Issue","Index","bi-box-arrow-up","amber","Stock issues","Goods used inside the business"))
+    @await Html.PartialAsync("_Tile", T("Adjustment","Index","bi-sliders","violet","Adjustments","Counts and corrections"))
+    @await Html.PartialAsync("_Tile", T("StockReport","Valuation","bi-graph-up","green","Valuation","Stock value at a date"))
+    @await Html.PartialAsync("_Tile", T("StockReport","Summary","bi-arrow-left-right","sky","Movement summary","In and out by product"))
+    @await Html.PartialAsync("_Tile", T("StockReport","Reorder","bi-exclamation-triangle","rose","Reorder list","Products below their reorder level"))
+</div>
+<div class="tile-section">Master data</div>
+<div class="module-tiles">
+    @await Html.PartialAsync("_Tile", T("Product","Index","bi-tags","slate","Products","The catalog, prices and VAT"))
+    @await Html.PartialAsync("_Tile", T("Category","Index","bi-diagram-3","slate","Categories","Product groups"))
+    @await Html.PartialAsync("_Tile", T("Unit","Index","bi-rulers","slate","Units of measure","Pieces, kilograms, hours…"))
+    @await Html.PartialAsync("_Tile", T("Warehouse","Index","bi-building","slate","Warehouses","Where stock is kept"))
+    @await Html.PartialAsync("_Tile", T("Supplier","Index","bi-person-vcard","slate","Suppliers","The supplier directory"))
+    @await Html.PartialAsync("_Tile", T("Posting","Index","bi-send","slate","Send to Accounting","Draft vouchers for Accounting"))
 </div>

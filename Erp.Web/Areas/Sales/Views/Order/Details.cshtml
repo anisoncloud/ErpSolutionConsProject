@@ -1,0 +1,102 @@
+@model Erp.Modules.Sales.DTOs.DocumentViewDto
+@using Erp.Modules.Sales.Security
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = Model.Number;
+    var canManage = (await Auth.AuthorizeAsync(User, SalesPermissions.OrderManage)).Succeeded;
+    var canApprove = (await Auth.AuthorizeAsync(User, SalesPermissions.OrderApprove)).Succeeded;
+    var canDeliver = (await Auth.AuthorizeAsync(User, SalesPermissions.DeliveryPost)).Succeeded && (bool)ViewBag.StockAvailable;
+    var deliveries = (List<Erp.Modules.Sales.DTOs.DeliveryRefDto>)ViewBag.Deliveries;
+    var invoices = (List<Erp.Modules.Sales.DTOs.InvoiceRefDto>)ViewBag.Invoices;
+    var canInvoice = (await Auth.AuthorizeAsync(User, SalesPermissions.InvoiceManage)).Succeeded && (bool)ViewBag.CanInvoice;
+    var s = Model.Status;
+    var toDeliver = Model.Lines.Any(l => l.Kind != Erp.Core.Contracts.Inventory.CatalogItemKind.Service && l.DeliveredQuantity < l.Quantity);
+    ViewData["IsOrder"] = true;
+}
+<div class="d-flex align-items-center mb-2 doc-head">
+    <h5 class="mb-0">Sales order @Model.Number <span class="badge text-bg-secondary">@s</span></h5>
+    <div class="ms-auto d-flex gap-2">
+        <a class="btn btn-outline-secondary btn-sm" asp-action="Index"><i class="bi bi-arrow-left"></i> Back</a>
+        @if (canManage && s == "Draft")
+        {
+            <a class="btn btn-outline-secondary btn-sm" asp-action="Edit" asp-route-id="@Model.Id"><i class="bi bi-pencil"></i> Edit</a>
+            <form asp-action="Submit" method="post" class="d-inline"><input type="hidden" name="id" value="@Model.Id" /><button class="btn btn-primary btn-sm"><i class="bi bi-send"></i> Submit for approval</button></form>
+        }
+        @if (canApprove && s == "Submitted")
+        {
+            <form asp-action="Approve" method="post" class="d-inline"><input type="hidden" name="id" value="@Model.Id" /><button class="btn btn-success btn-sm"><i class="bi bi-check2-circle"></i> Approve</button></form>
+        }
+        @if (canDeliver && s is "Approved" or "Partly delivered" && toDeliver)
+        {
+            <a class="btn btn-success btn-sm" asp-controller="Delivery" asp-action="Create" asp-route-orderId="@Model.Id"><i class="bi bi-truck"></i> Deliver goods</a>
+        }
+        @if (canInvoice)
+        {
+            <a class="btn btn-primary btn-sm" asp-controller="Invoice" asp-action="Create" asp-route-orderId="@Model.Id"><i class="bi bi-receipt"></i> Create invoice</a>
+        }
+    </div>
+</div>
+<partial name="_Alerts" />
+<dl class="row" style="max-width:52rem">
+    <dt class="col-sm-3">Customer</dt>
+    <dd class="col-sm-9"><a asp-controller="Customer" asp-action="Details" asp-route-id="@Model.CustomerId">@Model.CustomerCode - @Model.CustomerName</a> @if (Model.CustomerIsProspect) { <span class="badge text-bg-light">prospect: becomes a customer on approval</span> }</dd>
+    <dt class="col-sm-3">Order date</dt><dd class="col-sm-9">@Model.DocumentDate.ToString("yyyy-MM-dd")</dd>
+    @if (!string.IsNullOrEmpty(Model.CustomerReference)) { <dt class="col-sm-3">Customer's reference</dt><dd class="col-sm-9">@Model.CustomerReference</dd> }
+    @if (Model.ExpectedDate != null) { <dt class="col-sm-3">Deliver by</dt><dd class="col-sm-9">@Model.ExpectedDate.Value.ToString("yyyy-MM-dd")</dd> }
+    <dt class="col-sm-3">Payment terms</dt><dd class="col-sm-9">@Model.PaymentTermsDays days</dd>
+    @if (!string.IsNullOrEmpty(Model.DeliveryAddress)) { <dt class="col-sm-3">Deliver to</dt><dd class="col-sm-9">@Model.DeliveryAddress</dd> }
+    @if (!string.IsNullOrEmpty(Model.Notes)) { <dt class="col-sm-3">Notes</dt><dd class="col-sm-9">@Model.Notes</dd> }
+    <dt class="col-sm-3">Prepared by</dt><dd class="col-sm-9">@Model.CreatedBy</dd>
+    @if (Model.ApprovedBy != null) { <dt class="col-sm-3">Approved by</dt><dd class="col-sm-9">@Model.ApprovedBy (@Model.ApprovedAt?.ToLocalTime().ToString("yyyy-MM-dd"))</dd> }
+    @if (Model.QuotationId != null) { <dt class="col-sm-3">Quotation</dt><dd class="col-sm-9"><a asp-controller="Quotation" asp-action="Details" asp-route-id="@Model.QuotationId">@Model.QuotationNumber</a></dd> }
+    @if (!string.IsNullOrEmpty(Model.RejectionReason) && s == "Draft") { <dt class="col-sm-3">Sent back</dt><dd class="col-sm-9 text-danger">@Model.RejectionReason</dd> }
+    @if (s == "Cancelled") { <dt class="col-sm-3">Cancelled because</dt><dd class="col-sm-9">@Model.CancelReason</dd> }
+    @if (s == "Closed") { <dt class="col-sm-3">Closed because</dt><dd class="col-sm-9">@Model.CloseReason</dd> }
+</dl>
+<partial name="_DocumentTotals" model="Model" view-data="ViewData" />
+<div class="form-text mb-3">Services are invoiced, not delivered. Goods are invoiced once delivered.</div>
+@if (deliveries.Count > 0)
+{
+    <div class="section-title"><i class="bi bi-truck"></i> Deliveries</div>
+    <ul class="related-list">
+        @foreach (var d in deliveries)
+        {
+            <li><i class="bi bi-truck text-muted"></i><a class="doc-no" asp-controller="Delivery" asp-action="Details" asp-route-id="@d.Id">@d.Number</a> <span class="muted-date">@d.DeliveryDate.ToString("dd MMM yyyy")</span> <span class="badge text-bg-light ms-auto">@d.Status</span></li>
+        }
+    </ul>
+}
+@if (invoices.Count > 0)
+{
+    <div class="section-title"><i class="bi bi-receipt"></i> Invoices</div>
+    <ul class="related-list">
+        @foreach (var i in invoices)
+        {
+            <li><i class="bi bi-receipt text-muted"></i><a class="doc-no" asp-controller="Invoice" asp-action="Details" asp-route-id="@i.Id">@i.Number</a> <span class="muted-date">@i.InvoiceDate.ToString("dd MMM yyyy")</span> <span class="ms-auto fw-semibold">@i.Total.ToString("N2")</span> <span class="badge text-bg-light">@i.Status</span></li>
+        }
+    </ul>
+}
+@if (canApprove && s == "Submitted")
+{
+    <form asp-action="Reject" method="post" class="d-flex gap-2 mt-3" style="max-width:36rem">
+        <input type="hidden" name="id" value="@Model.Id" />
+        <input name="reason" class="form-control form-control-sm" placeholder="Reason for sending it back" />
+        <button class="btn btn-outline-danger btn-sm text-nowrap">Send back</button>
+    </form>
+}
+@if (canManage && s is "Approved" or "Partly delivered" && toDeliver)
+{
+    <form asp-action="Close" method="post" class="d-flex gap-2 mt-3" style="max-width:36rem" onsubmit="return confirm('Close this order? What is left will not be delivered.')">
+        <input type="hidden" name="id" value="@Model.Id" />
+        <input name="reason" class="form-control form-control-sm" placeholder="Why the rest will not be delivered" />
+        <button class="btn btn-outline-secondary btn-sm text-nowrap">Close short</button>
+    </form>
+}
+@if (canManage && s is "Draft" or "Submitted" or "Approved")
+{
+    <form asp-action="Cancel" method="post" class="d-flex gap-2 mt-3" style="max-width:36rem" onsubmit="return confirm('Cancel this order?')">
+        <input type="hidden" name="id" value="@Model.Id" />
+        <input name="reason" class="form-control form-control-sm" placeholder="Reason for cancelling" />
+        <button class="btn btn-outline-danger btn-sm text-nowrap">Cancel order</button>
+    </form>
+}

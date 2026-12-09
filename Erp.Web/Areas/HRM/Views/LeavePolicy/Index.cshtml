@@ -2,39 +2,33 @@
 @using Erp.Modules.HRM.Entities
 @{
     Layout = "_Layout";
-}
-@{
     ViewData["Title"] = "Leave Policies";
 }
+<div class="page-header"><span class="page-icon"><i class="bi bi-sliders"></i></span><div><h1 class="page-title">Leave policies</h1>
+    <p class="page-subtitle text-muted">Rules for each leave type. Changes apply to new applications and new years. Existing yearly balances are edited per employee under Entitlements.</p></div></div>
+<partial name="_Alerts" />
 
-<div class="container mt-4">
-    <h3>Leave Policies</h3>
-    <p class="text-muted">Rules for each leave type. Changes apply to new applications and new years. Existing yearly balances are edited per employee under Entitlements.</p>
-
-    @if (TempData["Success"] is string ok) { <div class="alert alert-success">@ok</div> }
-
-    <table class="table table-striped align-middle">
-        <thead>
-            <tr>
-                <th>Type</th><th>Yearly days</th><th>Job-life limit</th><th>Fixed days</th>
-                <th>Min days</th><th>Counting</th><th>Available to</th><th>Earned CF limit</th><th></th>
-            </tr>
-        </thead>
-        <tbody>
-        @foreach (var p in Model)
-        {
-            <tr>
-                <td>@p.LeaveType.ToString()</td>
-                <td>@p.YearlyDays</td>
-                <td>@(p.LifetimeMaxTimes > 0 ? $"{p.LifetimeMaxTimes} time(s)" : "-")</td>
-                <td>@(p.FixedDays > 0 ? p.FixedDays.ToString() : "-")</td>
-                <td>@(p.MinDays > 0 ? p.MinDays.ToString() : "-")</td>
-                <td>@(p.CountAllCalendarDays ? "Every calendar day" : "Bridge holidays")@(p.SplitByYear ? ", split per year" : ", no split")</td>
-                <td>@(p.RequiredGender?.ToString() ?? "Anyone")</td>
-                <td>@(p.CarryForwardCap > 0 ? p.CarryForwardCap.ToString() : "-")</td>
-                <td><a asp-action="Edit" asp-route-id="@((int)p.LeaveType)" class="btn btn-sm btn-outline-primary">Edit</a></td>
-            </tr>
-        }
-        </tbody>
-    </table>
-</div>
+<table class="table table-hover align-middle">
+    <thead>
+        <tr>
+            <th>Type</th><th class="text-end">Yearly days</th><th>Job-life limit</th><th class="text-end">Fixed days</th>
+            <th class="text-end">Min days</th><th>Counting</th><th>Available to</th><th class="text-end">Earned CF limit</th><th></th>
+        </tr>
+    </thead>
+    <tbody>
+    @foreach (var p in Model)
+    {
+        <tr>
+            <td class="fw-semibold">@p.LeaveType.ToString()</td>
+            <td class="text-end">@p.YearlyDays</td>
+            <td>@(p.LifetimeMaxTimes > 0 ? $"{p.LifetimeMaxTimes} time(s)" : "-")</td>
+            <td class="text-end">@(p.FixedDays > 0 ? p.FixedDays.ToString() : "-")</td>
+            <td class="text-end">@(p.MinDays > 0 ? p.MinDays.ToString() : "-")</td>
+            <td class="small">@(p.CountAllCalendarDays ? "Every calendar day" : "Bridge holidays")@(p.SplitByYear ? ", split per year" : ", no split")</td>
+            <td><span class="badge text-bg-light">@(p.RequiredGender?.ToString() ?? "Anyone")</span></td>
+            <td class="text-end">@(p.CarryForwardCap > 0 ? p.CarryForwardCap.ToString() : "-")</td>
+            <td class="text-end"><a asp-action="Edit" asp-route-id="@((int)p.LeaveType)" class="btn btn-light border btn-icon-sm" title="Edit"><i class="bi bi-pencil"></i></a></td>
+        </tr>
+    }
+    </tbody>
+</table>

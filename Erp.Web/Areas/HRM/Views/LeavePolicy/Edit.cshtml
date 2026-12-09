@@ -7,8 +7,8 @@
     ViewData["Title"] = "Edit Leave Policy";
 }
 
-<div class="container mt-4" style="max-width: 640px;">
-    <h3>@Model.LeaveType.ToString() policy</h3>
+<div style="max-width: 640px;">
+    <div class="page-header"><div><h1 class="page-title">@Model.LeaveType.ToString() policy</h1><p class="page-subtitle text-muted">Rules for this leave type.</p></div></div>
 
     <form asp-area="HRM" asp-controller="LeavePolicy" asp-action="Edit" method="post">
         @Html.AntiForgeryToken()
@@ -34,6 +34,7 @@
             <label asp-for="MinDays" class="form-label"></label>
             <input asp-for="MinDays" class="form-control" />
         </div>
+        <div class="section-title"><i class="bi bi-calendar-range"></i> Counting</div>
         <div class="form-check mb-2">
             <input asp-for="CountAllCalendarDays" class="form-check-input" />
             <label asp-for="CountAllCalendarDays" class="form-check-label"></label>
@@ -61,8 +62,10 @@
             <input type="hidden" asp-for="CarryForwardCap" value="0" />
         }
 
-        <button class="btn btn-primary">Save</button>
-        <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+        <div class="form-actions">
+            <button class="btn btn-primary"><i class="bi bi-check2"></i> Save</button>
+            <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+        </div>
     </form>
 </div>
 

@@ -1,0 +1,143 @@
+@model Erp.Modules.Sales.DTOs.CustomerDetailsDto
+@using Erp.Modules.Sales.DTOs
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = Model.Name;
+    var canManage = (await Auth.AuthorizeAsync(User, Erp.Modules.Sales.Security.SalesPermissions.CustomerManage)).Succeeded;
+}
+<div class="doc-header">
+    <span class="app-avatar" style="width:52px;height:52px;font-size:1.25rem">@(Model.Name.Length > 0 ? char.ToUpperInvariant(Model.Name[0]) : '?')</span>
+    <div>
+        <h1 class="doc-title">
+            @Model.Name
+            @if (Model.IsWalkIn) { <span class="badge text-bg-info">Walk-in</span> }
+            else if (Model.Stage == CustomerStage.Customer) { <span class="badge text-bg-success">Customer</span> }
+            else { <span class="badge text-bg-primary">Prospect</span> }
+            @if (Model.CrmCompanyId is not null) { <span class="badge text-bg-light">CRM</span> }
+            @if (!Model.IsActive) { <span class="badge text-bg-danger">Inactive</span> }
+        </h1>
+        <div class="doc-meta">@Model.Code @(Model.Phone is null ? "" : " · " + Model.Phone) @(Model.Email is null ? "" : " · " + Model.Email)</div>
+    </div>
+    <div class="doc-actions">
+        <a class="btn btn-outline-secondary btn-sm" asp-action="Index"><i class="bi bi-arrow-left"></i> Back</a>
+        @if (canManage)
+        {
+            <a class="btn btn-outline-secondary btn-sm" asp-action="Edit" asp-route-id="@Model.Id"><i class="bi bi-pencil"></i> Edit</a>
+            @if (!Model.IsWalkIn)
+            {
+                <form method="post" asp-action="SetActive" asp-route-id="@Model.Id" asp-route-active="@(!Model.IsActive)" class="d-inline">
+                    <button class="btn btn-outline-secondary btn-sm"><i class="bi @(Model.IsActive ? "bi-pause-circle" : "bi-play-circle")"></i> @(Model.IsActive ? "Deactivate" : "Activate")</button>
+                </form>
+            }
+        }
+    </div>
+</div>
+<partial name="_Alerts" />
+@if (Model.IsWalkIn)
+{
+    <div class="alert alert-info py-2">Used for cash sales to people you do not record. It is never added to Accounting and cannot buy on credit.</div>
+}
+else if (Model.Stage == CustomerStage.Prospect)
+{
+    <div class="alert alert-info py-2">Not sold to on credit yet. It becomes a customer, and is added to Accounting, on its first confirmed order or credit sale.</div>
+}
+else
+{
+    <div class="alert alert-info py-2">
+        Customer since @Model.BecameCustomerAt?.ToLocalTime().ToString("dd MMM yyyy").
+        <a asp-area="Accounting" asp-controller="Party" asp-action="Statement" asp-route-id="@Model.AccountingPartyId">Open in Accounting</a>
+    </div>
+}
+<dl class="row" style="max-width:56rem">
+    <dt class="col-sm-3">Address</dt><dd class="col-sm-9">@Model.Address</dd>
+    <dt class="col-sm-3">Phone / email</dt><dd class="col-sm-9">@Model.Phone @(Model.Email is null ? "" : " / " + Model.Email)</dd>
+    <dt class="col-sm-3">TIN / BIN</dt><dd class="col-sm-9">@Model.Tin @(Model.Bin is null ? "" : " / " + Model.Bin)</dd>
+    <dt class="col-sm-3">Payment terms</dt><dd class="col-sm-9">@Model.PaymentTermsDays days</dd>
+    <dt class="col-sm-3">Credit limit</dt><dd class="col-sm-9">@(Model.CreditLimit == 0 ? "No limit" : Model.CreditLimit.ToString("N2"))</dd>
+    @if (Model.CrmCompanyId is int crm)
+    {
+        <dt class="col-sm-3">CRM company</dt><dd class="col-sm-9">#@crm</dd>
+    }
+    <dt class="col-sm-3">Notes</dt><dd class="col-sm-9">@Model.Notes</dd>
+    <dt class="col-sm-3">Entered</dt><dd class="col-sm-9">@Model.CreatedAt.ToLocalTime().ToString("dd MMM yyyy") by @Model.CreatedBy</dd>
+</dl>
+<div class="section-title"><i class="bi bi-person-rolodex"></i> Contacts</div>
+<table class="table table-sm" style="max-width:56rem">
+    <thead><tr><th>Name</th><th>Designation</th><th>Phone</th><th>Email</th></tr></thead>
+    <tbody>
+    @foreach (var c in Model.Contacts)
+    {
+        <tr><td>@c.Name @if (c.IsPrimary) { <span class="badge text-bg-primary">primary</span> }</td><td>@c.Designation</td><td>@c.Phone</td><td>@c.Email</td></tr>
+    }
+    @if (Model.Contacts.Count == 0) { <tr><td colspan="4" class="empty-state"><i class="bi bi-person-rolodex"></i>No contact yet.</td></tr> }
+    </tbody>
+</table>
+@{
+    var prices = (List<CustomerPriceDto>)ViewBag.Prices;
+    var services = (IReadOnlyList<Erp.Core.Contracts.Inventory.CatalogItemDto>)ViewBag.Services;
+    var vatCodes = (IReadOnlyList<Erp.Core.Contracts.Accounting.SalesTaxCodeDto>)ViewBag.VatCodes;
+    var history = (bool)ViewBag.PriceHistory;
+    var canPrice = (await Auth.AuthorizeAsync(User, Erp.Modules.Sales.Security.SalesPermissions.PriceManage)).Succeeded;
+}
+@if (!Model.IsWalkIn)
+{
+    <div class="section-title"><i class="bi bi-tags"></i> Service prices
+        <a class="small ms-auto" asp-action="Details" asp-route-id="@Model.Id" asp-route-priceHistory="@(!history)">@(history ? "Hide history" : "Show history")</a>
+    </div>
+    <p class="text-muted small mb-1">A service can only be sold to this customer at a price set here. Goods sell at their own price.</p>
+    <table class="table table-sm align-middle" style="max-width:72rem">
+        <thead><tr><th>Service</th><th class="text-end">Price</th><th>VAT</th><th>From</th><th>To</th><th>Note</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var p in prices)
+        {
+            <tr class="@(p.IsCurrent ? "" : "row-muted")">
+                <td>@p.ProductCode - @p.ProductName</td>
+                <td class="text-end">@p.Price.ToString("N2") <span class="text-muted small">@(p.PriceIncludesVat ? "incl." : "excl.")</span></td>
+                <td>@(p.VatCodeLabel ?? "product / default")</td>
+                <td>@p.ValidFrom.ToString("dd MMM yyyy")</td>
+                <td>@(p.ValidTo?.ToString("dd MMM yyyy") ?? "open")</td>
+                <td>@p.Note</td>
+                <td class="text-end">
+                    @if (canPrice && (p.ValidTo is null || p.ValidTo >= DateTime.Today))
+                    {
+                        <form method="post" asp-action="EndPrice" class="d-inline-flex gap-1">
+                            <input type="hidden" name="priceId" value="@p.Id" /><input type="hidden" name="customerId" value="@Model.Id" />
+                            <input type="date" name="lastDay" value="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control form-control-sm" style="width:9.5rem" />
+                            <button class="btn btn-outline-secondary btn-sm">End</button>
+                        </form>
+                    }
+                </td>
+            </tr>
+        }
+        @if (prices.Count == 0) { <tr><td colspan="7" class="text-muted">No service price @(history ? "" : "in force").</td></tr> }
+        </tbody>
+    </table>
+    @if (canPrice && (bool)ViewBag.PricingAvailable)
+    {
+        <form method="post" asp-action="SetPrice" class="row g-2 align-items-end mb-4 form-section mx-0">
+            <input type="hidden" name="CustomerId" value="@Model.Id" />
+            <div class="col-md-3">
+                <label class="form-label small mb-0">Service</label>
+                <select name="ProductId" class="form-select form-select-sm">
+                    <option value="">-- choose --</option>
+                    @foreach (var s in services) { <option value="@s.Id">@s.Code - @s.Name</option> }
+                </select>
+            </div>
+            <div class="col-md-2"><label class="form-label small mb-0">Price</label><input name="Price" class="form-control form-control-sm" /></div>
+            <div class="col-md-1 form-check ms-2"><input type="checkbox" name="PriceIncludesVat" value="true" class="form-check-input" id="incl" /><label class="form-check-label small" for="incl">incl. VAT</label></div>
+            <div class="col-md-2">
+                <label class="form-label small mb-0">VAT code</label>
+                <select name="VatCodeId" class="form-select form-select-sm">
+                    <option value="">product / default</option>
+                    @foreach (var t in vatCodes) { <option value="@t.Id">@t.Code (@t.RatePercent.ToString("0.##")%)</option> }
+                </select>
+            </div>
+            <div class="col-md-2"><label class="form-label small mb-0">From</label><input type="date" name="ValidFrom" value="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
+            <div class="col-md-2"><label class="form-label small mb-0">Note</label><input name="Note" class="form-control form-control-sm" /></div>
+            <div class="col-auto"><button class="btn btn-primary btn-sm">Set price</button></div>
+            <div class="col-12 form-text">A new price ends the one before it the day before it starts; the old one stays in the history. Same start date: the price is corrected.</div>
+        </form>
+    }
+}
+

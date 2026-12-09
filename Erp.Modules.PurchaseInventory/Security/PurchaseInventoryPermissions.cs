@@ -8,6 +8,10 @@ namespace Erp.Modules.PurchaseInventory.Security
         public const string ProductView = "PI.Product.View";
         public const string ProductManage = "PI.Product.Manage";
 
+        /// <summary>The supplier directory (prospects and suppliers, with their contacts).</summary>
+        public const string SupplierView = "PI.Supplier.View";
+        public const string SupplierManage = "PI.Supplier.Manage";
+
         public const string RfqView = "PI.Rfq.View";
         public const string RfqManage = "PI.Rfq.Manage";
         /// <summary>Selecting the winning quotation. Kept apart from RfqManage so the person who runs the RFQ need not be the one who decides.</summary>
@@ -22,10 +26,38 @@ namespace Erp.Modules.PurchaseInventory.Security
         /// <summary>Lets a person approve a requisition or order they prepared themselves. Not granted to anyone by default.</summary>
         public const string SelfApprove = "PI.Approval.Self";
 
+        public const string WarehouseManage = "PI.Warehouse.Manage";
+        public const string ReceiptView = "PI.Receipt.View";
+        public const string ReceiptManage = "PI.Receipt.Manage";
+        public const string ReceiptInspect = "PI.Receipt.Inspect";
+        /// <summary>Posting a receipt into stock, and reversing one.</summary>
+        public const string ReceiptPost = "PI.Receipt.Post";
+        public const string StockView = "PI.Stock.View";
+
+        public const string IssueView = "PI.Issue.View";
+        public const string IssueManage = "PI.Issue.Manage";
+        /// <summary>Posting an issue out of stock, and reversing one.</summary>
+        public const string IssuePost = "PI.Issue.Post";
+        public const string AdjustmentView = "PI.Adjustment.View";
+        public const string AdjustmentManage = "PI.Adjustment.Manage";
+        public const string AdjustmentApprove = "PI.Adjustment.Approve";
+
+        public const string InvoiceView = "PI.Invoice.View";
+        public const string InvoiceManage = "PI.Invoice.Manage";
+        public const string InvoiceApproveMismatch = "PI.Invoice.ApproveMismatch";
+        /// <summary>Choosing the posting accounts and sending entries to Accounting (Accounting's own permissions apply too).</summary>
+        public const string PostingManage = "PI.Posting.Manage";
+
         public static readonly IReadOnlyList<string> All = new[]
         {
-            ProductView, ProductManage, RfqView, RfqManage, RfqAward,
-            PrView, PrManage, PrApprove, PoView, PoManage, PoApprove, SelfApprove
+            ProductView, ProductManage, SupplierView, SupplierManage, RfqView, RfqManage, RfqAward,
+            PrView, PrManage, PrApprove, PoView, PoManage, PoApprove, SelfApprove,
+            WarehouseManage, ReceiptView, ReceiptManage, ReceiptInspect, ReceiptPost, StockView,
+            IssueView, IssueManage, IssuePost, AdjustmentView, AdjustmentManage, AdjustmentApprove,
+            InvoiceView, InvoiceManage, InvoiceApproveMismatch, PostingManage
         };
+
+        /// <summary>What the seeder grants Admin: everything except self-approval, which would switch maker-checker off.</summary>
+        public static IEnumerable<string> AdminDefaults => All.Where(p => p != SelfApprove);
     }
 }

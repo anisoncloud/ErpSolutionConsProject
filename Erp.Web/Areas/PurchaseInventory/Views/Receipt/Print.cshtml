@@ -1,0 +1,39 @@
+@model Erp.Modules.PurchaseInventory.DTOs.ReceiptDetailsDto
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Goods received note " + Model.Number;
+}
+<div style="max-width:52rem">
+    <div class="d-flex justify-content-between align-items-start mb-3">
+        <h4 class="mb-0">Goods received note @Model.Number</h4>
+        <button class="btn btn-outline-secondary btn-sm d-print-none" onclick="window.print()">Print</button>
+    </div>
+    <div class="row mb-3">
+        <div class="col-6">
+            <div class="text-muted small">Supplier</div>
+            <div class="fw-semibold">@Model.SupplierName</div>
+            @if (Model.DeliveryNote != null) { <div><span class="text-muted">Delivery note:</span> @Model.DeliveryNote</div> }
+        </div>
+        <div class="col-6">
+            <div><span class="text-muted">Received on:</span> @Model.ReceiptDate.ToString("yyyy-MM-dd")</div>
+            <div><span class="text-muted">Purchase order:</span> @Model.OrderNumber</div>
+            <div><span class="text-muted">Warehouse:</span> @Model.WarehouseName</div>
+        </div>
+    </div>
+    <table class="table table-sm table-bordered">
+        <thead><tr><th>#</th><th>Product</th><th class="text-end">Delivered</th><th class="text-end">Accepted</th><th class="text-end">Rejected</th><th>Reason</th></tr></thead>
+        <tbody>
+        @{ var n = 0; }
+        @foreach (var l in Model.Lines)
+        {
+            <tr><td>@(++n)</td><td>@l.ProductCode - @l.ProductName</td><td class="text-end">@l.DeliveredQuantity.ToString("N2") @l.UnitCode</td><td class="text-end">@l.AcceptedQuantity.ToString("N2")</td><td class="text-end">@l.RejectedQuantity.ToString("N2")</td><td>@l.RejectionReason</td></tr>
+        }
+        </tbody>
+    </table>
+    @if (Model.Notes != null) { <p><span class="text-muted">Notes:</span> @Model.Notes</p> }
+    <div class="row mt-5">
+        <div class="col-4"><div class="border-top pt-1">Received by: @Model.CreatedBy</div></div>
+        <div class="col-4"><div class="border-top pt-1">Inspected by: @Model.InspectedBy</div></div>
+        <div class="col-4"><div class="border-top pt-1">Posted by: @Model.PostedBy</div></div>
+    </div>
+</div>

@@ -8,25 +8,23 @@
     var usesCf = Model.Preview.Balances.Any(b => b.FromCarryForward > 0);
 }
 
-<div class="container mt-4" style="max-width: 760px;">
-    <h3>Confirm Leave Application</h3>
+<div style="max-width: 760px;">
+    <div class="page-header"><span class="page-icon"><i class="bi bi-calendar-check"></i></span><div><h1 class="page-title">Confirm leave application</h1><p class="page-subtitle text-muted">Check the days and the balance, then apply.</p></div></div>
 
-    <table class="table table-bordered">
-        <tr><th style="width:30%">Leave type</th><td>@r.Type.ToString()</td></tr>
-        <tr><th>From</th><td>@r.From.ToString("ddd, dd MMM yyyy")</td></tr>
-        <tr><th>Return (back at work)</th><td>@Model.Preview.ReturnDate!.Value.ToString("ddd, dd MMM yyyy")</td></tr>
-        <tr>
-            <th>Days count</th>
-            <td>
-                @* Calculated by the server; shown read-only and never read back from the form. *@
-                <input type="text" class="form-control-plaintext fw-bold" readonly tabindex="-1" value="@r.TotalDays" />
-            </td>
-        </tr>
-    </table>
+    <div class="facts">
+        <div><div class="fact-label">Leave type</div><div class="fact-value">@r.Type.ToString()</div></div>
+        <div><div class="fact-label">From</div><div class="fact-value">@r.From.ToString("ddd, dd MMM yyyy")</div></div>
+        <div><div class="fact-label">Return (back at work)</div><div class="fact-value">@Model.Preview.ReturnDate!.Value.ToString("ddd, dd MMM yyyy")</div></div>
+        <div>
+            <div class="fact-label">Days count</div>
+            @* Calculated by the server; shown read-only and never read back from the form. *@
+            <input type="text" class="form-control-plaintext fw-bold fs-5 py-0" readonly tabindex="-1" value="@r.TotalDays" />
+        </div>
+    </div>
 
-    <h5>Day breakdown</h5>
-    <table class="table table-sm table-bordered">
-        <thead class="table-light">
+    <div class="section-title"><i class="bi bi-calendar3"></i> Day breakdown</div>
+    <table class="table table-sm">
+        <thead>
             <tr>
                 @if (multiYear)
                 {
@@ -55,9 +53,9 @@
         </tbody>
     </table>
 
-    <h5>Balance</h5>
-    <table class="table table-sm table-bordered">
-        <thead class="table-light">
+    <div class="section-title"><i class="bi bi-pie-chart"></i> Balance</div>
+    <table class="table table-sm">
+        <thead>
             <tr>
                 <th>Scope</th>
                 <th>Allocated</th>
@@ -90,20 +88,20 @@
         </tbody>
     </table>
 
-    <div class="d-flex gap-2">
+    <div class="form-actions">
         <form asp-area="HRM" asp-controller="Leave" asp-action="Confirm" method="post">
             @Html.AntiForgeryToken()
             <input type="hidden" name="LeaveType" value="@((int)Model.Input.LeaveType!.Value)" />
             <input type="hidden" name="FromDate" value="@Model.Input.FromDate!.Value.ToString("yyyy-MM-dd")" />
             <input type="hidden" name="ReturnDate" value="@Model.Preview.ReturnDate!.Value.ToString("yyyy-MM-dd")" />
-            <button type="submit" class="btn btn-success">Confirm / Apply</button>
+            <button type="submit" class="btn btn-success"><i class="bi bi-check2-circle"></i> Confirm / Apply</button>
         </form>
         <form asp-area="HRM" asp-controller="Leave" asp-action="Back" method="post">
             @Html.AntiForgeryToken()
             <input type="hidden" name="LeaveType" value="@((int)Model.Input.LeaveType!.Value)" />
             <input type="hidden" name="FromDate" value="@Model.Input.FromDate!.Value.ToString("yyyy-MM-dd")" />
             <input type="hidden" name="ReturnDate" value="@Model.Preview.ReturnDate!.Value.ToString("yyyy-MM-dd")" />
-            <button type="submit" class="btn btn-outline-secondary">Back</button>
+            <button type="submit" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Back</button>
         </form>
     </div>
 </div>

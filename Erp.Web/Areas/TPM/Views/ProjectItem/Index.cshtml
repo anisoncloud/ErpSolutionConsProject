@@ -1,87 +1,57 @@
 ﻿@model IEnumerable<Erp.Modules.TPM.DTOs.ProjectItemDto>
-@*
-    For more information on enabling MVC for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
-*@
 @{
     Layout = "_Layout";
+    ViewData["Title"] = "Projects";
 }
-<h1>Project</h1>
-<a asp-action="Create">Project Create</a>
-<table class="table table-striped">
+<div class="page-header"><span class="page-icon"><i class="bi bi-kanban"></i></span><div><h1 class="page-title">Projects</h1><p class="page-subtitle text-muted">Work orders, delivery dates and documents for each project.</p></div>
+    <div class="page-actions"><a class="btn btn-primary" asp-action="Create"><i class="bi bi-plus-lg"></i> New project</a></div>
+</div>
+<partial name="_Alerts" />
+<table class="table table-hover align-middle">
     <thead>
         <tr>
-            <th>Project Name</th>
-            <th>WODate</th>
-            <th>Value</th>
-            @* <th>Advanced </th>
-            <th>Due Payment</th> *@
-            <th>Days</th>
-            <th>DeliveryDate</th>
-            <th>Proposal</th>
-            <th>Work Order</th>
-            <th>What to do</th>
+            <th>Project</th>
+            <th>Work order</th>
+            <th class="text-end">Value</th>
+            <th class="text-end">Days</th>
+            <th>Delivery</th>
+            <th>Documents</th>
             <th>Status</th>
-            <th>Action</th>
+            <th></th>
         </tr>
     </thead>
     <tbody>
         @foreach (var project in Model)
         {
             <tr>
-                <td><a asp-action="Details" asp-route-id="@project.Id">@project.Name</a></td>
-                @* <td>@project.PeopleProjects.Count()</td>
-                <td>
-                    @foreach (var people in project.PeopleProjects)
-                    {
-                        @people.People.Name
-                        ;
-                    }
-                </td> *@
-                <td>@project.WorkOrderDate?.ToString("dd MMM yyyy")</td>
-                <td>@project.ProjectValue</td>@* 
-                <td>@project.Advanced</td>
-                <td>@project.DuePayment</td> *@
-                <td>@project.ProjectDays</td>
-                <td>@project.ProjectDeliveryDate?.ToString("dd MMM yyyy")</td>
-                <td><a target="_blank" href="@project.Proposal">Proposal</a></td>
-                <td><a target="_blank" href="@project.WorkOrder">Work Order</a></td>
-                <td><a target="_blank" href="@project.SoftwareRequirement">Requirement</a></td>
-                <td>@project.ProjectStatus.ToString()</td>
-                <td>
-                    <ul class="navbar-nav">
-                        <li class="nav-item dropdown">
-                            <a class="nav-link dropdown-toggle" href="#" id="navbarDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                                Actions
-                            </a>
-                            <ul class="dropdown-menu">
-                                <li><a class="btn btn-warning btn-sm p-1" asp-action="PeopleAssign" asp-route-id="">Edit</a></li>
-                                <li><a class="btn btn-primary btn-sm p-1" asp-action="PeopleAssign" asp-route-id="">Details</a></li>
-                                <li><a class="btn btn-danger btn-sm p-1" asp-action="PeopleAssign" asp-route-id="">Devs</a></li>
-                                <li><a class="btn btn-danger btn-sm p-1" asp-action="TaskLogs" asp-route-id="@project.Id">Task Logs</a></li>
-                                <li><a class="btn btn-danger btn-sm p-1" asp-action="TransitionToMaintenance" asp-route-id="@project.Id">Mark As Maintenance</a></li>
-                                <li><a class="btn btn-danger btn-sm p-1" asp-action="TransitionToLive" asp-route-id="@project.Id">Mark As Live</a></li>
-                            </ul>
-                        </li>
-                    </ul>
+                <td><a class="fw-semibold" asp-action="Details" asp-route-id="@project.Id">@project.Name</a></td>
+                <td class="muted-date">@project.WorkOrderDate?.ToString("dd MMM yyyy")</td>
+                <td class="text-end">@project.ProjectValue</td>
+                <td class="text-end">@project.ProjectDays</td>
+                <td class="muted-date">@project.ProjectDeliveryDate?.ToString("dd MMM yyyy")</td>
+                <td class="text-nowrap small">
+                    <a target="_blank" href="@project.Proposal" title="Proposal"><i class="bi bi-file-earmark-pdf"></i> Proposal</a>
+                    <a target="_blank" href="@project.WorkOrder" class="ms-2" title="Work order"><i class="bi bi-file-earmark-pdf"></i> Work order</a>
+                    <a target="_blank" href="@project.SoftwareRequirement" class="ms-2" title="What to do"><i class="bi bi-file-earmark-pdf"></i> Requirement</a>
+                </td>
+                <td><span class="badge text-bg-light">@project.ProjectStatus.ToString()</span></td>
+                <td class="text-end">
+                    <div class="dropdown">
+                        <button class="btn btn-light border btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">Actions</button>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li><a class="dropdown-item" asp-action="Details" asp-route-id="@project.Id"><i class="bi bi-eye"></i> Details</a></li>
+                            <li><a class="dropdown-item" asp-action="TaskLogs" asp-route-id="@project.Id"><i class="bi bi-list-task"></i> Task logs</a></li>
+                            <li><hr class="dropdown-divider" /></li>
+                            <li><a class="dropdown-item" asp-action="TransitionToLive" asp-route-id="@project.Id"><i class="bi bi-rocket-takeoff"></i> Mark as live</a></li>
+                            <li><a class="dropdown-item" asp-action="TransitionToMaintenance" asp-route-id="@project.Id"><i class="bi bi-wrench"></i> Mark as maintenance</a></li>
+                        </ul>
+                    </div>
                 </td>
             </tr>
         }
+        @if (!Model.Any()) { <tr><td colspan="8" class="empty-state"><i class="bi bi-kanban"></i>No projects yet.</td></tr> }
     </tbody>
-    <tfoot>
-        <tr>
-            <th>Project Name</th>
-            <th>WODate</th>
-            <th>@Model.Sum(p => p.ProjectValue)</th>
-            @* <th>@Model.Sum(p => p.Advanced) </th>
-            <th>@Model.Sum(p => p.DuePayment)</th> *@
-            <th>Days</th>
-            <th>DeliveryDate</th>
-            <th>Proposal</th>
-            <th>Work Order</th>
-            <th>What to do</th>
-            <th>Status</th>      
-            <th>Action</th>      
-
-        </tr>
+    <tfoot class="fw-semibold">
+        <tr><td colspan="2">Total</td><td class="text-end">@Model.Sum(p => p.ProjectValue)</td><td colspan="5"></td></tr>
     </tfoot>
 </table>

@@ -82,8 +82,20 @@ namespace Erp.Modules.Accounting.Entities
         public decimal Amount { get; private set; }
         public bool IsApplied { get; private set; }
         public DateTime? AppliedOn { get; private set; }
+        /// <summary>Set when another module asked for the match; (SourceModule, SourceKey) is unique so asking twice matches once.</summary>
+        public string? SourceModule { get; private set; }
+        public string? SourceKey { get; private set; }
 
         private Allocation() { }
+
+        public void SetSource(string module, string key)
+        {
+            if (string.IsNullOrWhiteSpace(module) || module.Trim().Length > 50) throw new AccountingDomainException("The source module is required (up to 50 characters).");
+            if (string.IsNullOrWhiteSpace(key) || key.Trim().Length > 100) throw new AccountingDomainException("The source key is required (up to 100 characters).");
+            if (SourceModule != null) throw new AccountingDomainException("The source of a match cannot be changed.");
+            SourceModule = module.Trim();
+            SourceKey = key.Trim();
+        }
 
         public static Allocation Intend(int? companyId, int voucherId, int chargeItemId, decimal amount, string? by)
         {

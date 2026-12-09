@@ -1,0 +1,49 @@
+@model Erp.Modules.Sales.DTOs.InvoiceEditDto
+@using Erp.Core.Contracts.Inventory
+@{
+    Layout = "_Layout";
+    var isEdit = Model.Id != 0;
+    ViewData["Title"] = isEdit ? "Edit invoice" : "New invoice";
+}
+<div class="page-header"><div><h1 class="page-title">@ViewData["Title"] for order @Model.OrderNumber <span class="text-muted fw-normal fs-6">@Model.CustomerName</span></h1></div></div>
+<form method="post" asp-action="@(isEdit ? "Edit" : "Create")" asp-route-id="@(isEdit ? Model.Id : null)" class="row g-3" style="max-width:60rem">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <input type="hidden" name="SalesOrderId" value="@Model.SalesOrderId" />
+    <div class="col-md-3"><label class="form-label">Invoice date</label><input name="InvoiceDate" type="date" value="@Model.InvoiceDate.ToString("yyyy-MM-dd")" class="form-control" /></div>
+    <div class="col-md-4 d-flex align-items-end"><span class="form-text">Due @Model.PaymentTermsDays days after the invoice date (the order's terms).</span></div>
+    <div class="col-12"><label class="form-label">Notes</label><input name="Notes" value="@Model.Notes" class="form-control" /></div>
+    <div class="col-12">
+        <table class="table table-sm align-middle">
+            <thead><tr><th>Item</th><th class="text-end">Unit price</th><th class="text-end">Ordered</th><th class="text-end">Delivered</th><th class="text-end">Invoiced</th><th class="text-end">To invoice</th><th style="width:9rem">Invoice now</th></tr></thead>
+            <tbody>
+            @for (var i = 0; i < Model.Lines.Count; i++)
+            {
+                var l = Model.Lines[i];
+                var service = l.Kind == CatalogItemKind.Service;
+                <tr>
+                    <td>@l.ProductCode - @l.ProductName @if (service) { <span class="badge text-bg-light">service</span> }</td>
+                    <td class="text-end">@l.UnitPrice.ToString("N2")</td>
+                    <td class="text-end">@l.Ordered.ToString("0.####") @l.UnitCode</td>
+                    <td class="text-end">@(service ? "" : l.Delivered.ToString("0.####"))</td>
+                    <td class="text-end">@l.Invoiced.ToString("0.####")</td>
+                    <td class="text-end">@l.ToInvoice.ToString("0.####")</td>
+                    <td>
+                        <input type="hidden" name="Lines[@i].SalesOrderLineId" value="@l.SalesOrderLineId" />
+                        <input name="Lines[@i].Quantity" value="@l.Quantity.ToString("0.####")" class="form-control form-control-sm" />
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+        <div class="form-text">
+            Goods can be invoiced once delivered; services as ordered. Enter 0 to leave a line for a later invoice.
+            Prices, discounts and VAT are the order's; a part of a line takes its share of the line's discount.
+            @if (Model.OrderVatOverridden) { <text>The order has custom VAT, which this invoice follows.</text> }
+            Amounts are worked out when the invoice is saved, and again when it is posted.
+        </div>
+    </div>
+    <div class="col-12 form-actions">
+        <button class="btn btn-primary"><i class="bi bi-check2"></i> Save draft</button>
+        <a class="btn btn-outline-secondary" asp-controller="Order" asp-action="Details" asp-route-id="@Model.SalesOrderId">Cancel</a>
+    </div>
+</form>

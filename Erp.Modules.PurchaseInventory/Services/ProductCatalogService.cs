@@ -24,6 +24,8 @@ namespace Erp.Modules.PurchaseInventory.Services
         Task<int> SaveProductAsync(ProductDto dto);
         Task SetProductActiveAsync(int id, bool active);
         Task<List<ProductPriceDto>> GetPriceHistoryAsync(int productId);
+        /// <summary>Output VAT codes to choose for selling a product; empty when Accounting is not available.</summary>
+        Task<IReadOnlyList<SalesTaxCodeDto>> ListSalesVatCodesAsync();
         // Product <-> supplier
         bool SuppliersAvailable { get; }
         Task<List<SupplierProductDto>> ListProductSuppliersAsync(int productId);
@@ -38,17 +40,22 @@ namespace Erp.Modules.PurchaseInventory.Services
         private const int MaxCategoryDepth = 5;
         private readonly IPurchaseInventoryUnitOfWork _uow;
         private readonly IPurchaseInventoryUserContext _user;
-        private readonly ISupplierQuery? _suppliers;
+        private readonly SupplierLookup _suppliers;
+        private readonly ISalesAccountingGateway? _salesAccounting;
 
-        // ISupplierQuery is optional: without Accounting the catalog still works, only the supplier links are unavailable.
-        public ProductCatalogService(IPurchaseInventoryUnitOfWork uow, IPurchaseInventoryUserContext user, ISupplierQuery? suppliers = null)
+        // Suppliers come from this module's supplier directory (prospects included). The sales VAT codes come from Accounting, if present.
+        public ProductCatalogService(IPurchaseInventoryUnitOfWork uow, IPurchaseInventoryUserContext user, ISalesAccountingGateway? salesAccounting = null)
         {
             _uow = uow;
             _user = user;
-            _suppliers = suppliers;
+            _suppliers = new SupplierLookup(uow);
+            _salesAccounting = salesAccounting;
         }
 
-        public bool SuppliersAvailable => _suppliers is not null;
+        public async Task<IReadOnlyList<SalesTaxCodeDto>> ListSalesVatCodesAsync() =>
+            _salesAccounting is null ? Array.Empty<SalesTaxCodeDto>() : await _salesAccounting.ListSalesTaxCodesAsync();
+
+        public bool SuppliersAvailable => true;
 
         private void RequireManage() => Require(PurchaseInventoryPermissions.ProductManage);
 
@@ -207,6 +214,7 @@ namespace Erp.Modules.PurchaseInventory.Services
             UnitOfMeasureId = p.UnitOfMeasureId, UnitCode = p.UnitOfMeasure?.Code,
             IsStocked = p.IsStocked, ReorderLevel = p.ReorderLevel,
             PurchasePrice = p.PurchasePrice, SalePrice = p.SalePrice, Barcode = p.Barcode,
+            IsService = p.IsService, PriceIncludesVat = p.PriceIncludesVat, SalesVatCodeId = p.SalesVatCodeId,
             IsActive = p.IsActive, SupplierCount = supplierCount
         };
 
@@ -256,6 +264,10 @@ namespace Erp.Modules.PurchaseInventory.Services
             if (barcode?.Length > 50) throw new PiDomainException("The barcode can be up to 50 characters.");
             if (dto.PurchasePrice < 0 || dto.SalePrice < 0) throw new PiDomainException("Prices cannot be negative.");
             if (dto.ReorderLevel < 0) throw new PiDomainException("The reorder level cannot be negative.");
+            if (dto.IsService && dto.IsStocked) throw new PiDomainException("A service is never stocked: untick \"Stocked item\".");
+            if (dto.SalesVatCodeId is int vatId && _salesAccounting is not null
+                && !(await _salesAccounting.ListSalesTaxCodesAsync()).Any(t => t.Id == vatId))
+                throw new PiDomainException("The sales VAT code is not an active output VAT code.");
 
             var category = await _uow.ProductCategories.GetByIdAsync(dto.CategoryId);
             if (category is null || category.IsDeleted) throw new PiDomainException("Choose a category.");
@@ -280,19 +292,24 @@ namespace Erp.Modules.PurchaseInventory.Services
             else
             {
                 product = await _uow.Products.GetByIdAsync(dto.Id) ?? throw new PiDomainException("The product was not found.");
-                // The stocked flag cannot change once stock exists; that check arrives with the stock ledger (slice 4).
+                // Stock already recorded would be meaningless if these changed under it.
+                if ((product.IsStocked != dto.IsStocked || product.UnitOfMeasureId != dto.UnitOfMeasureId)
+                    && await _uow.StockMovements.ExistsAsync(m => m.ProductId == dto.Id))
+                    throw new PiDomainException("This product has stock history, so its unit and its stocked setting cannot change.");
                 product.UpdatedBy = _user.UserName;
                 product.UpdatedAt = DateTime.UtcNow;
                 if (product.PurchasePrice != dto.PurchasePrice)
                     await _uow.ProductPrices.AddAsync(NewPrice(PriceKind.Purchase, dto.PurchasePrice, now, "Changed on the product screen", product.Id));
-                if (product.SalePrice != dto.SalePrice)
-                    await _uow.ProductPrices.AddAsync(NewPrice(PriceKind.Sale, dto.SalePrice, now, "Changed on the product screen", product.Id));
+                if (product.SalePrice != dto.SalePrice || product.PriceIncludesVat != dto.PriceIncludesVat)
+                    await _uow.ProductPrices.AddAsync(NewPrice(PriceKind.Sale, dto.SalePrice, now,
+                        product.PriceIncludesVat != dto.PriceIncludesVat ? (dto.PriceIncludesVat ? "Now including VAT" : "Now before VAT") : "Changed on the product screen", product.Id));
             }
             product.Code = code; product.Name = name; product.Description = string.IsNullOrWhiteSpace(dto.Description) ? null : dto.Description.Trim();
             product.CategoryId = dto.CategoryId; product.UnitOfMeasureId = dto.UnitOfMeasureId;
             product.IsStocked = dto.IsStocked; product.ReorderLevel = dto.IsStocked ? dto.ReorderLevel : 0;
             product.PurchasePrice = dto.PurchasePrice; product.SalePrice = dto.SalePrice;
             product.Barcode = barcode; product.IsActive = dto.IsActive;
+            product.IsService = dto.IsService; product.PriceIncludesVat = dto.PriceIncludesVat; product.SalesVatCodeId = dto.SalesVatCodeId;
             await _uow.SaveChangesAsync();
             return product.Id;
         }
@@ -322,9 +339,7 @@ namespace Erp.Modules.PurchaseInventory.Services
 
         public async Task<List<SupplierOptionDto>> SearchSuppliersAsync(string? term)
         {
-            if (_suppliers is null) return new List<SupplierOptionDto>();
-            var found = await _suppliers.SearchAsync(term, activeOnly: true, take: 50);
-            return found.Select(s => new SupplierOptionDto(s.Id, s.Code, s.Name)).ToList();
+            return await _suppliers.OptionsAsync(term, take: 50);
         }
 
         public async Task<List<SupplierProductDto>> ListProductSuppliersAsync(int productId)
@@ -343,12 +358,12 @@ namespace Erp.Modules.PurchaseInventory.Services
 
         private async Task<List<SupplierProductDto>> WithSupplierNamesAsync(List<SupplierProduct> rows)
         {
-            var names = new Dictionary<int, SupplierLookupDto>();
-            if (_suppliers is not null && rows.Count > 0)
+            var names = new Dictionary<int, SupplierRef>();
+            if (rows.Count > 0)
                 foreach (var s in await _suppliers.GetByIdsAsync(rows.Select(r => r.SupplierId))) names[s.Id] = s;
             return rows.Select(r => new SupplierProductDto
             {
-                Id = r.Id, ProductId = r.ProductId, SupplierId = r.SupplierId,
+                Id = r.Id, ProductId = r.ProductId, SupplierId = r.SupplierId, ProductCode = r.Product?.Code, ProductName = r.Product?.Name,
                 SupplierCode = names.GetValueOrDefault(r.SupplierId)?.Code, SupplierName = names.GetValueOrDefault(r.SupplierId)?.Name ?? $"Supplier #{r.SupplierId}",
                 SupplierSku = r.SupplierSku, LastPrice = r.LastPrice, LastPriceDate = r.LastPriceDate,
                 LeadTimeDays = r.LeadTimeDays, MinOrderQuantity = r.MinOrderQuantity, IsPreferred = r.IsPreferred
@@ -358,7 +373,6 @@ namespace Erp.Modules.PurchaseInventory.Services
         public async Task<int> SaveProductSupplierAsync(SupplierProductDto dto)
         {
             RequireManage();
-            if (_suppliers is null) throw new PiDomainException("Suppliers come from Accounting, which is not available.");
             if (dto.LastPrice < 0 || dto.LeadTimeDays < 0 || dto.MinOrderQuantity < 0) throw new PiDomainException("Price, lead time and minimum quantity cannot be negative.");
             if (dto.SupplierSku?.Length > 60) throw new PiDomainException("The supplier SKU can be up to 60 characters.");
             if (await _uow.Products.GetByIdAsync(dto.ProductId) is null) throw new PiDomainException("The product was not found.");

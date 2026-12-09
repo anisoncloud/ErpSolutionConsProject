@@ -1,0 +1,355 @@
+using Erp.Core.Contracts.Accounting;
+using Erp.Modules.PurchaseInventory.DTOs;
+using Erp.Modules.PurchaseInventory.Enums;
+using Erp.Modules.PurchaseInventory.Services;
+using Microsoft.EntityFrameworkCore;
+using Xunit;
+using A = Erp.Modules.Accounting;
+
+namespace Erp.Modules.PurchaseInventory.Tests.Services
+{
+    /// <summary>Supplier invoices and stock postings, against the real Accounting services behind the gateway.</summary>
+    public class AccountingIntegrationTests : ServiceTestBase
+    {
+        private const string Grni = "GRNI", Variance = "PPV";
+        private readonly string _inventory, _expense, _consumption, _adjustment;
+        private readonly int _vatId;
+
+        public AccountingIntegrationTests()
+        {
+            using var db = Db();
+            var roots = Enum.GetValues<A.Enums.AccountType>()
+                .ToDictionary(t => t, t => A.Entities.Account.CreateRoot(null, $"{(int)t}000", t.ToString(), t));
+            var chart = A.Services.ChartTemplates.Build(roots);
+            var grni = A.Entities.Account.CreateChild(chart.First(a => a.Name == "Current Liabilities"), Grni, "Goods received not invoiced", false);
+            var variance = A.Entities.Account.CreateChild(roots[A.Enums.AccountType.Expense], Variance, "Price differences", false);
+            db.AddRange(roots.Values);
+            db.AddRange(chart);
+            db.AddRange(grni, variance);
+            db.SaveChanges();
+
+            A.Entities.Account Named(string name) => chart.First(a => a.Name == name);
+            // A supplier entered by hand in Accounting, not in the directory (used by the import test).
+            var manual = A.Entities.Party.Create(null, A.Enums.PartyKind.Supplier, "S7", "Power Company", Named("Accounts Payable"), "test");
+            manual.Id = 70;
+            var vat = A.Entities.TaxCode.Create(null, "VAT15", "Input VAT", A.Enums.TaxKind.InputVat, 15, Today.AddYears(-1), null,
+                Named("VAT Receivable (Input VAT)"), default, null, "test");
+            db.AddRange(manual, vat);
+            db.SaveChanges();
+
+            _vatId = vat.Id;
+            _inventory = Named("Inventory").Code;
+            _expense = Named("Miscellaneous Expenses").Code;
+            _consumption = Named("Cost of Goods Sold").Code;
+            _adjustment = Named("Office Supplies").Code;
+        }
+
+        private IPurchaseAccountingGateway Gateway()
+        {
+            var uow = Uow();
+            var user = new Accountant();
+            var audit = new A.Services.AuditService(uow, user);
+            return new A.Services.PurchaseAccountingGateway(uow, user, new A.Services.AccountingIntegrationService(uow, user, audit),
+                new A.Services.VoucherService(uow, user, audit, new A.Services.BangladeshTaxPolicy(), new NoEvents()));
+        }
+
+        private A.Services.SupplierPartyService Parties(A.Services.AccountingOptions? options = null)
+        {
+            var uow = Uow();
+            var user = new Accountant();
+            return new A.Services.SupplierPartyService(uow, user, new A.Services.AuditService(uow, user), options);
+        }
+
+        private A.Services.SupplierQuery AccountingSuppliers() => new(Uow());
+
+        // Each service gets its own context, like a web request; the supplier-party service shares the purchasing context
+        // (as one request's scoped UnitOfWork would), so approving and promoting are one unit of work.
+        protected override PurchasingService Purchasing(TestUser? user = null)
+        {
+            var uow = Uow();
+            var accountant = new Accountant();
+            return new(uow, user ?? As("buyer"), new A.Services.SupplierPartyService(uow, accountant, new A.Services.AuditService(uow, accountant)));
+        }
+
+        private SupplierDirectoryService Directory(bool accounting)
+        {
+            var uow = Uow();
+            var accountant = new Accountant();
+            return accounting
+                ? new(uow, As("buyer"), new A.Services.SupplierPartyService(uow, accountant, new A.Services.AuditService(uow, accountant)), new A.Services.SupplierQuery(uow))
+                : new(uow, As("buyer"));
+        }
+
+        private List<A.Entities.Party> SupplierParties()
+        {
+            using var db = Db();
+            return db.Set<A.Entities.Party>().Include(p => p.ControlAccount).Where(p => p.Kind == A.Enums.PartyKind.Supplier).ToList();
+        }
+
+        private SupplierInvoiceService Invoices(string who = "clerk")
+        {
+            var uow = Uow();
+            var accountant = new Accountant();
+            return new(uow, As(who), Gateway(), new A.Services.SupplierPartyService(uow, accountant, new A.Services.AuditService(uow, accountant)));
+        }
+        private AccountingPostingService Posting() => new(Uow(), As("clerk"), Gateway());
+
+        private PostingSettingsDto Settings() => new()
+        {
+            InventoryAccount = _inventory, GrniAccount = Grni, NonStockAccount = _expense, ConsumptionAccount = _consumption,
+            AdjustmentAccount = _adjustment, PriceVarianceAccount = Variance, PriceTolerancePercent = 2
+        };
+
+        private List<A.Entities.Voucher> Vouchers()
+        {
+            using var db = Db();
+            return db.Set<A.Entities.Voucher>().Include(v => v.Lines).Where(v => !v.IsDeleted).ToList();
+        }
+
+        /// <summary>Debit minus credit of one account over every voucher.</summary>
+        private decimal Net(string code)
+        {
+            using var db = Db();
+            var id = db.Set<A.Entities.Account>().Single(a => a.Code == code).Id;
+            return Vouchers().SelectMany(v => v.Lines).Where(l => l.AccountId == id).Sum(l => l.Debit - l.Credit);
+        }
+
+        private async Task<(int Order, int Receipt)> ReceivedAsync(decimal quantity = 6)
+        {
+            await Posting().SaveSettingsAsync(Settings());
+            var order = await ApprovedOrderAsync();
+            return (order, await PostedReceiptAsync(order, quantity));
+        }
+
+        private async Task<int> InvoiceAsync(int order, string number, decimal quantity, decimal price, int? vat = null)
+        {
+            var form = await Invoices().NewForOrderAsync(order);
+            form.SupplierInvoiceNo = number;
+            form.VatCodeId = vat;
+            form.Lines[0].Quantity = quantity;
+            form.Lines[0].UnitPrice = price;
+            return await Invoices().SaveAsync(form);
+        }
+
+        [Fact]
+        public async Task Stock_entries_are_sent_once_and_the_ledger_agrees_with_stock()
+        {
+            await Refused(() => Posting().SendAllAsync(), "posting accounts");
+            var (order, first) = await ReceivedAsync(4);
+            await PostedReceiptAsync(order, 6);
+            await Receiving().ReverseAsync(first, "wrong goods");
+            var issue = await Documents().SaveIssueAsync(new IssueEditDto
+            {
+                WarehouseId = WarehouseId, IssueDate = Today, IssuedTo = "Workshop", Lines = { new IssueLineEditDto { ProductId = ProductId, Quantity = 2 } }
+            });
+            await Documents().PostIssueAsync(issue);
+
+            var pending = await Posting().ListAsync(onlyNotSent: true);
+            Assert.Equal(4, pending.Count);   // two receipts, one reversal, one issue
+            Assert.Equal(4, await Posting().SendAllAsync());
+            Assert.Equal(0, await Posting().SendAllAsync());
+            await Posting().SendAsync(pending[0].Key);
+
+            Assert.Equal(4, Vouchers().Count);
+            Assert.All(Vouchers(), v => Assert.Equal(v.Lines.Sum(l => l.Debit), v.Lines.Sum(l => l.Credit)));
+            Assert.Equal((await HeldAsync()).Value, Net(_inventory));
+            Assert.Equal(-30m, Net(Grni));   // only the second receipt is still to be billed
+        }
+
+        [Fact]
+        public async Task Settings_must_name_accounts_that_can_be_posted_to()
+        {
+            var settings = Settings();
+            settings.InventoryAccount = "nope";
+            await Refused(() => Posting().SaveSettingsAsync(settings), "cannot be posted to");
+        }
+
+        [Fact]
+        public async Task Billing_is_limited_to_what_was_accepted()
+        {
+            var (order, _) = await ReceivedAsync();
+            await Refused(() => InvoiceAsync(order, "B-1", 7, 5), "left to invoice");
+        }
+
+        [Fact]
+        public async Task Remaining_quantity_and_supplier_number_are_enforced_across_invoices()
+        {
+            var (order, _) = await ReceivedAsync();
+            await InvoiceAsync(order, "B-1", 4, 5);
+            Assert.Equal(2m, Assert.Single((await Invoices().NewForOrderAsync(order)).Lines).Quantity);
+            await Refused(() => InvoiceAsync(order, "B-1", 2, 5), "already entered");
+        }
+
+        [Fact]
+        public async Task A_price_difference_needs_a_second_person_and_goes_to_the_variance_account()
+        {
+            var (order, receipt) = await ReceivedAsync();
+            await Posting().SendAllAsync();
+            var invoice = await InvoiceAsync(order, "B-1", 6, 6, _vatId);
+            await Refused(() => Invoices().ApproveAsync(invoice, "agreed"), "someone else");
+            await Refused(() => Invoices().SendAsync(invoice), "Approve");
+            await Invoices("boss").ApproveAsync(invoice, "supplier raised the price");
+
+            await Invoices().SendAsync(invoice);
+            await Invoices().SendAsync(invoice);
+
+            var details = (await Invoices().GetAsync(invoice))!;
+            var voucher = Vouchers().Single(v => v.Id == details.VoucherId);
+            Assert.Equal(A.Enums.VoucherType.Purchase, voucher.VoucherType);
+            Assert.Equal(41.4m, voucher.Lines.Sum(l => l.Credit));   // 36 + 15% VAT owed to the supplier
+            Assert.Equal(2, Vouchers().Count);                       // the receipt and one purchase voucher
+            Assert.Equal(0m, Net(Grni));
+            Assert.Equal(6m, Net(Variance));
+
+            await Refused(() => Invoices().CancelAsync(invoice, "mistake"), "Accounting holds");
+            await Refused(() => Receiving().ReverseAsync(receipt, "wrong delivery"), "supplier invoice");
+        }
+
+        [Fact]
+        public async Task A_bill_below_the_order_price_adds_a_difference_journal()
+        {
+            var (order, _) = await ReceivedAsync();
+            await Posting().SendAllAsync();
+            var invoice = await InvoiceAsync(order, "B-2", 6, 4.95m);
+            await Invoices().ApproveAsync(invoice, null);   // within the 2% tolerance
+            await Invoices().SendAsync(invoice);
+
+            var details = (await Invoices().GetAsync(invoice))!;
+            Assert.True(details.NeedsDifferenceJournal);
+            Assert.NotNull(details.VoucherId);
+            Assert.NotNull(details.DifferenceVoucherId);
+            Assert.Equal(0m, Net(Grni));
+            Assert.Equal(-0.30m, Net(Variance));
+        }
+
+        [Fact]
+        public async Task A_cancelled_invoice_frees_the_quantity_and_the_receipt()
+        {
+            var (order, receipt) = await ReceivedAsync();
+            var invoice = await InvoiceAsync(order, "B-1", 6, 5);
+            await Invoices().CancelAsync(invoice, "entered twice");
+            Assert.Equal(6m, Assert.Single((await Invoices().NewForOrderAsync(order)).Lines).Quantity);
+            await Receiving().ReverseAsync(receipt, "wrong delivery");
+            Assert.Equal(SupplierInvoiceStatus.Cancelled, Assert.Single(await Invoices().ListAsync(null, "B-1")).Status);
+        }
+
+        [Fact]
+        public async Task Only_the_preparer_edits_a_draft_invoice()
+        {
+            var (order, _) = await ReceivedAsync();
+            var invoice = await InvoiceAsync(order, "B-1", 6, 5);
+            var form = (await Invoices().GetForEditAsync(invoice))!;
+            await Refused(() => Invoices("boss").SaveAsync(form), "prepared");
+        }
+
+        [Fact]
+        public async Task A_prospect_becomes_an_accounting_supplier_when_its_first_order_is_approved()
+        {
+            Assert.Single(SupplierParties());   // only the manual one
+            var draft = await Purchasing().SaveOrderAsync(new OrderEditDto
+            {
+                SupplierId = SupplierId, ExpectedDate = Today, Lines = { new OrderLineEditDto { ProductId = ProductId, Quantity = 1, UnitPrice = 5 } }
+            });
+            await Purchasing().SubmitOrderAsync(draft);
+            Assert.Single(SupplierParties());   // ordering is not buying until the order is approved
+            Assert.Equal(SupplierStage.Prospect, (await Directory().GetAsync(SupplierId))!.Stage);
+
+            await Purchasing(As("boss")).ApproveOrderAsync(draft);
+            var party = Assert.Single(SupplierParties(), p => p.PurchaseSupplierId == SupplierId);
+            Assert.Equal("S7-2", party.Code);   // S7 is taken by the manual supplier
+            Assert.Equal("Seven Traders", party.Name);
+            Assert.Equal(30, party.PaymentTermsDays);
+            Assert.Equal("Accounts Payable", party.ControlAccount!.Name);
+            var supplier = (await Directory().GetAsync(SupplierId))!;
+            Assert.Equal(SupplierStage.Supplier, supplier.Stage);
+            Assert.Equal(party.Id, supplier.AccountingPartyId);
+
+            await ApprovedOrderAsync();   // a second order does not make a second party
+            Assert.Equal(2, SupplierParties().Count);
+        }
+
+        [Fact]
+        public async Task Approval_is_refused_when_accounting_cannot_choose_the_payable_account()
+        {
+            using (var db = Db())
+            {
+                var payable = db.Set<A.Entities.Account>().Single(a => a.Name == "Accounts Payable");
+                var parent = db.Set<A.Entities.Account>().Single(a => a.Id == payable.ParentId);
+                var second = A.Entities.Account.CreateChild(parent, "AP2", "Other payables", false);
+                second.SetFlags(false, false, true, null);
+                db.Add(second);
+                db.SaveChanges();
+            }
+            var id = await Purchasing().SaveOrderAsync(new OrderEditDto
+            {
+                SupplierId = SupplierId, ExpectedDate = Today, Lines = { new OrderLineEditDto { ProductId = ProductId, Quantity = 1, UnitPrice = 5 } }
+            });
+            await Purchasing().SubmitOrderAsync(id);
+            await Refused(() => Purchasing(As("boss")).ApproveOrderAsync(id), "DefaultPayableControlAccountCode");
+            Assert.Equal(PurchaseOrderStatus.Submitted, (await Purchasing().GetOrderAsync(id))!.Status);
+            Assert.Single(SupplierParties());
+
+            // With the account configured, it works.
+            var uow = Uow();
+            var accountant = new Accountant();
+            var parties = new A.Services.SupplierPartyService(uow, accountant, new A.Services.AuditService(uow, accountant),
+                new A.Services.AccountingOptions { DefaultPayableControlAccountCode = "AP2" });
+            await new PurchasingService(uow, As("boss"), parties).ApproveOrderAsync(id);
+            Assert.Equal("AP2", Assert.Single(SupplierParties(), p => p.PurchaseSupplierId == SupplierId).ControlAccount!.Code);
+        }
+
+        [Fact]
+        public async Task Invoices_go_to_the_supplier_party_and_promote_a_supplier_approved_without_accounting()
+        {
+            await Posting().SaveSettingsAsync(Settings());
+            var order = await base.Purchasing().SaveOrderAsync(new OrderEditDto
+            {
+                SupplierId = SupplierId, ExpectedDate = Today, Lines = { new OrderLineEditDto { ProductId = ProductId, Quantity = 6, UnitPrice = 5 } }
+            });
+            await base.Purchasing().SubmitOrderAsync(order);
+            await base.Purchasing(As("boss")).ApproveOrderAsync(order);   // no Accounting: stays a prospect
+            await PostedReceiptAsync(order, 6);
+            var invoice = await InvoiceAsync(order, "B-9", 6, 5);
+            await Invoices("boss").ApproveAsync(invoice, null);
+            await Invoices().SendAsync(invoice);
+
+            var party = Assert.Single(SupplierParties(), p => p.PurchaseSupplierId == SupplierId);
+            Assert.Equal(party.Id, Assert.Single(Assert.Single(Vouchers(), v => v.VoucherType == A.Enums.VoucherType.Purchase).Lines, l => l.PartyId != null).PartyId);
+        }
+
+        [Fact]
+        public async Task Accounting_suppliers_can_be_imported_and_contact_changes_flow_back()
+        {
+            var result = await Directory(accounting: true).ImportFromAccountingAsync();
+            Assert.Equal(1, result.Imported);
+            var imported = Assert.Single(await Directory().ListAsync("Power", null, includeInactive: true));
+            Assert.Equal(SupplierStage.Supplier, imported.Stage);
+            Assert.Equal("S7-2", imported.Code);   // S7 is already a directory code
+            Assert.Equal(imported.Id, Assert.Single(SupplierParties()).PurchaseSupplierId);
+            Assert.Equal(0, (await Directory(accounting: true).ImportFromAccountingAsync()).Imported);
+
+            var form = (await Directory().GetForEditAsync(imported.Id))!;
+            form.Name = "Power Company Ltd";
+            form.Contacts.Add(new SupplierContactDto { Name = "Billing desk", Phone = "0123" });
+            await Directory(accounting: true).SaveAsync(form);
+            var party = Assert.Single(SupplierParties());
+            Assert.Equal("Power Company Ltd", party.Name);
+            Assert.Equal("Billing desk", party.ContactPerson);
+        }
+
+        private class Accountant : A.Services.IAccountingUserContext
+        {
+            public Guid? UserId => Guid.Empty;
+            public string? UserName => "accountant";
+            public int? CompanyId => null;
+            public string? IpAddress => null;
+            public string CorrelationId => "tests";
+            public bool HasPermission(string permission) => true;
+        }
+
+        private class NoEvents : A.Services.IAccountingEventPublisher
+        {
+            public Task PublishAsync<TEvent>(TEvent accountingEvent) where TEvent : IAccountingEvent => Task.CompletedTask;
+        }
+    }
+}

@@ -7,8 +7,7 @@
     var products = (List<ProductDto>)ViewBag.Products;
     var suppliers = (List<SupplierOptionDto>)ViewBag.Suppliers;
 }
-<h5>@ViewData["Title"]</h5>
-<hr />
+<div class="page-header"><div><h1 class="page-title">@ViewData["Title"]</h1></div></div>
 <form method="post" asp-action="@(isEdit ? "Edit" : "Create")" asp-route-id="@(isEdit ? Model.Id : null)" class="row g-3" style="max-width:56rem">
     <div asp-validation-summary="All" class="text-danger"></div>
     <div class="col-md-8"><label asp-for="Title" class="form-label"></label><input asp-for="Title" class="form-control" /></div>
@@ -16,7 +15,7 @@
     <div class="col-12"><label asp-for="Description" class="form-label"></label><input asp-for="Description" class="form-control" /></div>
 
     <div class="col-12">
-        <h6>Products</h6>
+        <div class="section-title"><i class="bi bi-tags"></i> Products</div>
         <table class="table table-sm align-middle">
             <thead><tr><th>Product</th><th style="width:8rem">Quantity</th><th>Specification</th></tr></thead>
             <tbody>
@@ -40,22 +39,21 @@
     </div>
 
     <div class="col-12">
-        <h6>Suppliers to invite</h6>
-        @if (!(bool)ViewBag.SuppliersAvailable) { <div class="text-danger">Suppliers come from Accounting, which is not available.</div> }
-        else if (suppliers.Count == 0) { <div class="text-muted">No active supplier. Add suppliers under Accounting first.</div> }
+        <div class="section-title"><i class="bi bi-envelope"></i> Suppliers to invite</div>
+        @if (suppliers.Count == 0) { <div class="text-muted">No active supplier. Add prospects to the <a asp-controller="Supplier" asp-action="Index">supplier directory</a> first.</div> }
         <div class="row">
         @foreach (var s in suppliers)
         {
             <div class="col-md-4 form-check">
                 <input type="checkbox" class="form-check-input" name="SupplierIds" value="@s.Id" id="s@(s.Id)" checked="@Model.SupplierIds.Contains(s.Id)" />
-                <label class="form-check-label" for="s@(s.Id)">@s.Name</label>
+                <label class="form-check-label" for="s@(s.Id)">@s.Label</label>
             </div>
         }
         </div>
     </div>
 
-    <div class="col-12 d-flex gap-2">
-        <button class="btn btn-primary">Save draft</button>
+    <div class="col-12 form-actions">
+        <button class="btn btn-primary"><i class="bi bi-check2"></i> Save draft</button>
         <a class="btn btn-outline-secondary" asp-action="@(isEdit ? "Details" : "Index")" asp-route-id="@(isEdit ? Model.Id : null)">Cancel</a>
     </div>
 </form>

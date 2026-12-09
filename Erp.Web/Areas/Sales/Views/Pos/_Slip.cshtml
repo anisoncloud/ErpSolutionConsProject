@@ -1,0 +1,14 @@
+@* 80 mm slip page: the layout of printed till documents. *@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>@ViewData["Title"]</title>
+    <link rel="stylesheet" href="~/css/pos-slip.css" asp-append-version="true" />
+</head>
+<body class="slip-page">
+    <div class="no-print slip-actions"><button onclick="window.print()">Print</button> <button onclick="window.close()">Close</button></div>
+    <div class="slip">@RenderBody()</div>
+    @if (Context.Request.Query.ContainsKey("print")) { <script>window.addEventListener('load', () => window.print());</script> }
+</body>
+</html>

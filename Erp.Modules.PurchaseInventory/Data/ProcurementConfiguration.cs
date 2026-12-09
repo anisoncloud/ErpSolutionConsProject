@@ -51,6 +51,7 @@ namespace Erp.Modules.PurchaseInventory.Data
             b.ToTable("RfqSupplier", Schema);
             b.HasIndex(x => new { x.RfqId, x.SupplierId }).IsUnique();
             b.HasIndex(x => x.SupplierId);
+            b.HasOne<Supplier>().WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
         }
 
         public void Configure(EntityTypeBuilder<SupplierQuotation> b)
@@ -61,6 +62,7 @@ namespace Erp.Modules.PurchaseInventory.Data
             b.Property(x => x.Status).HasConversion<int>();
             b.Ignore(x => x.Total);
             b.HasIndex(x => new { x.RfqId, x.SupplierId }).IsUnique();
+            b.HasOne<Supplier>().WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
             b.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.QuotationId).OnDelete(DeleteBehavior.Cascade);
             b.HasMany(x => x.NegotiationNotes).WithOne().HasForeignKey(n => n.QuotationId).OnDelete(DeleteBehavior.Cascade);
             b.Navigation(x => x.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);

@@ -1,0 +1,27 @@
+@model List<Erp.Modules.PurchaseInventory.Services.ReorderRowDto>
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Reorder list";
+}
+<div class="page-header">
+    <span class="page-icon"><i class="bi bi-exclamation-triangle"></i></span>
+    <div><h1 class="page-title">Reorder list</h1></div>
+    <div class="page-actions"><a class="btn btn-outline-secondary" asp-action="Reorder" asp-route-csv="true">CSV</a></div>
+</div>
+<table class="table table-hover align-middle">
+    <thead><tr><th>Product</th><th class="text-end">Reorder level</th><th class="text-end">On hand</th><th class="text-end">On order</th><th class="text-end">Shortfall</th></tr></thead>
+    <tbody>
+    @foreach (var r in Model)
+    {
+        <tr>
+            <td><a asp-controller="Product" asp-action="Details" asp-route-id="@r.ProductId">@r.ProductCode - @r.ProductName</a></td>
+            <td class="text-end">@r.ReorderLevel.ToString("N2") @r.UnitCode</td>
+            <td class="text-end">@r.OnHand.ToString("N2")</td>
+            <td class="text-end">@r.OnOrder.ToString("N2")</td>
+            <td class="text-end @(r.Shortfall > 0 ? "text-danger fw-semibold" : "text-muted")">@r.Shortfall.ToString("N2")</td>
+        </tr>
+    }
+    @if (Model.Count == 0) { <tr><td colspan="5" class="empty-state"><i class="bi bi-exclamation-triangle"></i>No product is at or below its reorder level.</td></tr> }
+    </tbody>
+</table>
+<div class="form-text">Active stocked products with a reorder level, counting all warehouses together. "On order" is what approved purchase orders still expect.</div>

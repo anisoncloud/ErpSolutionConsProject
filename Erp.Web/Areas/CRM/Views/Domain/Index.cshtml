@@ -1,49 +1,40 @@
-﻿@* @model IEnumerable<MyErp.Models.CrmContact> *@
-@model IEnumerable<Erp.Modules.CRM.DTOs.DomainDto>
+﻿@model IEnumerable<Erp.Modules.CRM.DTOs.DomainDto>
 @{
     Layout = "_Layout";
-}
-@if (TempData["Success"] != null)
-{
-    <div class="alert alert-success">@TempData["Success"]</div>
-}
-@if (TempData["Error"] != null)
-{
-    <div class="alert alert-danger">@TempData["Error"]</div>
+    ViewData["Title"] = "Domains";
+    var serial = 1;
 }
 @section Styles {
     <link href="https://cdn.datatables.net/2.3.4/css/dataTables.bootstrap5.css" rel="stylesheet" type="text/css" />
 }
-<h1 class="display-3">Domains</h1> <a asp-action="Create" asp-controller="Domain">Create</a>
-<table id="example" class="table table-striped">
+<div class="page-header"><span class="page-icon"><i class="bi bi-globe2"></i></span><div><h1 class="page-title">Domains</h1><p class="page-subtitle text-muted">Client domains, their hosting and renewal dates.</p></div>
+    <div class="page-actions"><a class="btn btn-primary" asp-action="Create" asp-controller="Domain"><i class="bi bi-plus-lg"></i> New domain</a></div>
+</div>
+<partial name="_Alerts" />
+<table id="example" class="table table-hover align-middle">
     <thead>
         <tr>
-            <th scope="col">#</th>
+            <th scope="col" style="width:4rem">#</th>
             <th scope="col">Name</th>
-            <th scope="col">Ip</th>
-            <th scope="col">Expire</th>
-            <th scope="col">Register</th>
-            <th scope="col">Dns</th>
+            <th scope="col">IP</th>
+            <th scope="col">Expires</th>
+            <th scope="col">Registered</th>
+            <th scope="col">DNS</th>
             <th scope="col">Analytics</th>
-
         </tr>
     </thead>
     <tbody>
-        @{
-            var serial = 1;
-        }
         @foreach (var item in Model)
         {
             <tr>
-                <td scope="row">@serial</td>
-                <td>@item.Name</td>
-                <td>@item.IpAddress</td>
-                <td>@item.ExpireDate?.ToString("dd MMM yyyy")</td>
-                <td>@item.RegistarDate?.ToString("dd MMM yyyy")</td>
+                <td class="text-muted">@(serial++)</td>
+                <td class="fw-semibold">@item.Name</td>
+                <td class="doc-no">@item.IpAddress</td>
+                <td class="muted-date">@item.ExpireDate?.ToString("dd MMM yyyy")</td>
+                <td class="muted-date">@item.RegistarDate?.ToString("dd MMM yyyy")</td>
                 <td>@item.Dns</td>
                 <td>@item.Analytics</td>
             </tr>
-            serial++;
         }
     </tbody>
 </table>
@@ -53,5 +44,4 @@
     <script>
         new DataTable('#example');
     </script>
-
 }

@@ -64,6 +64,7 @@ namespace Erp.Modules.PurchaseInventory.Data
             b.HasOne(x => x.Product).WithMany(p => p.Suppliers).HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Cascade);
             b.HasIndex(x => new { x.ProductId, x.SupplierId }).IsUnique().HasFilter("[IsDeleted] = 0");
             b.HasIndex(x => x.SupplierId);
+            b.HasOne<Supplier>().WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
         }
     }
 }

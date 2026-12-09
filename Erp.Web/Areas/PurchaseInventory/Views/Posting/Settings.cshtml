@@ -1,0 +1,40 @@
+@model Erp.Modules.PurchaseInventory.DTOs.PostingSettingsDto
+@using Erp.Core.Contracts.Accounting
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Posting accounts";
+    var accounts = (IReadOnlyList<PostingAccountDto>)ViewBag.Accounts;
+    var fields = new (string Name, string Value, string Label, string Help)[]
+    {
+        ("InventoryAccount", Model.InventoryAccount, "Inventory", "Value of stock on hand (asset)."),
+        ("GrniAccount", Model.GrniAccount, "Goods received not invoiced", "A liability account of its own, cleared by supplier invoices. Create it in Accounting if the chart has none."),
+        ("NonStockAccount", Model.NonStockAccount, "Services and non-stock items", "Expense for received items that are not kept in stock."),
+        ("ConsumptionAccount", Model.ConsumptionAccount, "Stock consumption", "Expense for goods issued from stock."),
+        ("AdjustmentAccount", Model.AdjustmentAccount, "Stock adjustments", "Gains and losses found when counting."),
+        ("PriceVarianceAccount", Model.PriceVarianceAccount, "Purchase price differences", "Difference between the billed and the order price.")
+    };
+}
+<div class="page-header"><span class="page-icon"><i class="bi bi-gear"></i></span><div><h1 class="page-title">Posting accounts</h1></div></div>
+<form method="post" asp-action="Settings" class="row g-3" style="max-width:40rem">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    @foreach (var f in fields)
+    {
+        <div class="col-12">
+            <label class="form-label">@f.Label</label>
+            <select name="@f.Name" class="form-select">
+                <option value="">-- choose --</option>
+                @foreach (var a in accounts) { <option value="@a.Code" selected="@(a.Code == f.Value)">@a.Code - @a.Name</option> }
+            </select>
+            <div class="form-text">@f.Help</div>
+        </div>
+    }
+    <div class="col-12">
+        <label class="form-label">Invoice price tolerance (%)</label>
+        <input name="PriceTolerancePercent" value="@Model.PriceTolerancePercent.ToString("0.##")" class="form-control" style="max-width:10rem" />
+        <div class="form-text">A billed price further than this from the order price needs a second person's approval.</div>
+    </div>
+    <div class="col-12 form-actions">
+        <button class="btn btn-primary"><i class="bi bi-check2"></i> Save</button>
+        <a class="btn btn-outline-secondary" asp-action="Index">Back</a>
+    </div>
+</form>

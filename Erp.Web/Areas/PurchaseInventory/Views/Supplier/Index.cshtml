@@ -1,0 +1,62 @@
+@model List<Erp.Modules.PurchaseInventory.DTOs.SupplierListItemDto>
+@using Erp.Modules.PurchaseInventory.Enums
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Supplier directory";
+    var canManage = (await Auth.AuthorizeAsync(User, Erp.Modules.PurchaseInventory.Security.PurchaseInventoryPermissions.SupplierManage)).Succeeded;
+    var stage = (SupplierStage?)ViewBag.Stage;
+}
+<div class="page-header"><span class="page-icon"><i class="bi bi-person-vcard"></i></span><div><h1 class="page-title">Supplier directory</h1><p class="page-subtitle text-muted">
+    A new entry is a <b>prospect</b>: you can invite it to RFQs, link it to products and draft orders to it.
+    It becomes a <b>supplier</b>, and is added to Accounting, when the first purchase order to it is approved.
+</p></div>
+    @if (canManage)
+    {
+        <div class="page-actions">
+            @if ((bool)ViewBag.AccountingAvailable)
+            {
+                <form method="post" asp-action="Import" onsubmit="return confirm('Add Accounting suppliers that are not in the directory yet?')">
+                    <button class="btn btn-outline-secondary" title="Bring in suppliers created in Accounting"><i class="bi bi-cloud-download"></i> Import from Accounting</button>
+                </form>
+            }
+            <a class="btn btn-primary" asp-action="Create"><i class="bi bi-plus-lg"></i> New supplier</a>
+        </div>
+    }
+</div>
+<partial name="_Alerts" />
+<form method="get" class="filter-bar">
+    <div class="input-icon grow"><i class="bi bi-search"></i><input name="term" value="@ViewBag.Term" class="form-control" placeholder="Name, code, phone, email or contact" /></div>
+    <div class="col-md-3">
+        <select name="stage" class="form-select">
+            <option value="">Prospects and suppliers</option>
+            <option value="Prospect" selected="@(stage == SupplierStage.Prospect)">Prospects only</option>
+            <option value="Supplier" selected="@(stage == SupplierStage.Supplier)">Suppliers only</option>
+        </select>
+    </div>
+    <div class="col-auto form-check pt-2 ms-2">
+        <input type="checkbox" name="inactive" value="true" class="form-check-input" id="inactive" checked="@((bool)ViewBag.Inactive)" />
+        <label class="form-check-label" for="inactive">Show inactive</label>
+    </div>
+    <div class="col-auto"><button class="btn btn-outline-secondary">Search</button></div>
+</form>
+<table class="table table-hover align-middle">
+    <thead><tr><th>Code</th><th>Name</th><th>Contact</th><th>Phone</th><th>Email</th><th>Stage</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var s in Model)
+    {
+        <tr class="@(s.IsActive ? "" : "row-muted")">
+            <td class="doc-no">@s.Code</td>
+            <td><a asp-action="Details" asp-route-id="@s.Id">@s.Name</a></td>
+            <td>@s.ContactPerson</td><td>@s.Phone</td><td>@s.Email</td>
+            <td>
+                @if (s.Stage == SupplierStage.Supplier) { <span class="badge text-bg-success">Supplier</span> }
+                else { <span class="badge text-bg-primary">Prospect</span> }
+                @if (!s.IsActive) { <span class="badge text-bg-light">inactive</span> }
+            </td>
+            <td class="text-end">@if (canManage) { <a class="btn btn-light border btn-icon-sm" asp-action="Edit" asp-route-id="@s.Id" title="Edit"><i class="bi bi-pencil"></i></a> }</td>
+        </tr>
+    }
+    @if (Model.Count == 0) { <tr><td colspan="7" class="empty-state"><i class="bi bi-person-vcard"></i>No supplier found.</td></tr> }
+    </tbody>
+</table>

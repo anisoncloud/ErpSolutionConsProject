@@ -1,0 +1,35 @@
+@model List<Erp.Modules.Sales.DTOs.DeliveryListItemDto>
+@using Erp.Modules.Sales.Entities
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Deliveries";
+    ViewData["Icon"] = "bi-truck";
+    ViewData["Subtitle"] = "A delivery is made from an approved sales order: open the order and choose \"Deliver goods\".";
+    var status = (DeliveryStatus?)ViewBag.Status;
+}
+<partial name="_ListHeader" model="null" />
+<form method="get" class="filter-bar">
+    <div class="input-icon grow"><i class="bi bi-search"></i><input name="term" value="@ViewBag.Term" class="form-control" placeholder="Number, order or customer" /></div>
+    <select name="status" class="form-select">
+        <option value="">Any status</option>
+        @foreach (var s in Enum.GetValues<DeliveryStatus>()) { <option value="@s" selected="@(s == status)">@s</option> }
+    </select>
+    <button class="btn btn-outline-secondary">Search</button>
+</form>
+<table class="table table-hover align-middle">
+    <thead><tr><th>Number</th><th>Date</th><th>Order</th><th>Customer</th><th>Warehouse</th><th>Status</th></tr></thead>
+    <tbody>
+    @foreach (var d in Model)
+    {
+        <tr>
+            <td><a class="doc-no" asp-action="Details" asp-route-id="@d.Id">@d.Number</a></td>
+            <td class="muted-date">@d.DeliveryDate.ToString("dd MMM yyyy")</td>
+            <td><a asp-controller="Order" asp-action="Details" asp-route-id="@d.SalesOrderId">@d.OrderNumber</a></td>
+            <td>@d.CustomerName</td>
+            <td>@d.WarehouseName</td>
+            <td><span class="badge text-bg-light">@d.Status</span></td>
+        </tr>
+    }
+    @if (Model.Count == 0) { <tr><td colspan="6" class="empty-state"><i class="bi bi-truck"></i>No deliveries yet.</td></tr> }
+    </tbody>
+</table>

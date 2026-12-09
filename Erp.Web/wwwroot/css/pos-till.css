@@ -1,0 +1,57 @@
+/* The till screen (full screen, keyboard, scanner and touch friendly), in the app's house style. */
+:root { --pos-accent: #4f46e5; --pos-border: #e5e7eb; --pos-muted: #6b7280; }
+body.pos { background: #f4f6fb; font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif; color: #111827; }
+
+.pos-bar { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; padding: .55rem 1rem; background: #111827; color: #e5e7eb; }
+.pos-brand { display: flex; align-items: center; gap: .55rem; font-weight: 700; font-size: 1.1rem; color: #fff; }
+.pos-brand-mark { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; background: linear-gradient(135deg, #6366f1, #8b5cf6); }
+.pos-terminal { color: #9ca3af; font-weight: 500; }
+.pos-session { color: #4ade80; font-weight: 500; }
+.pos-who { color: #d1d5db; font-size: .85rem; margin-right: .5rem; }
+.pos-bar .btn-outline-light { --bs-btn-border-color: #374151; --bs-btn-color: #e5e7eb; --bs-btn-hover-bg: #1f2937; --bs-btn-hover-border-color: #4b5563; --bs-btn-hover-color: #fff; }
+.pos-bar .btn-outline-warning { --bs-btn-border-color: #92400e; --bs-btn-color: #fbbf24; --bs-btn-hover-bg: #451a03; --bs-btn-hover-color: #fde68a; }
+
+.pos-main { padding: 1rem; }
+.pos-main .alert { border-radius: .6rem; border: 0; border-left: 4px solid currentColor; }
+
+.pos-card, .pos-panel { background: #fff; border: 1px solid var(--pos-border); border-radius: .9rem; box-shadow: 0 1px 2px rgba(16,24,40,.05); padding: 1rem; }
+.pos-panel { max-width: 52rem; margin: 0 auto .75rem; }
+.pos-panel > .card-body { padding: .5rem; }
+.pos-panel h5 { font-weight: 700; }
+.pos-panel-icon { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: #eef2ff; color: var(--pos-accent); font-size: 1.3rem; margin-bottom: .6rem; }
+
+.pos-search { position: relative; }
+.pos-search > .bi { position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); font-size: 1.3rem; color: #9ca3af; }
+.pos-search > input { padding-left: 3rem; border-radius: .7rem; }
+.pos-field-icon { position: absolute; left: .9rem; top: 50%; transform: translateY(-50%); color: #9ca3af; z-index: 2; }
+.pos-main .form-control:focus, .pos-main .form-select:focus { border-color: #a5b4fc; box-shadow: 0 0 0 .2rem rgba(79,70,229,.15); }
+
+.pos-results { max-height: 70vh; overflow-y: auto; }
+.pos-results .list-group-item, .pos-dropdown .list-group-item { cursor: pointer; padding: .7rem .8rem; border-radius: .5rem; border: 0; margin-bottom: 2px; }
+.pos-results .list-group-item:hover, .pos-results .list-group-item:focus, .pos-dropdown .list-group-item:hover { background: #eef2ff; }
+.pos-dropdown { position: absolute; z-index: 10; width: 100%; max-height: 18rem; overflow-y: auto; background: #fff; border: 1px solid var(--pos-border); border-radius: .6rem; box-shadow: 0 10px 25px rgba(16,24,40,.12); }
+.pos-dropdown:empty { display: none; }
+
+.pos-cart { margin-bottom: .75rem; }
+.pos-cart thead th { font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--pos-muted); background: #f9fafb; border-bottom: 1px solid var(--pos-border); font-weight: 600; }
+.pos-cart td { font-size: 1.05rem; }
+.pos-cart input { text-align: right; }
+.pos-cart td .btn-outline-danger { border: 0; }
+
+.pos-checkout { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; flex-wrap: wrap; padding-top: .75rem; border-top: 1px dashed var(--pos-border); }
+.pos-total { font-size: 1.7rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pos-total span { color: var(--pos-accent); }
+.pos-pay { min-width: 10rem; }
+.pos-pay kbd { background: rgba(255,255,255,.2); font-size: .7rem; margin-left: .25rem; }
+.pos-pay-table td { padding: .5rem .75rem; }
+.pos-pay-table td:first-child { font-weight: 500; white-space: nowrap; }
+.pos-pay-table .bi { color: var(--pos-muted); margin-right: .35rem; }
+
+.btn-success { --bs-btn-bg: #16a34a; --bs-btn-border-color: #16a34a; --bs-btn-hover-bg: #15803d; --bs-btn-hover-border-color: #15803d; }
+.btn-primary { --bs-btn-bg: #4f46e5; --bs-btn-border-color: #4f46e5; --bs-btn-hover-bg: #4338ca; --bs-btn-hover-border-color: #4338ca; }
+.btn { border-radius: .55rem; }
+
+#print-area { display: none; }
+@media print {
+    #print-area { display: block; }
+}

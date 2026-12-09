@@ -1,0 +1,53 @@
+@model List<Erp.Modules.PurchaseInventory.DTOs.StockPostingDto>
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Send to Accounting";
+    var all = (bool)ViewBag.All;
+    var available = (bool)ViewBag.Available;
+    var notSent = Model.Count(r => r.VoucherId == null);
+}
+<div class="page-header">
+    <span class="page-icon"><i class="bi bi-send"></i></span>
+    <div><h1 class="page-title">Send to Accounting</h1><p class="page-subtitle text-muted">Receipts, issues, adjustments and their reversals become <b>draft</b> journal vouchers; they reach the ledger only after Accounting approves and posts them. Supplier invoices are sent from their own page.</p></div>
+    <div class="page-actions">
+        <a class="btn btn-outline-secondary" asp-action="Settings"><i class="bi bi-gear"></i> Posting accounts</a>
+        <a class="btn btn-outline-secondary" asp-action="Index" asp-route-all="@(!all)"><i class="bi @(all ? "bi-funnel" : "bi-list-ul")"></i> @(all ? "Only not sent" : "Show sent too")</a>
+        @if (available && notSent > 0)
+        {
+            <form asp-action="SendAll" method="post" class="d-inline" onsubmit="return confirm('Create a draft voucher for every entry not sent yet?')"><button class="btn btn-primary"><i class="bi bi-send-fill"></i> Send all (@notSent)</button></form>
+        }
+    </div>
+</div>
+<partial name="_Alerts" />
+@if (!available) { <div class="alert alert-warning">Accounting is not available.</div> }
+<table class="table table-hover align-middle">
+    <thead><tr><th>Date</th><th>Document</th><th>What happened</th><th class="text-end">Value</th><th>In Accounting</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var r in Model)
+    {
+        <tr>
+            <td class="muted-date">@r.Date.ToString("dd MMM yyyy")</td>
+            <td><a class="doc-no" asp-controller="@r.Controller" asp-action="Details" asp-route-id="@r.DocumentId">@r.DocumentNumber</a></td>
+            <td>@r.Description</td>
+            <td class="text-end fw-semibold">@r.Amount.ToString("N2")</td>
+            <td>
+                @if (r.VoucherId == null)
+                {
+                    <span class="badge text-bg-light">Not sent</span>
+                }
+                else
+                {
+                    <a asp-area="Accounting" asp-controller="Voucher" asp-action="Details" asp-route-id="@r.VoucherId">@(r.VoucherNo ?? "Voucher")</a> <span class="badge text-bg-secondary">@r.VoucherStatus</span>
+                }
+            </td>
+            <td class="text-end">
+                @if (available && r.VoucherId == null)
+                {
+                    <form asp-action="Send" method="post"><input type="hidden" name="key" value="@r.Key" /><button class="btn btn-outline-primary btn-sm"><i class="bi bi-send"></i> Send</button></form>
+                }
+            </td>
+        </tr>
+    }
+    @if (Model.Count == 0) { <tr><td colspan="6" class="empty-state"><i class="bi bi-check2-circle"></i>@(all ? "Nothing with a value has happened yet." : "Everything has been sent.")</td></tr> }
+    </tbody>
+</table>

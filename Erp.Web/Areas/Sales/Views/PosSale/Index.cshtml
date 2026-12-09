@@ -1,0 +1,17 @@
+@model List<Erp.Modules.Sales.DTOs.PosSaleListDto>
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "POS sales";
+    ViewData["Icon"] = "bi-basket";
+    ViewData["Subtitle"] = "Every sale made at a till. Sales whose price or VAT differed from the rules are flagged for review.";
+}
+<partial name="_ListHeader" model='Html.Raw($"<a class=\"btn btn-primary\" target=\"_blank\" href=\"{Url.Action("Index", "Pos")}\"><i class=\"bi bi-shop\"></i> Open the till</a>")' />
+<form method="get" class="filter-bar">
+    <div class="input-icon grow"><i class="bi bi-search"></i><input name="term" value="@ViewBag.Term" class="form-control" placeholder="Number, receipt, customer or phone" /></div>
+    <div class="form-check">
+        <input type="checkbox" name="review" value="true" class="form-check-input" id="review" checked="@((bool)ViewBag.Review)" />
+        <label class="form-check-label" for="review">Flagged for review only</label>
+    </div>
+    <button class="btn btn-outline-secondary">Search</button>
+</form>
+<partial name="_PosSaleTable" model="Model" />

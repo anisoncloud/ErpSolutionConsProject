@@ -1,0 +1,20 @@
+/* 80 mm till slips (receipts, return slips, X/Z reports), shared by the server pages and the till's own printing. */
+.slip { width: 72mm; font: 12px/1.35 "Courier New", monospace; color: #000; margin: 0 auto; }
+.slip h1 { font-size: 14px; text-align: center; margin: 0 0 4px; }
+.slip .c { text-align: center; }
+.slip .r { text-align: right; }
+.slip .pre { white-space: pre-line; text-align: center; }
+.slip table { width: 100%; border-collapse: collapse; }
+.slip td { vertical-align: top; padding: 0; }
+.slip hr { border: 0; border-top: 1px dashed #000; margin: 4px 0; }
+.slip .big { font-size: 14px; font-weight: bold; }
+.slip-page { background: #eee; padding: 8px; }
+.slip-page .slip { background: #fff; padding: 4mm; }
+.slip-actions { text-align: center; margin-bottom: 8px; }
+@media print {
+    @page { size: 80mm auto; margin: 0; }
+    body * { visibility: hidden; }
+    .slip, .slip * { visibility: visible; }
+    .slip { position: absolute; left: 0; top: 0; background: #fff; padding: 2mm 4mm; }
+    .no-print { display: none !important; }
+}

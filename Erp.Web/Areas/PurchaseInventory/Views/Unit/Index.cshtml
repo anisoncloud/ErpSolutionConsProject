@@ -6,8 +6,7 @@
     var canManage = (await Auth.AuthorizeAsync(User, Erp.Modules.PurchaseInventory.Security.PurchaseInventoryPermissions.ProductManage)).Succeeded;
     var editing = (Erp.Modules.PurchaseInventory.DTOs.UnitOfMeasureDto)ViewBag.Editing;
 }
-<h5>Units of measure</h5>
-<hr />
+<div class="page-header"><span class="page-icon"><i class="bi bi-rulers"></i></span><div><h1 class="page-title">Units of measure</h1></div></div>
 <partial name="_Alerts" />
 @if (canManage)
 {
@@ -22,14 +21,14 @@
         <div class="col-auto"><button class="btn btn-primary">@(editing.Id == 0 ? "Add" : "Save")</button></div>
     </form>
 }
-<table class="table table-sm table-hover align-middle" style="max-width:40rem">
+<table class="table table-hover align-middle">
     <thead><tr><th>Code</th><th>Name</th><th>Status</th><th></th></tr></thead>
     <tbody>
     @foreach (var u in Model)
     {
-        <tr class="@(u.IsActive ? "" : "text-muted")">
-            <td>@u.Code</td><td>@u.Name</td><td>@(u.IsActive ? "Active" : "Inactive")</td>
-            <td class="text-end">@if (canManage) { <a class="btn btn-warning btn-sm p-1" asp-action="Index" asp-route-edit="@u.Id">Edit</a> }</td>
+        <tr class="@(u.IsActive ? "" : "row-muted")">
+            <td>@u.Code</td><td>@u.Name</td><td><span class="badge text-bg-light">@(u.IsActive ? "Active" : "Inactive")</span></td>
+            <td class="text-end">@if (canManage) { <a class="btn btn-light border btn-icon-sm" asp-action="Index" asp-route-edit="@u.Id" title="Edit"><i class="bi bi-pencil"></i></a> }</td>
         </tr>
     }
     </tbody>

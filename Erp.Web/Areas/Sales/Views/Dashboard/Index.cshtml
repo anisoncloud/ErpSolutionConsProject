@@ -1,0 +1,33 @@
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Sales";
+    ViewData["Bare"] = true;
+    (string, string, string, string, string, bool) T(string controller, string action, string icon, string tone, string title, string text, object? route = null, bool newTab = false) =>
+        (Url.Action(action, controller, route ?? new { area = "Sales" })!, icon, tone, title, text, newTab);
+}
+<div class="page-header">
+    <div><h1 class="page-title">Sales</h1><div class="text-muted">Customers, documents from quotation to payment, and the point of sale.</div></div>
+</div>
+<div class="tile-section">Selling</div>
+<div class="module-tiles">
+    @await Html.PartialAsync("_Tile", T("Customer","Index","bi-people","indigo","Customers","The customer directory, prospects and contacts"))
+    @await Html.PartialAsync("_Tile", T("Quotation","Index","bi-file-earmark-text","sky","Quotations","Offers sent to customers"))
+    @await Html.PartialAsync("_Tile", T("Order","Index","bi-cart-check","indigo","Sales orders","Approved orders with the credit check"))
+    @await Html.PartialAsync("_Tile", T("Delivery","Index","bi-truck","amber","Deliveries","Goods out of the warehouse"))
+    @await Html.PartialAsync("_Tile", T("Invoice","Index","bi-receipt","green","Invoices","Bill delivered goods and services"))
+    @await Html.PartialAsync("_Tile", T("Receipt","Index","bi-cash-coin","teal","Receipts","Money in, matched to invoices"))
+    @await Html.PartialAsync("_Tile", T("Return","Index","bi-arrow-return-left","rose","Returns","Goods coming back"))
+    @await Html.PartialAsync("_Tile", T("CreditNote","Index","bi-journal-minus","rose","Credit notes","Credit given to customers"))
+</div>
+<div class="tile-section">Point of sale</div>
+<div class="module-tiles">
+    @await Html.PartialAsync("_Tile", T("Pos","Index","bi-shop","violet","Open the till","Sell, take payments, print receipts", newTab: true))
+    @await Html.PartialAsync("_Tile", T("PosSale","Index","bi-basket","violet","POS sales","Every till sale, flagged ones first"))
+    @await Html.PartialAsync("_Tile", T("PosSession","Index","bi-clock-history","violet","Sessions","Floats, counts and X/Z reports"))
+    @await Html.PartialAsync("_Tile", T("PosTerminal","Index","bi-display","slate","Terminals","Tills and their devices"))
+</div>
+<div class="tile-section">Setup</div>
+<div class="module-tiles">
+    @await Html.PartialAsync("_Tile", T("Posting","Index","bi-send","slate","Send to Accounting","Draft vouchers for Accounting"))
+    @await Html.PartialAsync("_Tile", T("Settings","Index","bi-gear","slate","Settings","Accounts, VAT, limits and the till"))
+</div>

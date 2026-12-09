@@ -1,0 +1,42 @@
+@model List<Erp.Modules.PurchaseInventory.DTOs.AdjustmentListItemDto>
+@using Erp.Modules.PurchaseInventory.Enums
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Stock adjustments";
+    var canManage = (await Auth.AuthorizeAsync(User, Erp.Modules.PurchaseInventory.Security.PurchaseInventoryPermissions.AdjustmentManage)).Succeeded;
+    var status = (StockAdjustmentStatus?)ViewBag.Status;
+}
+<div class="page-header">
+    <span class="page-icon"><i class="bi bi-sliders"></i></span>
+    <div><h1 class="page-title">Stock adjustments</h1></div>
+    <div class="page-actions">@if (canManage) { <a class="btn btn-primary" asp-action="Create"><i class="bi bi-plus-lg"></i> New adjustment</a> }</div>
+</div>
+<partial name="_Alerts" />
+<form method="get" class="filter-bar">
+    <div class="input-icon grow"><i class="bi bi-search"></i><input name="term" value="@ViewBag.Term" class="form-control" placeholder="Number or reason" /></div>
+    <div class="col-md-3">
+        <select name="status" class="form-select">
+            <option value="">All statuses</option>
+            @foreach (var s in Enum.GetValues<StockAdjustmentStatus>()) { <option value="@s" selected="@(status == s)">@s</option> }
+        </select>
+    </div>
+    <div class="col-auto"><button class="btn btn-outline-secondary">Search</button></div>
+</form>
+<table class="table table-hover align-middle">
+    <thead><tr><th>Number</th><th>Date</th><th>Warehouse</th><th>Reason</th><th>Prepared by</th><th>Status</th></tr></thead>
+    <tbody>
+    @foreach (var a in Model)
+    {
+        <tr>
+            <td><a class="doc-no" asp-action="Details" asp-route-id="@a.Id">@a.Number</a></td>
+            <td class="muted-date">@a.AdjustmentDate.ToString("dd MMM yyyy")</td>
+            <td>@a.WarehouseName</td>
+            <td>@a.Reason</td>
+            <td>@a.PreparedBy</td>
+            <td><span class="badge text-bg-@(a.Status switch { StockAdjustmentStatus.Draft => "secondary", StockAdjustmentStatus.Submitted => "primary", StockAdjustmentStatus.Posted => "success", _ => "dark" })">@a.Status</span></td>
+        </tr>
+    }
+    @if (Model.Count == 0) { <tr><td colspan="6" class="empty-state"><i class="bi bi-sliders"></i>No adjustments found.</td></tr> }
+    </tbody>
+</table>

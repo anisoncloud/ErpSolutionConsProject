@@ -1,0 +1,36 @@
+@model List<Erp.Modules.Sales.DTOs.DocumentListItemDto>
+@using Erp.Modules.Sales.Entities
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Sales invoices";
+    ViewData["Icon"] = "bi-receipt";
+    ViewData["Subtitle"] = "An invoice is made from an approved sales order: open the order and choose \"Create invoice\".";
+    var status = (SalesInvoiceStatus?)ViewBag.Status;
+}
+<partial name="_ListHeader" model="null" />
+<form method="get" class="filter-bar">
+    <div class="input-icon grow"><i class="bi bi-search"></i><input name="term" value="@ViewBag.Term" class="form-control" placeholder="Number, order or customer" /></div>
+    <select name="status" class="form-select">
+        <option value="">Any status</option>
+        @foreach (var s in Enum.GetValues<SalesInvoiceStatus>()) { <option value="@s" selected="@(s == status)">@s</option> }
+    </select>
+    <button class="btn btn-outline-secondary">Search</button>
+</form>
+<table class="table table-hover align-middle">
+    <thead><tr><th>Number</th><th>Date</th><th>Customer</th><th>Due</th><th>Status</th><th class="text-end">Total</th></tr></thead>
+    <tbody>
+    @foreach (var i in Model)
+    {
+        var overdue = i.Status == "Posted" && i.DueOrValidDate < DateTime.Today;
+        <tr>
+            <td><a class="doc-no" asp-action="Details" asp-route-id="@i.Id">@i.Number</a></td>
+            <td class="muted-date">@i.DocumentDate.ToString("dd MMM yyyy")</td>
+            <td>@i.CustomerName</td>
+            <td class="muted-date @(overdue ? "text-danger fw-semibold" : "")">@i.DueOrValidDate?.ToString("dd MMM yyyy")@if (overdue) { <i class="bi bi-exclamation-circle ms-1" title="Overdue"></i> }</td>
+            <td><span class="badge text-bg-light">@i.Status</span></td>
+            <td class="text-end fw-semibold">@i.Total.ToString("N2")</td>
+        </tr>
+    }
+    @if (Model.Count == 0) { <tr><td colspan="6" class="empty-state"><i class="bi bi-receipt"></i>No invoices yet.</td></tr> }
+    </tbody>
+</table>

@@ -7,21 +7,21 @@
     var products = (List<ProductDto>)ViewBag.Products;
     var suppliers = (List<SupplierOptionDto>)ViewBag.Suppliers;
 }
-<h5>@ViewData["Title"]</h5>
-<hr />
+<div class="page-header"><div><h1 class="page-title">@ViewData["Title"]</h1></div></div>
 @if (!string.IsNullOrEmpty(Model.RejectionReason)) { <div class="alert alert-warning">Sent back by the approver: @Model.RejectionReason</div> }
 <form method="post" asp-action="@(isEdit ? "Edit" : "Create")" asp-route-id="@(isEdit ? Model.Id : null)" class="row g-3" style="max-width:56rem">
     <div asp-validation-summary="All" class="text-danger"></div>
     <div class="col-md-6">
         <label asp-for="SupplierId" class="form-label">Supplier</label>
-        <select asp-for="SupplierId" class="form-select" asp-items="@(new SelectList(suppliers, "Id", "Name", Model.SupplierId))"><option value="0">-- choose --</option></select>
+        <select asp-for="SupplierId" class="form-select" asp-items="@(new SelectList(suppliers, "Id", "Label", Model.SupplierId))"><option value="0">-- choose --</option></select>
+        <div class="form-text">A prospect becomes a supplier, and is added to Accounting, when this order is approved.</div>
     </div>
     <div class="col-md-3"><label asp-for="ExpectedDate" class="form-label">Expected delivery</label><input asp-for="ExpectedDate" type="date" value="@Model.ExpectedDate.ToString("yyyy-MM-dd")" class="form-control" /></div>
     <div class="col-md-3"><label asp-for="PaymentTermsDays" class="form-label">Payment terms (days)</label><input asp-for="PaymentTermsDays" class="form-control" /></div>
     <div class="col-12"><label asp-for="DeliveryAddress" class="form-label">Delivery address</label><input asp-for="DeliveryAddress" class="form-control" /></div>
     <div class="col-12"><label asp-for="Notes" class="form-label"></label><input asp-for="Notes" class="form-control" /></div>
     <div class="col-12">
-        <h6>Products</h6>
+        <div class="section-title"><i class="bi bi-tags"></i> Products</div>
         <table class="table table-sm align-middle">
             <thead><tr><th>Product</th><th style="width:8rem">Quantity</th><th style="width:9rem">Unit price</th></tr></thead>
             <tbody>
@@ -36,7 +36,7 @@
                             var p = products.FirstOrDefault(x => x.Id == line.ProductId);
                             <input type="hidden" name="Lines[@i].ProductId" value="@line.ProductId" />
                             <input type="hidden" name="Lines[@i].RequisitionLineId" value="@line.RequisitionLineId" />
-                            <span>@p?.Code - @p?.Name</span> <span class="badge text-bg-light border">from requisition</span>
+                            <span>@p?.Code - @p?.Name</span> <span class="badge text-bg-light">from requisition</span>
                         }
                         else
                         {
@@ -54,8 +54,8 @@
         </table>
         <div class="form-text">Leave unused rows on "none". Quantities on lines from a requisition cannot go above what the requisition still has open.</div>
     </div>
-    <div class="col-12 d-flex gap-2">
-        <button class="btn btn-primary">Save draft</button>
+    <div class="col-12 form-actions">
+        <button class="btn btn-primary"><i class="bi bi-check2"></i> Save draft</button>
         <a class="btn btn-outline-secondary" asp-action="@(isEdit ? "Details" : "Index")" asp-route-id="@(isEdit ? Model.Id : null)">Cancel</a>
     </div>
 </form>

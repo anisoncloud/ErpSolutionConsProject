@@ -40,3 +40,6 @@ Entity + `IEntityTypeConfiguration` in the module → repository interface in mo
 
 ## Accounting module progress log
 The Accounting module is built against `Erp.Modules.Accounting-Development-Prompt.md` (read-only spec). After **every** step of Accounting work (a slice, a feature, a migration, a fix, tests), update `Erp.Modules.Accounting-Progress.md` in the same turn: add a dated entry at the top of the change log (what was done, files/migration names, commit hash once committed) and adjust the status table and known gaps. Do not edit the spec file.
+
+## Sales module progress log
+The Sales module (including POS) is built against `Erp.Modules.Sales-Development-Prompt.md` (read-only spec). After **every** step of Sales work (a slice, a feature, a migration, a fix, tests), update `Erp.Modules.Sales-Progress.md` in the same turn: add a dated entry at the top of the change log (what was done, files/migration names, commit hash once committed) and adjust the status table and known gaps. Do not edit the spec file.

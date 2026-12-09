@@ -1,0 +1,23 @@
+@model List<Erp.Modules.Sales.DTOs.CreditLineEditDto>
+@{ var label = (string)ViewData["QuantityLabel"]!; }
+<table class="table table-sm align-middle">
+    <thead><tr><th>Product</th><th>Unit</th><th class="text-end">Price</th><th class="text-end">Invoiced</th><th class="text-end">Credited</th><th class="text-end">Open</th><th style="width:9rem">@label</th></tr></thead>
+    <tbody>
+    @for (var i = 0; i < Model.Count; i++)
+    {
+        var l = Model[i];
+        <tr>
+            <td>@l.ProductCode - @l.ProductName @if (l.Kind == Erp.Core.Contracts.Inventory.CatalogItemKind.Service) { <span class="badge text-bg-light">service</span> }</td>
+            <td>@l.UnitCode</td>
+            <td class="text-end">@l.UnitPrice.ToString("N2")</td>
+            <td class="text-end">@l.Invoiced.ToString("0.####")</td>
+            <td class="text-end">@l.Credited.ToString("0.####")</td>
+            <td class="text-end">@l.Open.ToString("0.####")</td>
+            <td>
+                <input type="hidden" name="Lines[@i].SalesInvoiceLineId" value="@l.SalesInvoiceLineId" />
+                <input name="Lines[@i].Quantity" value="@(l.Quantity == 0 ? "" : l.Quantity.ToString("0.####"))" class="form-control form-control-sm text-end" />
+            </td>
+        </tr>
+    }
+    </tbody>
+</table>

@@ -4,7 +4,7 @@ Same working rules as Accounting: update this file after every step (what was do
 
 ## Decisions (defaults agreed 2026-12-02)
 - Modular monolith, same conventions as the other modules: per-module Entities/DTOs/Repositories/Services, one `AppDbContext` and `UnitOfWork` in Erp.Infrastructure, MVC Area `PurchaseInventory`, manual DI in `Program.cs`, schema `pi`.
-- **One supplier master, in Accounting** (party of kind Supplier). This module reaches it through `Erp.Core/Contracts/Accounting/ISupplierQuery`; it never references Accounting. Supplier links are soft (no foreign key across modules).
+- ~~One supplier master, in Accounting~~ (changed 2026-12-03): suppliers live in this module's **supplier directory**. A new entry is a prospect; approving its first purchase order makes it a supplier and creates its Accounting party through `Erp.Core/Contracts/Accounting/ISupplierPartyService` (soft link both ways). Accounting can still create suppliers by hand; they can be imported into the directory.
 - Quotations are entered by hand (no supplier portal or email). Stock valuation: weighted average cost. Stock is posted to Accounting at GRN (perpetual). Several warehouses from day one.
 - The old empty `Erp.Modules.Inventory` stub is left alone.
 
@@ -15,15 +15,16 @@ Same working rules as Accounting: update this file after every step (what was do
 | 1 | Skeleton, product categories, units, products, price history, product-supplier links | Done (migration applied 2026-12-02) |
 | 2 | RFQ, quotation, comparison, negotiation, award | Done (migration applied 2026-12-02) |
 | 3 | Requisition + approval, purchase order, order tracking | Done (migration applied 2026-12-02) |
-| 4 | Warehouses, goods receipt, inspection, GRN, stock movements and balances | Not started |
-| 5 | Stock issue, adjustments, stock reports | Not started |
-| 6 | Accounting integration: supplier invoice from receipt, 3-way match, events | Not started |
-| 7 | Tests, README | Not started |
+| 4 | Warehouses, goods receipt, inspection, GRN, stock movements and balances | Done (migration applied 2026-12-03) |
+| 5 | Stock issue, adjustments, stock reports | Done (migration applied 2026-12-03) |
+| 6 | Accounting integration: supplier invoice from receipt, 3-way match, stock entries | Done (migration applied, confirmed 2026-12-06) |
+| 7 | Tests, README | Done |
+| 8 | Supplier directory: prospects with contacts, supplier on first approved PO | Done (migration applied, confirmed 2026-12-06; directory data not checked; screens not tried in a browser) |
 
 ## Known gaps
-- Tests cover the domain rules and the comparison (slice 2); the services and controllers are not tested (they need a database).
+- Supplier directory: no name matching against hand-made Accounting suppliers (import them first, or a second party is created); no duplicate-name warning; contacts are replaced as a whole on save (2 spare rows on the form); no supplier documents/attachments, rating or approval of new suppliers; a supplier is never turned back into a prospect.
+- Service tests run on the EF in-memory database, so transactions (rollback), row-version concurrency, unique indexes and SQL translation are not tested; that needs a SQL Server fixture. Controllers, views and the seeder have no tests.
 - No audit trail on catalog changes (only CreatedBy/UpdatedBy); Accounting's audit service is not shared.
-- The "stocked" flag can still be changed after stock exists; that guard comes with the stock ledger (slice 4).
 - No search box on the category tree; no import/export.
 - Roles: only `Admin` receives the `PI.*` permissions. Other roles must be granted `PI.Product.View` / `PI.Product.Manage` by hand.
 
@@ -31,10 +32,101 @@ Same working rules as Accounting: update this file after every step (what was do
 - Award is one permission (`PI.Rfq.Award`); nothing stops the person who ran the RFQ from also awarding it if they hold both.
 - Document numbers (`RFQ-2026-0001`) come from `pi.Sequence`, taken inside the saving transaction; two users saving the first document of a year at the same instant get a "try again" message.
 
-- Purchasing: prices on orders are before tax (VAT is handled on the supplier invoice in Accounting). No approval limits by amount: any holder of `PI.Order.Approve` can approve any order. No amendment of an approved order (cancel and recreate). No over-receipt tolerance: receiving more than ordered is refused. A requisition is ordered with one supplier per click (the open quantities); split a requisition by editing the draft order and ordering the rest again. Receiving (slice 4) must call `PurchaseOrder.RegisterReceipt` / `ReverseReceipt`; nothing does yet, so received quantities stay 0.
+- Purchasing: prices on orders are before tax (VAT is handled on the supplier invoice in Accounting). No approval limits by amount: any holder of `PI.Order.Approve` can approve any order. No amendment of an approved order (cancel and recreate). No over-receipt tolerance: receiving more than ordered is refused. A requisition is ordered with one supplier per click (the open quantities); split a requisition by editing the draft order and ordering the rest again.
+- Receiving: Weighted average is per product **per warehouse**. No transfer between warehouses. No separate return-to-supplier document: rejected goods are only recorded on the receipt, and a posted receipt can only be reversed whole. Inspection can be done by the person who recorded the delivery (separate permission, no maker-checker). Stock movements are append-only by convention only (no database trigger).
+- Issues and adjustments: an issue needs no approval (anyone with `PI.Issue.Post` can post one). Adjustments need a second person, so a single Admin cannot post opening stock. Adjustments are entered as differences, not counted totals (no stock-count sheet), and are corrected by another adjustment, not reversed. Stock cannot leave on a date before the product's latest movement in that warehouse; a backdated receipt is still allowed, and values in "as of" reports for dates around it can differ slightly from what the averages were at the time. No transfers, no export to Excel (CSV only), reports are not paged.
+- Accounting: entries are sent by hand ("Send to Accounting"), as drafts, so stock value and the ledger agree only once everything is sent, approved and posted. Anything posted before slice 6 shows as not sent. The sender needs Accounting's voucher-create permission as well as `PI.Posting.Manage`. The list looks at the newest 500 documents of each kind.
+- Accounting: a voucher that is reversed in Accounting cannot be sent again (it keeps its source key). For an invoice, cancel it and enter it again; for a stock entry, enter a journal by hand. Nothing stops editing a draft voucher in Accounting so that it no longer matches its source.
+- Accounting: events are not used; voucher status is read live. Cancelling an invoice at the same instant someone sends it could leave a draft voucher behind.
+- Invoices: one purchase order per invoice; no bill without a receipt (freight, services not received through a GRN: enter those in Accounting); one VAT code for the whole invoice; no return or debit note from this module. Within the price tolerance no second person is needed. A price difference goes to the variance account, not into stock cost. An invoice above the order price is posted in one voucher, below it in a voucher plus a journal.
+- Requisition lines have no concurrency guard: two orders raised from one requisition at the same instant could both take the same open quantity (the order side of receiving is guarded; this is not).
 - Self-approval: the person who prepared a requisition or order cannot approve it unless their role holds `PI.Approval.Self`, which no role gets by default (so a single Admin cannot approve their own documents; add a second user, or grant it on purpose).
 
 ## Change log (newest first)
+
+### 2026-12-07 (UI refresh: Purchase & Inventory pages, branch `ui-refresh`)
+- The look changed, nothing else: no behaviour, routes or form field names changed, and there is no migration.
+- List and report pages:
+  - a page header with an icon, a help line and the actions on the right;
+  - a search and filter bar;
+  - bold document numbers and `dd MMM yyyy` dates;
+  - active/inactive and status values shown as badges;
+  - empty states with an icon;
+  - Edit as an icon button instead of a yellow one.
+- The supplier directory's New and Import buttons moved into the header. Send to Accounting matches the Sales page: badges and a "Send all (n)" count.
+- Details pages:
+  - a larger title row with the status;
+  - the facts in a soft panel;
+  - section titles with icons;
+  - related orders and receipts as a list;
+  - icons on Approve, Post, Print, Receive goods and similar buttons.
+- Forms: a page header, section titles, and an action bar with Save/Cancel.
+- `Shared/_Alerts` shows icons, as in Sales.
+- Commit `e31018f`.
+
+### 2026-12-07 (for Sales slice 7: stock card links)
+- Stock card (`Views/Stock/Card.cshtml`): a sale movement links to its Sales document by number: `POS-` to the POS sale, `SR-` to the sales return, others to the delivery. Before, POS sales and returns (slice 6) linked to the delivery with the same id. No other Purchase & Inventory change; POS sales use `IStockService.IssueForSaleAsync` as deliveries do. Commit `94f31da` (branch `sales-pos-spec`).
+
+### 2026-12-07 (for the Sales module: selling fields, catalog query, stock contract, negative stock)
+Catch-up entry: these Purchase & Inventory changes were made with Sales slices 3 and 5a (branch `sales-pos-spec`) and are described in full in `Erp.Modules.Sales-Progress.md`.
+- Slice 3 (commit `c47bfd8`): `Product.IsService`, `PriceIncludesVat`, `SalesVatCodeId` (form, details, list; VAT code checked through Accounting's sales gateway; price history row when the VAT-inclusive flag changes; migration `AddSalesPricing` marks existing non-stocked products as services). `ProductCatalogQuery` implements `Erp.Core/Contracts/Inventory/IProductCatalogQuery`.
+- Slice 5a (commit `9d65e2a`): `SalesStockService` implements `IStockService` (sales issues and returns, idempotent by `StockMovement.SourceKey`, on the server's date, inside the caller's transaction). Sales may take a balance below zero where `Warehouse.AllowNegativeSales` (default on); PI's own issues and adjustments still cannot. `StockBalance.IssueForSale`, `ShortfallCorrection`/`ApplyCorrection`: goods arriving into negative stock (receipts, adjustments in, issue reversals, sales returns) write a `NegativeStockCorrection` movement that Sales posts to cost of goods sold. New movement types `SaleIssue`, `SaleReturn`, `NegativeStockCorrection` (stock card shows them). Migration `AddSalesDeliveries`. Tests: `Services/SalesStockTests.cs` (11).
+
+### 2026-12-06 (migrations confirmed applied)
+- `dotnet ef migrations list` against the local database shows no pending migrations: `AddSupplierInvoiceAndPosting` and `AddSupplierDirectory` are applied (by the user, outside a Claude session; `database update` was not run). The directory rows copied from Accounting supplier parties have not been checked; open the supplier directory to confirm. Signed-in browser walkthrough still not done.
+
+### 2026-12-03 (fix: saving a quotation gave "page not found")
+- `RfqController.Quotation` (POST) bound its `id` (the RFQ) from the form's hidden quotation `Id` (0 for a new quotation), because form values win over route values. Saving then failed with "RFQ not found" and the error path answered 404, so no quotation could be recorded. Fixed with `[FromRoute] int id`; the error path now goes back to the RFQ with the message instead of a 404. Bug dated from slice 2. Web project builds; not tried in a browser. Commit `544d5dc` (branch `purchase-inventory-stock`).
+
+### 2026-12-03 (slice 8: supplier directory; prospect becomes supplier on the first approved order)
+- Requirement: suppliers are entered with their contacts as a directory first; one becomes a real supplier, and an Accounting supplier, only when we buy from it. Agreed trigger: **the purchase order is approved**. Accounting keeps its own hand-made suppliers too.
+- `Supplier` and `SupplierContact` (`Entities/Suppliers.cs`, `Data/SupplierConfiguration.cs`, tables `pi.Supplier`, `pi.SupplierContact`). Code given automatically (`SUP-00001`, `DocumentNumbers.NextMasterAsync`) when left blank. RFQ invitations, quotations, orders, invoices and product links now have a foreign key to the directory.
+- `SupplierLookup` replaces `ISupplierQuery` inside every service; dropdowns mark prospects "(prospect)". `SupplierPromotion` creates and links the Accounting party; `PurchasingService.ApproveOrderAsync` calls it in the approval transaction (refused approval if Accounting refuses; an inactive directory supplier cannot be approved). `SupplierInvoiceService.SendAsync` sends the party id, promoting first if needed.
+- `SupplierDirectoryService`: list (prospects/suppliers/inactive), details (contacts, products, recent orders), save (contact changes copied to Accounting for suppliers), activate, import of Accounting suppliers not in the directory.
+- Permissions `PI.Supplier.View`, `PI.Supplier.Manage` (Admin via seeder). `SupplierController` and views (Index, Form, Details); dashboard link "Supplier directory" replaces "Suppliers (Accounting)"; RFQ and product screens point to the directory.
+- Migration `AddSupplierDirectory`: copies every Accounting supplier party into the directory **with the same id**, already linked both ways (contact person as primary contact; duplicate codes get `-<id>`), adds an inactive placeholder for any id documents use that is not a supplier party, then adds the foreign keys. **Not yet applied; the data step has not been run against SQL Server.**
+- Tests: test base seeds directory suppliers 7 and 8 (`FakeSuppliers` removed); new tests for directory save/codes/contacts, inactive supplier, promotion on approval (code clash, terms, control account, no second party), refusal with two payable accounts, invoice to the party after a promotion at send time, import and contact flow-back. 106 PI tests and 238 Accounting tests pass. Web project builds (Release); screens not tried in a browser. Commit `a16502a` (branch `purchase-inventory-stock`).
+
+### 2026-12-03 (slice 7: tests, README; self-approval fix)
+- Service tests in `Erp.Modules.PurchaseInventory.Tests/Services` (catalog, RFQ to order, requisitions, receiving, issues, adjustments, reports, invoices and posting against the real Accounting services). The test project now references Erp.Infrastructure and `Microsoft.EntityFrameworkCore.InMemory`.
+- `Erp.Modules.PurchaseInventory/README.md`.
+- **Fix:** the seeder granted Admin every permission including `PI.Approval.Self`, so an Admin could approve their own documents, contrary to what this log said. It now grants `AdminDefaults`. **A database already seeded keeps the claim**; remove it once if maker-checker should apply to Admin: `DELETE FROM [identity].[RoleClaims] WHERE ClaimType = 'permission' AND ClaimValue = 'PI.Approval.Self';` then sign in again.
+- Build clean; 100 PI tests (26 new) and 238 Accounting tests pass. Commit `ead97a4` (branch `purchase-inventory-stock`).
+
+### 2026-12-03 (slice 6: supplier invoices and Accounting)
+- `SupplierInvoice` (SI-; Draft, Approved, Cancelled) billing posted receipt lines of one order, never more than accepted and not yet billed. Three-way match screen (ordered, received, billed). A price beyond the tolerance needs `PI.Invoice.ApproveMismatch`, another person and a reason. Only the preparer edits a draft. A billed receipt cannot be reversed.
+- `PostingSettings` (six accounts, price tolerance), chosen on screen; `PostingBuilder` (pure) decides the debits and credits; `AccountingPostingService` lists receipts, issues, adjustments and reversals and sends them as draft journals (idempotent by source key).
+- Invoice goes to Accounting as a draft Purchase voucher (VAT and withholding computed by Accounting), plus a difference journal when billed below the received value.
+- New contract `Erp.Core/Contracts/Accounting/PurchaseAccountingContracts.cs` (`IPurchaseAccountingGateway`), implemented by `Erp.Modules.Accounting/Services/PurchaseAccountingGateway.cs`.
+- Design choice: no event handlers. Events are not durable and deleting a draft raises none, so the status is read from Accounting each time.
+- Permissions `PI.Invoice.View/Manage/ApproveMismatch`, `PI.Posting.Manage` (Admin via seeder). Controllers `Invoice`, `Posting` and views, dashboard links, "Enter supplier invoice" on the order.
+- Migration `AddSupplierInvoiceAndPosting` (3 tables in `pi`), **not yet applied**.
+- Build clean; 74 PI tests (11 new) and 238 Accounting tests pass. A throwaway in-memory run through the real Accounting services passed (stock entries balance and the inventory account equals stock value; received-not-invoiced clears; sending twice makes no duplicate). New read queries translate to SQL Server SQL. Not run against SQL Server; web UI not exercised in a browser. Commit `20f218a` (branch `purchase-inventory-stock`).
+- Setup before use: apply the migration; in Accounting create a liability account for goods received not invoiced (the Bangladesh template has none), a price-difference account if wanted, the supplier parties, fiscal year and tax codes with ledger accounts; then choose the posting accounts.
+
+### 2026-12-03 (checks after the migrations were applied)
+- Migrations applied to the local database (reported by the user); the "not yet applied" notes below are out of date.
+- The app started against it with no errors; the new pages answer and redirect anonymous visitors to the login page. The new read queries translate to SQL Server SQL (checked with a throwaway harness that intercepts the connection; later queries on the detail screens and stock card were not reached).
+- **Signed-in browser walkthrough still not done** (no browser available to Claude in that session).
+
+### 2026-12-03 (slice 5: stock issue, adjustments, stock reports)
+- `StockIssue` (ISS-; Draft, Posted, Cancelled, Reversed), valued at the average cost when posted; reversal puts back exactly that value. `StockAdjustment` (ADJ-; Draft, Submitted, Posted, Cancelled), maker-checker: approving posts it. Only the preparer can edit a draft adjustment. Negative stock is refused.
+- `StockBalance.Issue` / `PutBack`; new movement types; shared `StockLedger` steps now also used by `ReceivingService`.
+- `StockReportService`: movement summary (opening, in, out, closing), valuation as of a date, reorder list (on hand and on order against the reorder level); CSV export with formula defusing.
+- Permissions `PI.Issue.View/Manage/Post`, `PI.Adjustment.View/Manage/Approve` (Admin via seeder). Reports use `PI.Stock.View`.
+- UI: issue and adjustment list/form/details, three report screens, dashboard links, stock card links to the right document.
+- Migration `AddStockIssueAndAdjustment` (4 tables in `pi`, one index), **not yet applied**.
+- Build clean; 63 tests pass (9 new). The in-memory flow check was extended (31 checks pass). Not run against SQL Server; web UI not exercised in a browser. Commit `1e4337c` (branch `purchase-inventory-stock`).
+
+### 2026-12-03 (slice 4: warehouses, goods receiving, stock)
+- `Warehouse`, `GoodsReceipt` (GRN-numbered; Draft, Inspected, Posted, Cancelled, Reversed) with accepted/rejected quantities, `StockBalance` (weighted average, row version) and `StockMovement` (ledger).
+- `ReceivingService`: posting updates the order (accepted quantities only), the balances and the movements in one transaction; reversal undoes exactly what was posted. Services (non-stocked) count on the order but make no stock. `InventoryService`: warehouses, stock on hand, stock card.
+- Guards: no order cancel / close short while a receipt is open; unit and "stocked" flag frozen once a product has stock history; a warehouse holding stock cannot be deactivated. `RegisterReceipt`/`ReverseReceipt` now always change the order row, so its row version catches two receipts at once.
+- Permissions `PI.Warehouse.Manage`, `PI.Receipt.View/Manage/Inspect/Post`, `PI.Stock.View` (Admin via seeder; the seeder also adds a `MAIN` warehouse).
+- UI: receipt list/form/details with inspection/GRN print, "Receive goods" and receipt list on the order, warehouses, stock on hand, stock card, dashboard links.
+- Migration `AddReceivingAndStock` (5 tables in `pi`), **not yet applied**; apply it before starting the app, because the seeder reads the new warehouse table.
+- Build clean; 54 tests pass (10 new). The receive, inspect, post and reverse flow was also run once through the services on an EF in-memory database (throwaway, not in the repository): 16 checks passed. Not run against SQL Server; web UI not exercised in a browser. Commit `3088f44` (branch `purchase-inventory-stock`).
+- Slices 1 to 3 below say "Not committed"; they were committed in `0c05fe9`.
 
 ### 2026-12-02 (slice 3: requisitions, purchase orders, tracking)
 - `PurchaseRequisition` (Draft, Submitted, Approved, Ordered, Cancelled) with lines that track how much is on orders; `PurchaseOrder` (Draft, Submitted, Approved, Sent, PartiallyReceived, Received, Closed, Cancelled) with `RegisterReceipt`/`ReverseReceipt` ready for goods receiving, overdue rule, close-short, cancel. Maker-checker on both (`Rules.CheckApprover`); "send back" returns the document to draft with the reason.

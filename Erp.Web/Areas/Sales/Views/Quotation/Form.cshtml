@@ -1,0 +1,21 @@
+@model Erp.Modules.Sales.DTOs.QuotationEditDto
+@{
+    Layout = "_Layout";
+    var isEdit = Model.Id != 0;
+    ViewData["Title"] = isEdit ? "Edit quotation" : "New quotation";
+}
+<div class="page-header"><div><h1 class="page-title">@ViewData["Title"]</h1></div></div>
+<form method="post" asp-action="@(isEdit ? "Edit" : "Create")" asp-route-id="@(isEdit ? Model.Id : null)" class="row g-3" style="max-width:60rem">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <partial name="_DocumentLines" model="Model" />
+    <div class="col-md-3">
+        <label class="form-label">Valid until</label>
+        <input name="ValidUntil" type="date" value="@Model.ValidUntil?.ToString("yyyy-MM-dd")" class="form-control" />
+        <div class="form-text">Empty: the validity in Sales settings.</div>
+    </div>
+    <div class="col-md-9"><label class="form-label">Notes</label><input name="Notes" value="@Model.Notes" class="form-control" /></div>
+    <div class="col-12 form-actions">
+        <button class="btn btn-primary"><i class="bi bi-check2"></i> Save draft</button>
+        <a class="btn btn-outline-secondary" asp-action="@(isEdit ? "Details" : "Index")" asp-route-id="@(isEdit ? Model.Id : null)">Cancel</a>
+    </div>
+</form>

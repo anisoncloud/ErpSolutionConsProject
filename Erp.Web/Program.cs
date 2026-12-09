@@ -7,6 +7,7 @@ using Erp.Infrastructure.Repositories.Generic;
 using Erp.Infrastructure.Repositories.HRM;
 using Erp.Modules.Accounting.Data;
 using Erp.Modules.PurchaseInventory.Data;
+using Erp.Modules.Sales.Data;
 using Erp.Modules.Accounting.Repositories;
 using Erp.Modules.CRM.Repositories;
 using Erp.Modules.CRM.Services;
@@ -45,7 +46,22 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.LoginPath = "/Account/Login";
     options.AccessDeniedPath = "/Account/AccessDenied";
     options.ExpireTimeSpan = TimeSpan.FromHours(8);
+    // The POS API answers 401/403 instead of redirecting to the login page.
+    options.Events.OnRedirectToLogin = ctx =>
+    {
+        if (ctx.Request.Path.StartsWithSegments("/api")) ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        else ctx.Response.Redirect(ctx.RedirectUri);
+        return Task.CompletedTask;
+    };
+    options.Events.OnRedirectToAccessDenied = ctx =>
+    {
+        if (ctx.Request.Path.StartsWithSegments("/api")) ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+        else ctx.Response.Redirect(ctx.RedirectUri);
+        return Task.CompletedTask;
+    };
 });
+// The POS page sends the anti-forgery token in this header on API calls (forms keep using the hidden field).
+builder.Services.AddAntiforgery(options => options.HeaderName = "RequestVerificationToken");
 builder.Services.AddAccountingModule();
 builder.Services.AddPurchaseInventoryModule();
 builder.Services.AddHttpContextAccessor();
@@ -63,12 +79,47 @@ builder.Services.AddScoped<Erp.Modules.Accounting.Services.IAccountingEventPubli
 builder.Services.AddScoped<Erp.Modules.Accounting.Services.IAuditQueryService, Erp.Modules.Accounting.Services.AuditQueryService>();
 builder.Services.AddScoped<Erp.Core.Contracts.Accounting.IAccountingIntegrationService, Erp.Modules.Accounting.Services.AccountingIntegrationService>();
 builder.Services.AddScoped<Erp.Modules.Accounting.Services.IReportService, Erp.Modules.Accounting.Services.ReportService>();
-// Purchase & Inventory. Suppliers are Accounting parties, reached through the ISupplierQuery contract.
+// Purchase & Inventory. Suppliers live in its directory; approving the first order creates the Accounting party (ISupplierPartyService).
 builder.Services.AddScoped<Erp.Core.Contracts.Accounting.ISupplierQuery, Erp.Modules.Accounting.Services.SupplierQuery>();
+builder.Services.AddScoped<Erp.Core.Contracts.Accounting.ISupplierPartyService, Erp.Modules.Accounting.Services.SupplierPartyService>();
+builder.Services.AddScoped<Erp.Modules.PurchaseInventory.Services.ISupplierDirectoryService, Erp.Modules.PurchaseInventory.Services.SupplierDirectoryService>();
 builder.Services.AddScoped<Erp.Modules.PurchaseInventory.Services.IPurchaseInventoryUserContext, Erp.Web.Services.WebPurchaseInventoryUserContext>();
 builder.Services.AddScoped<Erp.Modules.PurchaseInventory.Services.IProductCatalogService, Erp.Modules.PurchaseInventory.Services.ProductCatalogService>();
 builder.Services.AddScoped<Erp.Modules.PurchaseInventory.Services.IProcurementService, Erp.Modules.PurchaseInventory.Services.ProcurementService>();
 builder.Services.AddScoped<Erp.Modules.PurchaseInventory.Services.IPurchasingService, Erp.Modules.PurchaseInventory.Services.PurchasingService>();
+builder.Services.AddScoped<Erp.Modules.PurchaseInventory.Services.IReceivingService, Erp.Modules.PurchaseInventory.Services.ReceivingService>();
+builder.Services.AddScoped<Erp.Modules.PurchaseInventory.Services.IInventoryService, Erp.Modules.PurchaseInventory.Services.InventoryService>();
+builder.Services.AddScoped<Erp.Modules.PurchaseInventory.Services.IStockDocumentService, Erp.Modules.PurchaseInventory.Services.StockDocumentService>();
+builder.Services.AddScoped<Erp.Modules.PurchaseInventory.Services.IStockReportService, Erp.Modules.PurchaseInventory.Services.StockReportService>();
+builder.Services.AddScoped<Erp.Core.Contracts.Accounting.IPurchaseAccountingGateway, Erp.Modules.Accounting.Services.PurchaseAccountingGateway>();
+builder.Services.AddScoped<Erp.Modules.PurchaseInventory.Services.ISupplierInvoiceService, Erp.Modules.PurchaseInventory.Services.SupplierInvoiceService>();
+builder.Services.AddScoped<Erp.Modules.PurchaseInventory.Services.IAccountingPostingService, Erp.Modules.PurchaseInventory.Services.AccountingPostingService>();
+// Sales & POS. Accounting is reached only through ISalesAccountingGateway.
+builder.Services.AddSalesModule();
+builder.Services.AddScoped<Erp.Modules.Sales.Services.ISalesUserContext, Erp.Web.Services.WebSalesUserContext>();
+builder.Services.AddScoped<Erp.Modules.Accounting.Services.SalesAccountingGateway>();
+builder.Services.AddScoped<Erp.Core.Contracts.Accounting.ISalesAccountingGateway>(sp => sp.GetRequiredService<Erp.Modules.Accounting.Services.SalesAccountingGateway>());
+builder.Services.AddScoped<Erp.Core.Contracts.Accounting.ISalesPostingGateway>(sp => sp.GetRequiredService<Erp.Modules.Accounting.Services.SalesAccountingGateway>());
+builder.Services.AddScoped<Erp.Core.Contracts.Inventory.IStockService, Erp.Modules.PurchaseInventory.Services.SalesStockService>();
+builder.Services.AddScoped<Erp.Modules.Sales.Services.ISalesSettingsService, Erp.Modules.Sales.Services.SalesSettingsService>();
+// Customer directory: a prospect becomes an Accounting customer on its first credit sale (ISalesCustomerPartyService); CRM companies can be added.
+builder.Services.AddScoped<Erp.Core.Contracts.Accounting.ISalesCustomerPartyService, Erp.Modules.Accounting.Services.SalesCustomerPartyService>();
+builder.Services.AddScoped<Erp.Modules.Sales.Services.ICustomerDirectoryService, Erp.Modules.Sales.Services.CustomerDirectoryService>();
+// Prices: products come from Purchase & Inventory's catalog (IProductCatalogQuery); services sell only at customer prices.
+builder.Services.AddScoped<Erp.Core.Contracts.Inventory.IProductCatalogQuery, Erp.Modules.PurchaseInventory.Services.ProductCatalogQuery>();
+builder.Services.AddScoped<Erp.Modules.Sales.Services.IPricingService, Erp.Modules.Sales.Services.PricingService>();
+builder.Services.AddScoped<Erp.Modules.Sales.Services.IQuotationService, Erp.Modules.Sales.Services.QuotationService>();
+builder.Services.AddScoped<Erp.Modules.Sales.Services.ISalesOrderService, Erp.Modules.Sales.Services.SalesOrderService>();
+builder.Services.AddScoped<Erp.Modules.Sales.Services.IDeliveryService, Erp.Modules.Sales.Services.DeliveryService>();
+builder.Services.AddScoped<Erp.Modules.Sales.Services.ISalesInvoiceService, Erp.Modules.Sales.Services.SalesInvoiceService>();
+builder.Services.AddScoped<Erp.Modules.Sales.Services.ICustomerReceiptService, Erp.Modules.Sales.Services.CustomerReceiptService>();
+builder.Services.AddScoped<Erp.Modules.Sales.Services.ICreditNoteService, Erp.Modules.Sales.Services.CreditNoteService>();
+builder.Services.AddScoped<Erp.Modules.Sales.Services.ISalesReturnService, Erp.Modules.Sales.Services.SalesReturnService>();
+// POS: one service behind the device API (api/pos/v1) and the back-office terminal, session and sale screens.
+builder.Services.AddScoped<Erp.Modules.Sales.Services.PosService>();
+builder.Services.AddScoped<Erp.Modules.Sales.Services.IPosApiService>(sp => sp.GetRequiredService<Erp.Modules.Sales.Services.PosService>());
+builder.Services.AddScoped<Erp.Modules.Sales.Services.IPosAdminService>(sp => sp.GetRequiredService<Erp.Modules.Sales.Services.PosService>());
+builder.Services.AddScoped<Erp.Modules.Sales.Services.ISalesPostingService, Erp.Modules.Sales.Services.SalesPostingService>();
 // CRM customers -> Accounting parties. Accounting only sees CRM through Erp.Core contracts; ICrmCustomerQuery is optional.
 builder.Services.AddSingleton(builder.Configuration.GetSection("Accounting").Get<Erp.Modules.Accounting.Services.AccountingOptions>()
                               ?? new Erp.Modules.Accounting.Services.AccountingOptions());
@@ -91,6 +142,8 @@ builder.Services.AddScoped<Erp.Core.Interfaces.IUnitOfWork>(sp => sp.GetRequired
 builder.Services.AddScoped<Erp.Core.Interfaces.IUnitOfWork>(sp => sp.GetRequiredService<ICrmUnitOfWork>());
 builder.Services.AddScoped<Erp.Core.Interfaces.IUnitOfWork>(sp => sp.GetRequiredService<IAccountingUnitOfWork>());
 builder.Services.AddScoped<Erp.Core.Interfaces.IUnitOfWork>(sp => sp.GetRequiredService<Erp.Modules.PurchaseInventory.Repositories.IPurchaseInventoryUnitOfWork>());
+builder.Services.AddScoped<Erp.Modules.Sales.Repositories.ISalesUnitOfWork, UnitOfWork>();
+builder.Services.AddScoped<Erp.Core.Interfaces.IUnitOfWork>(sp => sp.GetRequiredService<Erp.Modules.Sales.Repositories.ISalesUnitOfWork>());
 
 builder.Services.AddScoped<IEmployeeService, EmployeeService>();
 builder.Services.AddScoped<ICompanyService, CompanyService>();
@@ -143,5 +196,6 @@ using (var scope = app.Services.CreateScope())
     await Erp.Infrastructure.Seed.IdentitySeeder.SeedAsync(scope.ServiceProvider);
     await Erp.Infrastructure.Seed.AccountingSeeder.SeedAsync(scope.ServiceProvider);
     await Erp.Infrastructure.Seed.PurchaseInventorySeeder.SeedAsync(scope.ServiceProvider);
+    await Erp.Infrastructure.Seed.SalesSeeder.SeedAsync(scope.ServiceProvider);
 }
 app.Run();

@@ -10,6 +10,7 @@ using Erp.Modules.CRM.Repositories;
 using Erp.Modules.HRM.Entities;
 using Erp.Modules.HRM.Repositories;
 using Erp.Modules.PurchaseInventory.Repositories;
+using Erp.Modules.Sales.Repositories;
 using Erp.Modules.TPM.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -19,7 +20,7 @@ using System.Text;
 
 namespace Erp.Infrastructure.Data
 {
-    public class UnitOfWork : IHrmUnitOfWork, ITpmUnitOfWork, ICrmUnitOfWork, IAccountingUnitOfWork, IPurchaseInventoryUnitOfWork, IDisposable
+    public class UnitOfWork : IHrmUnitOfWork, ITpmUnitOfWork, ICrmUnitOfWork, IAccountingUnitOfWork, IPurchaseInventoryUnitOfWork, ISalesUnitOfWork, IDisposable
     {
         private readonly AppDbContext _context;
         private IDbContextTransaction? _transaction;
@@ -78,6 +79,54 @@ namespace Erp.Infrastructure.Data
         private IGenericRepository<Erp.Modules.PurchaseInventory.Entities.PurchaseOrder>? _piOrders;
         public IGenericRepository<Erp.Modules.PurchaseInventory.Entities.PurchaseRequisition> Requisitions => _piRequisitions ??= new GenericRepository<Erp.Modules.PurchaseInventory.Entities.PurchaseRequisition>(_context);
         public IGenericRepository<Erp.Modules.PurchaseInventory.Entities.PurchaseOrder> PurchaseOrders => _piOrders ??= new GenericRepository<Erp.Modules.PurchaseInventory.Entities.PurchaseOrder>(_context);
+        private IGenericRepository<Erp.Modules.PurchaseInventory.Entities.Warehouse>? _piWarehouses;
+        public IGenericRepository<Erp.Modules.PurchaseInventory.Entities.Warehouse> Warehouses => _piWarehouses ??= new GenericRepository<Erp.Modules.PurchaseInventory.Entities.Warehouse>(_context);
+        private IGenericRepository<Erp.Modules.PurchaseInventory.Entities.GoodsReceipt>? _piReceipts;
+        public IGenericRepository<Erp.Modules.PurchaseInventory.Entities.GoodsReceipt> GoodsReceipts => _piReceipts ??= new GenericRepository<Erp.Modules.PurchaseInventory.Entities.GoodsReceipt>(_context);
+        private IGenericRepository<Erp.Modules.PurchaseInventory.Entities.StockBalance>? _piBalances;
+        public IGenericRepository<Erp.Modules.PurchaseInventory.Entities.StockBalance> StockBalances => _piBalances ??= new GenericRepository<Erp.Modules.PurchaseInventory.Entities.StockBalance>(_context);
+        private IGenericRepository<Erp.Modules.PurchaseInventory.Entities.StockMovement>? _piMovements;
+        public IGenericRepository<Erp.Modules.PurchaseInventory.Entities.StockMovement> StockMovements => _piMovements ??= new GenericRepository<Erp.Modules.PurchaseInventory.Entities.StockMovement>(_context);
+        private IGenericRepository<Erp.Modules.PurchaseInventory.Entities.StockIssue>? _piIssues;
+        public IGenericRepository<Erp.Modules.PurchaseInventory.Entities.StockIssue> StockIssues => _piIssues ??= new GenericRepository<Erp.Modules.PurchaseInventory.Entities.StockIssue>(_context);
+        private IGenericRepository<Erp.Modules.PurchaseInventory.Entities.StockAdjustment>? _piAdjustments;
+        public IGenericRepository<Erp.Modules.PurchaseInventory.Entities.StockAdjustment> StockAdjustments => _piAdjustments ??= new GenericRepository<Erp.Modules.PurchaseInventory.Entities.StockAdjustment>(_context);
+        private IGenericRepository<Erp.Modules.PurchaseInventory.Entities.SupplierInvoice>? _piInvoices;
+        public IGenericRepository<Erp.Modules.PurchaseInventory.Entities.SupplierInvoice> SupplierInvoices => _piInvoices ??= new GenericRepository<Erp.Modules.PurchaseInventory.Entities.SupplierInvoice>(_context);
+        private IGenericRepository<Erp.Modules.PurchaseInventory.Entities.Supplier>? _piSuppliers;
+        public IGenericRepository<Erp.Modules.PurchaseInventory.Entities.Supplier> Suppliers => _piSuppliers ??= new GenericRepository<Erp.Modules.PurchaseInventory.Entities.Supplier>(_context);
+        private IGenericRepository<Erp.Modules.PurchaseInventory.Entities.PostingSettings>? _piSettings;
+        public IGenericRepository<Erp.Modules.PurchaseInventory.Entities.PostingSettings> PostingSettings => _piSettings ??= new GenericRepository<Erp.Modules.PurchaseInventory.Entities.PostingSettings>(_context);
+        private IGenericRepository<Erp.Modules.Sales.Entities.SalesSettings>? _salesSettings;
+        private IGenericRepository<Erp.Modules.Sales.Entities.SalesSequence>? _salesSequences;
+        public IGenericRepository<Erp.Modules.Sales.Entities.SalesSettings> SalesSettings => _salesSettings ??= new GenericRepository<Erp.Modules.Sales.Entities.SalesSettings>(_context);
+        public IGenericRepository<Erp.Modules.Sales.Entities.SalesSequence> SalesSequences => _salesSequences ??= new GenericRepository<Erp.Modules.Sales.Entities.SalesSequence>(_context);
+        private IGenericRepository<Erp.Modules.Sales.Entities.Customer>? _salesCustomers;
+        public IGenericRepository<Erp.Modules.Sales.Entities.Customer> Customers => _salesCustomers ??= new GenericRepository<Erp.Modules.Sales.Entities.Customer>(_context);
+        private IGenericRepository<Erp.Modules.Sales.Entities.CustomerPrice>? _salesCustomerPrices;
+        public IGenericRepository<Erp.Modules.Sales.Entities.CustomerPrice> CustomerPrices => _salesCustomerPrices ??= new GenericRepository<Erp.Modules.Sales.Entities.CustomerPrice>(_context);
+        private IGenericRepository<Erp.Modules.Sales.Entities.Quotation>? _salesQuotations;
+        private IGenericRepository<Erp.Modules.Sales.Entities.SalesOrder>? _salesOrders;
+        public IGenericRepository<Erp.Modules.Sales.Entities.Quotation> Quotations => _salesQuotations ??= new GenericRepository<Erp.Modules.Sales.Entities.Quotation>(_context);
+        public IGenericRepository<Erp.Modules.Sales.Entities.SalesOrder> SalesOrders => _salesOrders ??= new GenericRepository<Erp.Modules.Sales.Entities.SalesOrder>(_context);
+        private IGenericRepository<Erp.Modules.Sales.Entities.Delivery>? _salesDeliveries;
+        public IGenericRepository<Erp.Modules.Sales.Entities.Delivery> Deliveries => _salesDeliveries ??= new GenericRepository<Erp.Modules.Sales.Entities.Delivery>(_context);
+        private IGenericRepository<Erp.Modules.Sales.Entities.SalesInvoice>? _salesInvoices;
+        public IGenericRepository<Erp.Modules.Sales.Entities.SalesInvoice> SalesInvoices => _salesInvoices ??= new GenericRepository<Erp.Modules.Sales.Entities.SalesInvoice>(_context);
+        private IGenericRepository<Erp.Modules.Sales.Entities.CustomerReceipt>? _customerReceipts;
+        public IGenericRepository<Erp.Modules.Sales.Entities.CustomerReceipt> CustomerReceipts => _customerReceipts ??= new GenericRepository<Erp.Modules.Sales.Entities.CustomerReceipt>(_context);
+        private IGenericRepository<Erp.Modules.Sales.Entities.SalesReturn>? _salesReturns;
+        public IGenericRepository<Erp.Modules.Sales.Entities.SalesReturn> SalesReturns => _salesReturns ??= new GenericRepository<Erp.Modules.Sales.Entities.SalesReturn>(_context);
+        private IGenericRepository<Erp.Modules.Sales.Entities.CreditNote>? _creditNotes;
+        public IGenericRepository<Erp.Modules.Sales.Entities.CreditNote> CreditNotes => _creditNotes ??= new GenericRepository<Erp.Modules.Sales.Entities.CreditNote>(_context);
+        private IGenericRepository<Erp.Modules.Sales.Entities.PosTerminal>? _posTerminals;
+        public IGenericRepository<Erp.Modules.Sales.Entities.PosTerminal> PosTerminals => _posTerminals ??= new GenericRepository<Erp.Modules.Sales.Entities.PosTerminal>(_context);
+        private IGenericRepository<Erp.Modules.Sales.Entities.PosSession>? _posSessions;
+        public IGenericRepository<Erp.Modules.Sales.Entities.PosSession> PosSessions => _posSessions ??= new GenericRepository<Erp.Modules.Sales.Entities.PosSession>(_context);
+        private IGenericRepository<Erp.Modules.Sales.Entities.PosSale>? _posSales;
+        public IGenericRepository<Erp.Modules.Sales.Entities.PosSale> PosSales => _posSales ??= new GenericRepository<Erp.Modules.Sales.Entities.PosSale>(_context);
+        private IGenericRepository<Erp.Modules.Sales.Entities.PosReturn>? _posReturns;
+        public IGenericRepository<Erp.Modules.Sales.Entities.PosReturn> PosReturns => _posReturns ??= new GenericRepository<Erp.Modules.Sales.Entities.PosReturn>(_context);
         private IPartyRepository? _parties;
         private IOpenItemRepository? _openItems;
         private IGenericRepository<Allocation>? _allocations;

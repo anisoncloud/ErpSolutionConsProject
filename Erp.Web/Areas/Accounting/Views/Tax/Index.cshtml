@@ -5,42 +5,40 @@
     ViewData["Title"] = "Tax codes";
     var canManage = (await Auth.AuthorizeAsync(User, Erp.Modules.Accounting.Security.AccountingPermissions.TaxManage)).Succeeded;
 }
-<div class="d-flex align-items-center mb-2">
-    <h5 class="mb-0">Tax codes</h5>
-    <div class="ms-auto d-flex gap-2">
-        <a class="btn btn-outline-secondary btn-sm" asp-action="Summary">VAT summary</a>
-        <a class="btn btn-outline-secondary btn-sm" asp-action="Register">Register</a>
-        @if (canManage) { <a class="btn btn-primary btn-sm" asp-action="Create">New tax code</a> }
+<div class="page-header"><span class="page-icon"><i class="bi bi-percent"></i></span><div><h1 class="page-title">Tax codes</h1><p class="page-subtitle text-muted">VAT and withholding codes, their rates and ledger accounts.</p></div>
+    <div class="page-actions">
+        <a class="btn btn-outline-secondary" asp-action="Summary"><i class="bi bi-pie-chart"></i> VAT summary</a>
+        <a class="btn btn-outline-secondary" asp-action="Register"><i class="bi bi-journal-bookmark"></i> Register</a>
+        @if (canManage) { <a class="btn btn-primary" asp-action="Create"><i class="bi bi-plus-lg"></i> New tax code</a> }
     </div>
 </div>
-<hr />
 <partial name="_Alerts" />
 <div class="alert alert-warning py-2 small">
-    Policy: @ViewBag.Policy. Rates and ledger mappings are configuration, not advice: <strong>verify every rate against current NBR rules with your accountant</strong>.
+    <i class="bi bi-exclamation-triangle-fill"></i> Policy: @ViewBag.Policy. Rates and ledger mappings are configuration, not advice: <strong>verify every rate against current NBR rules with your accountant</strong>.
     A code needs a ledger account before it can be used on a document.
 </div>
-<table class="table table-sm align-middle">
+<table class="table table-hover align-middle">
     <thead><tr><th>Code</th><th>Name</th><th>Kind</th><th class="text-end">Rate %</th><th>Effective</th><th>Ledger</th><th>Status</th><th></th></tr></thead>
     <tbody>
     @foreach (var t in Model)
     {
-        <tr class="@(t.IsActive ? "" : "text-muted")">
-            <td>@t.Code</td><td>@t.Name</td><td>@t.Kind</td><td class="text-end">@t.RatePercent.ToString("0.####")</td>
-            <td>@t.EffectiveFrom.ToString("dd-MMM-yyyy")@(t.EffectiveTo is { } to ? " to " + to.ToString("dd-MMM-yyyy") : "")</td>
-            <td>@(t.LedgerAccountName ?? "not mapped")</td>
-            <td>@(t.IsActive ? "Active" : "Inactive")</td>
+        <tr class="@(t.IsActive ? "" : "row-muted")">
+            <td class="doc-no">@t.Code</td><td>@t.Name</td><td><span class="badge text-bg-light">@t.Kind</span></td><td class="text-end">@t.RatePercent.ToString("0.####")</td>
+            <td class="muted-date">@t.EffectiveFrom.ToString("dd MMM yyyy")@(t.EffectiveTo is { } to ? " to " + to.ToString("dd MMM yyyy") : "")</td>
+            <td>@if (t.LedgerAccountName is null) { <span class="badge text-bg-warning">not mapped</span> } else { @t.LedgerAccountName }</td>
+            <td>@if (t.IsActive) { <span class="badge text-bg-success">Active</span> } else { <span class="badge text-bg-light">Inactive</span> }</td>
             <td class="text-end text-nowrap">
             @if (canManage)
             {
-                <a class="btn btn-warning btn-sm p-1" asp-action="Edit" asp-route-id="@t.Id">Edit</a>
+                <a class="btn btn-light border btn-icon-sm" asp-action="Edit" asp-route-id="@t.Id" title="Edit"><i class="bi bi-pencil"></i></a>
                 <form asp-action="SetActive" method="post" class="d-inline">
                     <input type="hidden" name="id" value="@t.Id" /><input type="hidden" name="active" value="@((!t.IsActive).ToString().ToLower())" />
-                    <button class="btn btn-outline-secondary btn-sm p-1">@(t.IsActive ? "Deactivate" : "Activate")</button>
+                    <button class="btn btn-outline-secondary btn-sm">@(t.IsActive ? "Deactivate" : "Activate")</button>
                 </form>
             }
             </td>
         </tr>
     }
-    @if (Model.Count == 0) { <tr><td colspan="8" class="text-muted">No tax codes.</td></tr> }
+    @if (Model.Count == 0) { <tr><td colspan="8" class="empty-state"><i class="bi bi-percent"></i>No tax codes.</td></tr> }
     </tbody>
 </table>

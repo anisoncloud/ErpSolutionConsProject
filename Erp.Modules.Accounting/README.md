@@ -76,6 +76,10 @@ var result = await accounting.CreateDraftVoucherAsync(new SystemVoucherRequest(
 The draft still goes through submit, approval, preview and posting; nothing bypasses them. Accounts are given by code; group,
 inactive and control accounts are refused. The caller needs `Accounting.Voucher.Create`.
 
+**Purchase and inventory entries**: `IPurchaseAccountingGateway` (used by `Erp.Modules.PurchaseInventory`) creates draft
+journals and draft Purchase vouchers for a supplier, idempotent by source, and lists the accounts and purchase tax codes that
+may be used.
+
 **React to accounting facts**: implement `IAccountingEventHandler<TEvent>` and register it in DI. Events: `VoucherPosted`,
 `VoucherReversed`, `PeriodLocked`, `FiscalYearClosed`. Handlers run in-process after the accounting transaction commits; a failing
 handler is logged and cannot undo the posting, so make handlers idempotent. (Delivery is not durable: if the process dies between

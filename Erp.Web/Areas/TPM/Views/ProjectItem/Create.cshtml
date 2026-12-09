@@ -1,83 +1,84 @@
 ﻿@using Erp.Modules.TPM.Enums
 @model Erp.Modules.TPM.DTOs.ProjectItemCreateDto
-
 @{
     Layout = "_Layout";
+    ViewData["Title"] = "New project";
 }
-<h1>Create Project</h1>
-<hr />
+<div class="page-header"><span class="page-icon"><i class="bi bi-kanban"></i></span><div><h1 class="page-title">New project</h1><p class="page-subtitle text-muted">Record the work order, schedule, payment and documents.</p></div></div>
 <form asp-action="Create" enctype="multipart/form-data">
     @Html.AntiForgeryToken()
-    <div asp-validation-summary="ModelOnly" class="text-bg-danger"></div>
-    <div class="row">
-        <div class="col">
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    <div class="row g-4">
+        <div class="col-lg">
+            <div class="section-title mt-0"><i class="bi bi-calendar3"></i> Project and schedule</div>
             <div class="mb-3">
-                <label for="exampleFormControlInput1" class="form-label" asp-for="Name"></label>
-                <input asp-for="Name" type="text" class="form-control" id="exampleFormControlInput1" placeholder="@Html.DisplayNameFor(m => m.Name)" required>
+                <label class="form-label" asp-for="Name"></label>
+                <input asp-for="Name" type="text" class="form-control" placeholder="@Html.DisplayNameFor(m => m.Name)" required>
                 <span asp-validation-for="Name" class="text-danger small"></span>
             </div>
             <div class="mb-3">
-                <label for="exampleFormControlInput1" class="form-label" asp-for="WorkOrderDate"></label>
+                <label for="WorkOrderDate" class="form-label">@Html.DisplayNameFor(m => m.WorkOrderDate)</label>
                 <input asp-for="WorkOrderDate" class="form-control datepicker" id="WorkOrderDate" type="text" asp-format="{0:dd/MM/yyyy}" placeholder="dd/mm/yyyy" required>
                 <span asp-validation-for="WorkOrderDate" class="text-danger small"></span>
             </div>
             <div class="mb-3">
-                <label for="exampleFormControlInput1" class="form-label" asp-for="DemoStartDate"></label>
+                <label for="DemoStartDate" class="form-label">@Html.DisplayNameFor(m => m.DemoStartDate)</label>
                 <input asp-for="DemoStartDate" type="text" class="form-control datepicker" id="DemoStartDate" asp-format="{0:dd/MM/yyyy}" placeholder="dd/mm/yyyy" required>
                 <span asp-validation-for="DemoStartDate" class="text-danger small"></span>
             </div>
             <div class="mb-3">
-                <label for="exampleFormControlInput1" class="form-label" asp-for="ProjectDeliveryDate"></label>
+                <label for="ProjectDeliveryDate" class="form-label">@Html.DisplayNameFor(m => m.ProjectDeliveryDate)</label>
                 <input asp-for="ProjectDeliveryDate" type="text" class="form-control datepicker" id="ProjectDeliveryDate" asp-format="{0:dd/MM/yyyy}" placeholder="dd/mm/yyyy" required>
                 <span asp-validation-for="ProjectDeliveryDate" class="text-danger small"></span>
             </div>
             <div class="mb-3">
-                <label for="exampleFormControlInput1" class="form-label" asp-for="ProjectValue"></label>
-                <input asp-for="ProjectValue" type="number" class="form-control" id="exampleFormControlInput1" placeholder="" required>
-                <span asp-validation-for="ProjectValue" class="text-danger small"></span>
-            </div>
-            
-        </div>
-        <div class="col">
-            <div class="mb-3">
-                <label for="exampleFormControlInput1" class="form-label" asp-for="Advanced"></label>
-                <input asp-for="Advanced" type="number" class="form-control" id="exampleFormControlInput1" placeholder="" required>
-                <span asp-validation-for="Advanced" class="text-danger small"></span>
-            </div>
-            <div class="mb-3">
-                <label for="exampleFormControlInput1" class="form-label" asp-for="ProjectDays"></label>
-                <input asp-for="ProjectDays" type="number" class="form-control" id="exampleFormControlInput1" placeholder="" required>
+                <label class="form-label" asp-for="ProjectDays"></label>
+                <input asp-for="ProjectDays" type="number" class="form-control" required>
                 <span asp-validation-for="ProjectDays" class="text-danger small"></span>
             </div>
             <div class="mb-3">
-                <label for="exampleFormControlInput1" class="form-label" asp-for="Proposal"></label>
-                <input asp-for="Proposal" type="file" class="form-control" id="exampleFormControlInput1" accept="application/pdf" placeholder="Pdf file of Proposal">
+                <label asp-for="Status" class="form-label"></label>
+                <select asp-for="Status" asp-items="Html.GetEnumSelectList<ProjectTaskStatus>()" class="form-select">
+                    <option value="">-- Select Type --</option>
+                </select>
+            </div>
+        </div>
+        <div class="col-lg">
+            <div class="section-title mt-0"><i class="bi bi-cash-coin"></i> Payment</div>
+            <div class="mb-3">
+                <label class="form-label" asp-for="ProjectValue"></label>
+                <input asp-for="ProjectValue" type="number" class="form-control" required>
+                <span asp-validation-for="ProjectValue" class="text-danger small"></span>
+            </div>
+            <div class="mb-3">
+                <label class="form-label" asp-for="Advanced"></label>
+                <input asp-for="Advanced" type="number" class="form-control" required>
+                <span asp-validation-for="Advanced" class="text-danger small"></span>
+            </div>
+            <div class="section-title"><i class="bi bi-file-earmark-pdf"></i> Documents (PDF)</div>
+            <div class="mb-3">
+                <label class="form-label" asp-for="Proposal"></label>
+                <input asp-for="Proposal" type="file" class="form-control" accept="application/pdf">
                 <span asp-validation-for="Proposal" class="text-danger small"></span>
             </div>
             <div class="mb-3">
-                <label for="exampleFormControlInput1" class="form-label" asp-for="WorkOrder"></label>
-                <input asp-for="WorkOrder" type="file" class="form-control" id="exampleFormControlInput1" accept="application/pdf" placeholder="Pdf file of Work Order">
+                <label class="form-label" asp-for="WorkOrder"></label>
+                <input asp-for="WorkOrder" type="file" class="form-control" accept="application/pdf">
                 <span asp-validation-for="WorkOrder" class="text-danger small"></span>
             </div>
             <div class="mb-3">
-                <label for="exampleFormControlInput1" class="form-label" asp-for="SoftwareRequirement"></label>
-                <input asp-for="SoftwareRequirement" type="file" class="form-control" id="exampleFormControlInput1" accept="application/pdf" placeholder="Pdf file of Software Requirement">
+                <label class="form-label" asp-for="SoftwareRequirement"></label>
+                <input asp-for="SoftwareRequirement" type="file" class="form-control" accept="application/pdf">
                 <span asp-validation-for="SoftwareRequirement" class="text-danger small"></span>
             </div>
-            <div class="form-group">
-    <label asp-for="Status" class="control-label"></label>
-                <select asp-for="Status" asp-items="Html.GetEnumSelectList<ProjectTaskStatus>()" class="form-control">
-        <option value="">-- Select Type --</option>
-    </select>
-</div>
         </div>
     </div>
-    <button type="submit" class="btn btn-primary">Create Project</button>
+    <div class="form-actions">
+        <button type="submit" class="btn btn-primary"><i class="bi bi-check2"></i> Create project</button>
+        <a class="btn btn-outline-secondary" asp-action="Index">Cancel</a>
+    </div>
 </form>
 @section Scripts {
-    
-
-    <!-- 3. Load jQuery UI Library -->
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/jqueryui/jquery-ui.min.js"></script>
     <script>
