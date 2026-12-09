@@ -62,6 +62,7 @@ Same working rules as Accounting: update this file after every step (what was do
   - icons on Approve, Post, Print, Receive goods and similar buttons.
 - Forms: a page header, section titles, and an action bar with Save/Cancel.
 - `Shared/_Alerts` shows icons, as in Sales.
+- Commit `e31018f`.
 
 ### 2026-12-07 (for Sales slice 7: stock card links)
 - Stock card (`Views/Stock/Card.cshtml`): a sale movement links to its Sales document by number: `POS-` to the POS sale, `SR-` to the sales return, others to the delivery. Before, POS sales and returns (slice 6) linked to the delivery with the same id. No other Purchase & Inventory change; POS sales use `IStockService.IssueForSaleAsync` as deliveries do. Commit `94f31da` (branch `sales-pos-spec`).
