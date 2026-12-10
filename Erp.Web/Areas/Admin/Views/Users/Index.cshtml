@@ -1,0 +1,43 @@
+﻿@model List<UserListItem>
+@inject IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Users";
+    var canManage = (await Auth.AuthorizeAsync(User, AdminPermissions.UserManage)).Succeeded;
+    var status = ViewBag.Status as string;
+    var statuses = new[] { ("", "All logins"), (UserStatus.Active, "Can sign in"), (UserStatus.Disabled, "Disabled"), (UserStatus.Locked, "Locked"),
+                           (UserStatus.EmployeeInactive, "Employee inactive"), (UserStatus.MustChangePassword, "Temporary password") };
+}
+<div class="page-header">
+    <span class="page-icon"><i class="bi bi-person-gear"></i></span>
+    <div>
+        <h1 class="page-title">Users</h1>
+        <p class="page-subtitle text-muted">Every login belongs to an employee. A login is created with a temporary password, which the employee replaces at the first sign-in. What a user may do comes from their roles.</p>
+    </div>
+    @if (canManage) { <div class="page-actions"><a class="btn btn-primary" asp-action="Create"><i class="bi bi-plus-lg"></i> New user</a></div> }
+</div>
+<partial name="_Alerts" />
+<form method="get" class="filter-bar">
+    <div class="input-icon grow"><i class="bi bi-search"></i><input name="term" value="@ViewBag.Term" class="form-control" placeholder="Name, email or employee code" /></div>
+    <select name="status" class="form-select">
+        @foreach (var (value, text) in statuses) { <option value="@value" selected="@(value == (status ?? ""))">@text</option> }
+    </select>
+    <button class="btn btn-outline-secondary">Search</button>
+</form>
+<table class="table table-hover align-middle">
+    <thead><tr><th>Name</th><th>Email</th><th>Employee</th><th>Roles</th><th>Status</th><th>Last sign-in</th></tr></thead>
+    <tbody>
+    @foreach (var u in Model)
+    {
+        <tr class="@(u.CanSignIn ? "" : "row-muted")">
+            <td><a asp-action="Details" asp-route-id="@u.Id" class="fw-semibold">@u.FullName</a></td>
+            <td>@u.Email</td>
+            <td>@(u.EmployeeCode ?? "-")</td>
+            <td>@(u.Roles.Count == 0 ? "-" : string.Join(", ", u.Roles))</td>
+            <td><partial name="_UserStatus" model="u" /></td>
+            <td class="muted-date">@(u.LastSignInAt?.ToLocalTime().ToString("dd MMM yyyy HH:mm") ?? "never")</td>
+        </tr>
+    }
+    @if (Model.Count == 0) { <tr><td colspan="6" class="empty-state"><i class="bi bi-person-gear"></i>No users found.</td></tr> }
+    </tbody>
+</table>

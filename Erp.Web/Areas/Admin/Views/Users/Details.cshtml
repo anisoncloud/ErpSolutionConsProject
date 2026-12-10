@@ -1,0 +1,98 @@
+﻿@model UserDetails
+@inject IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = Model.FullName;
+    var canManage = (await Auth.AuthorizeAsync(User, AdminPermissions.UserManage)).Succeeded;
+    var roles = (List<RoleListItem>)ViewBag.Roles;
+    var self = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value == Model.Id.ToString();
+}
+<div class="page-header">
+    <span class="page-icon"><i class="bi bi-person"></i></span>
+    <div>
+        <h1 class="page-title">@Model.FullName <partial name="_UserStatus" model="Model" /></h1>
+        <p class="page-subtitle text-muted">@Model.Email</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-outline-secondary" asp-action="Index"><i class="bi bi-arrow-left"></i> Back</a>
+        @if (canManage)
+        {
+            @if (Model.IsLocked)
+            {
+                <form method="post" asp-action="Unlock" asp-route-id="@Model.Id"><button class="btn btn-outline-secondary"><i class="bi bi-unlock"></i> Unlock</button></form>
+            }
+            @if (!self)
+            {
+                <form method="post" asp-action="SetActive" asp-route-id="@Model.Id" asp-route-active="@((!Model.IsActive).ToString().ToLower())"
+                      onsubmit="return confirm('@(Model.IsActive ? "Disable this login? The user is signed out within two minutes." : "Enable this login?")')">
+                    <button class="btn @(Model.IsActive ? "btn-outline-danger" : "btn-outline-success")"><i class="bi @(Model.IsActive ? "bi-person-x" : "bi-person-check")"></i> @(Model.IsActive ? "Disable" : "Enable")</button>
+                </form>
+            }
+        }
+    </div>
+</div>
+<partial name="_Alerts" />
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <dl class="row mb-0">
+            <dt class="col-sm-5">Employee</dt>
+            <dd class="col-sm-7">
+                @if (Model.Employee is { } e)
+                {
+                    <span>@e.Code - @e.Name</span>
+                    <div class="small text-muted">@e.Department @(e.Designation is null ? "" : "· " + e.Designation)</div>
+                    @if (!e.IsActive) { <div class="small text-danger">Inactive: this login cannot be used.</div> }
+                }
+                else { <span class="text-muted">None linked</span> }
+            </dd>
+            <dt class="col-sm-5">Last sign-in</dt><dd class="col-sm-7">@(Model.LastSignInAt?.ToLocalTime().ToString("dd MMM yyyy HH:mm") ?? "never")</dd>
+            <dt class="col-sm-5">Failed attempts</dt><dd class="col-sm-7">@Model.FailedAttempts @if (Model.IsLocked) { <span class="text-muted small">(locked until @Model.LockoutEnd?.ToLocalTime().ToString("HH:mm"))</span> }</dd>
+            <dt class="col-sm-5">Created</dt><dd class="col-sm-7">@Model.CreatedAt.ToLocalTime().ToString("dd MMM yyyy") @(Model.CreatedBy is null ? "" : "by " + Model.CreatedBy)</dd>
+        </dl>
+        @if (canManage)
+        {
+            <div class="section-title mt-3"><i class="bi bi-key"></i> Password</div>
+            <form method="post" asp-action="ResetPassword" asp-route-id="@Model.Id" class="d-flex gap-2"
+                  onsubmit="return confirm('Give this user a temporary password? Their current password stops working.')">
+                <input name="password" type="text" class="form-control" autocomplete="off" placeholder="Leave empty to generate one" />
+                <button class="btn btn-outline-secondary text-nowrap">Set temporary password</button>
+            </form>
+            <div class="form-text">Also unlocks the login. The user must choose a new password at the next sign-in.</div>
+        }
+    </div>
+    <div class="col-lg-7">
+        <div class="section-title"><i class="bi bi-person-badge"></i> Roles</div>
+        @if (canManage)
+        {
+            <form method="post" asp-action="Roles" asp-route-id="@Model.Id">
+                @foreach (var r in roles)
+                {
+                    var locked = self && r.Name == StandardRoles.Admin && Model.Roles.Contains(r.Name);
+                    <div class="form-check">
+                        <input type="checkbox" name="roles" value="@r.Name" class="form-check-input" id="role-@r.Id" checked="@Model.Roles.Contains(r.Name)" disabled="@locked" />
+                        @if (locked) { <input type="hidden" name="roles" value="@r.Name" /> }
+                        <label class="form-check-label" for="role-@r.Id"><b>@r.Name</b> <span class="text-muted small">@r.Description</span>@if (locked) { <span class="small text-muted"> (you cannot remove your own Admin role)</span> }</label>
+                    </div>
+                }
+                <button class="btn btn-primary btn-sm mt-2"><i class="bi bi-check2"></i> Save roles</button>
+            </form>
+        }
+        else
+        {
+            <p>@(Model.Roles.Count == 0 ? "None" : string.Join(", ", Model.Roles))</p>
+        }
+    </div>
+</div>
+
+@if (Model.Conflicts.Count > 0)
+{
+    <div class="alert alert-warning mt-4">
+        <div class="fw-semibold mb-1"><i class="bi bi-exclamation-triangle"></i> Risky combinations of duties</div>
+        <ul class="mb-1 small">@foreach (var c in Model.Conflicts) { <li>@c</li> }</ul>
+        <div class="small">One person holding both makes mistakes and fraud harder to catch. Accept it only when your team is too small to split the work.</div>
+    </div>
+}
+
+<div class="section-title mt-4"><i class="bi bi-shield-check"></i> What this user can do <span class="text-muted small fw-normal">(from all their roles)</span></div>
+<partial name="_PermissionSummary" model="Model.Permissions" />

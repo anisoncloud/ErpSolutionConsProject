@@ -44,6 +44,19 @@ namespace Erp.Infrastructure.Data
             builder.Entity<IdentityUserLogin<Guid>>(e => e.ToTable("UserLogins", "identity"));
             builder.Entity<IdentityRoleClaim<Guid>>(e => e.ToTable("RoleClaims", "identity"));
             builder.Entity<IdentityUserToken<Guid>>(e => e.ToTable("UserTokens", "identity"));
+            builder.Entity<SecurityEvent>(e =>
+            {
+                e.ToTable("SecurityEvents", "identity");
+                e.Property(x => x.Type).HasMaxLength(40).IsRequired();
+                e.Property(x => x.Actor).HasMaxLength(256);
+                e.Property(x => x.TargetUser).HasMaxLength(256);
+                e.Property(x => x.TargetRole).HasMaxLength(256);
+                e.Property(x => x.Details).HasMaxLength(2000);
+                e.Property(x => x.IpAddress).HasMaxLength(64);
+                e.HasIndex(x => x.At);
+                e.HasIndex(x => x.Actor);
+                e.HasIndex(x => x.TargetUser);
+            });
             
 
             // ---- Module entities -> their own schema ----

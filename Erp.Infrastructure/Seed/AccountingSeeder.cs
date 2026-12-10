@@ -1,4 +1,4 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using Erp.Core.Identity;
 using Erp.Infrastructure.Data;
 using Erp.Modules.Accounting.Entities;
@@ -18,10 +18,9 @@ namespace Erp.Infrastructure.Seed
             var roles = services.GetRequiredService<RoleManager<ApplicationRole>>();
             var db = services.GetRequiredService<AppDbContext>();
 
-            // Admin gets everything; Accountant everything except period reopen and self-approval.
+            // Admin gets everything. The other roles (Accountant, Finance Manager, ...) are seeded once by IdentitySeeder from
+            // StandardRoles and then belong to the administrators: re-granting them here on every start would undo their changes.
             await GrantAsync(roles, "Admin", AccountingPermissions.All);
-            await GrantAsync(roles, "Accountant", AccountingPermissions.All.Where(p =>
-                p != AccountingPermissions.PeriodReopen && p != AccountingPermissions.VoucherSelfApprove && p != AccountingPermissions.YearClose));
 
             if (!await db.Set<Account>().AnyAsync())
             {

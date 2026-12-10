@@ -22,7 +22,8 @@ using Microsoft.EntityFrameworkCore;
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
-builder.Services.AddControllersWithViews();
+// A user given a temporary password must change it before using anything else.
+builder.Services.AddControllersWithViews(options => options.Filters.Add<Erp.Web.Services.MustChangePasswordFilter>());
 
 
 builder.Services.AddDbContext<AppDbContext>(options =>
@@ -30,17 +31,35 @@ options.UseSqlServer(
     builder.Configuration.GetConnectionString("ErpSolutionConn")));
 builder.Services.AddIdentity<ApplicationUser, ApplicationRole>(options =>
 {
+    // Password policy: at least 8 characters with a digit, an upper and a lower case letter.
+    options.Password.RequiredLength = 8;
     options.Password.RequireDigit = true;
-    options.Password.RequiredLength = 6;
+    options.Password.RequireUppercase = true;
+    options.Password.RequireLowercase = true;
     options.Password.RequireNonAlphanumeric = false;
-    options.Password.RequireUppercase = false;
-    options.Password.RequireLowercase = false;
     options.User.RequireUniqueEmail = true;
     options.SignIn.RequireConfirmedAccount = false; // set true if you add email confirmation
-
+    // Five wrong passwords lock the login for 15 minutes (an administrator can unlock it sooner).
+    options.Lockout.MaxFailedAccessAttempts = 5;
+    options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+    options.Lockout.AllowedForNewUsers = true;
 })
     .AddEntityFrameworkStores<AppDbContext>()
+    .AddSignInManager<Erp.Web.Services.ErpSignInManager>()
+    .AddClaimsPrincipalFactory<Erp.Web.Services.ErpClaimsPrincipalFactory>()
     .AddDefaultTokenProviders();
+// Sessions are checked against the database every 2 minutes: a disabled user, a user whose employee left, or a change to a
+// user's roles or a role's permissions takes effect within that time.
+builder.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.FromMinutes(2));
+// The account pages use the custom sign-in manager by its own type (for the reason a sign-in is blocked).
+builder.Services.AddScoped(sp => (Erp.Web.Services.ErpSignInManager)sp.GetRequiredService<SignInManager<Erp.Core.Identity.ApplicationUser>>());
+builder.Services.AddAuthorization(options =>
+{
+    foreach (var permission in Erp.Core.Security.AdminPermissions.All)
+        options.AddPolicy(permission, policy => policy.RequireClaim(Erp.Core.Security.AdminPermissions.ClaimType, permission));
+});
+builder.Services.AddScoped<Erp.Infrastructure.Identity.ISecurityLog, Erp.Infrastructure.Identity.SecurityLog>();
+builder.Services.AddScoped<Erp.Infrastructure.Identity.IUserAdministrationService, Erp.Infrastructure.Identity.UserAdministrationService>();
 builder.Services.ConfigureApplicationCookie(options =>
 {
     options.LoginPath = "/Account/Login";

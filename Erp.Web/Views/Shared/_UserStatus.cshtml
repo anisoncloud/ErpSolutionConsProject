@@ -1,0 +1,7 @@
+﻿@* The status badges of a login. *@
+@model Erp.Infrastructure.Identity.UserListItem
+@if (!Model.IsActive) { <span class="badge status-bad">Disabled</span> }
+else if (Model.EmployeeActive == false) { <span class="badge status-bad" title="The linked employee is inactive: the login cannot be used.">Employee inactive</span> }
+else if (Model.IsLocked) { <span class="badge status-wait">Locked</span> }
+else { <span class="badge status-good">Active</span> }
+@if (Model.MustChangePassword) { <span class="badge status-info" title="Must choose a new password at the next sign-in">Temporary password</span> }

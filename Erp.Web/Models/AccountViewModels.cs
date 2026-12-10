@@ -2,34 +2,6 @@
 
 namespace Erp.Web.Models
 {
-    public class AccountViewModels
-    {
-        [Required] public string FullName { get; set; } = string.Empty;
-
-        [Required, EmailAddress] public string Email { get; set; } = string.Empty;
-
-        [Required, DataType(DataType.Password)]
-        public string Password { get; set; } = string.Empty;
-
-        [DataType(DataType.Password), Compare("Password")]
-        public string ConfirmPassword { get; set; } = string.Empty;
-
-        public string? Department { get; set; }
-    }
-    public class RegisterViewModel
-    {
-        [Required] 
-        public string FullName { get; set; } = string.Empty;
-        [Required, EmailAddress] 
-        public string Email { get; set; } = string.Empty;
-        [Required, DataType(DataType.Password)]
-        public string Password { get; set; } = string.Empty;
-        [DataType(DataType.Password), Compare("Password")]
-        public string ConfirmPassword { get; set; } = string.Empty;
-        public int? DepartmentId { get; set; }
-        public int? CompanyId {  get; set; }
-    }
-
     public class LoginViewModel
     {
         [Required, EmailAddress] public string Email { get; set; } = string.Empty;
@@ -39,17 +11,19 @@ namespace Erp.Web.Models
 
         public bool RememberMe { get; set; }
     }
-    public class CreateRoleViewModel
-    {
-        [Required] public string RoleName { get; set; } = string.Empty;
-        public string? Description { get; set; }
-    }
 
-    public class AssignRoleViewModel
+    public class ChangePasswordViewModel
     {
-        public Guid UserId { get; set; }
-        public string? UserEmail { get; set; }
-        public List<string> AllRoles { get; set; } = new();
-        public List<string> SelectedRoles { get; set; } = new();
+        [Required, DataType(DataType.Password), Display(Name = "Current password")]
+        public string CurrentPassword { get; set; } = string.Empty;
+
+        [Required, DataType(DataType.Password), Display(Name = "New password")]
+        public string NewPassword { get; set; } = string.Empty;
+
+        [Required, DataType(DataType.Password), Display(Name = "Repeat the new password"), Compare(nameof(NewPassword), ErrorMessage = "The two new passwords differ.")]
+        public string ConfirmPassword { get; set; } = string.Empty;
+
+        /// <summary>True when the user is here because they must change a temporary password.</summary>
+        public bool Required { get; set; }
     }
 }

@@ -1,0 +1,28 @@
+﻿@* Permissions held, grouped by module and by group, with readable labels. *@
+@model IEnumerable<string>
+@using Erp.Infrastructure.Security
+@{
+    var held = Model.ToHashSet(StringComparer.Ordinal);
+    var byModule = PermissionCatalog.All.Where(p => held.Contains(p.Name)).GroupBy(p => p.Module).ToList();
+}
+@if (byModule.Count == 0)
+{
+    <p class="text-muted">No permissions in Accounting, Purchase &amp; Inventory, Sales or POS. (HRM, CRM and Projects do not use permissions yet.)</p>
+}
+else
+{
+    <div class="row g-3">
+        @foreach (var m in byModule)
+        {
+            <div class="col-md-6 col-xl-4">
+                <div class="card h-100"><div class="card-body py-2">
+                    <div class="fw-semibold mb-1">@m.Key</div>
+                    @foreach (var g in m.GroupBy(p => p.Group))
+                    {
+                        <div class="small"><span class="text-muted">@g.Key:</span> @string.Join(", ", g.Select(p => p.Label.ToLowerInvariant()))</div>
+                    }
+                </div></div>
+            </div>
+        }
+    </div>
+}

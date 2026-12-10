@@ -1,0 +1,99 @@
+﻿@model RoleDetails
+@{
+    Layout = "_Layout";
+    var isNew = Model.Id == Guid.Empty;
+    ViewData["Title"] = isNew ? "New role" : Model.Name;
+    var held = Model.Permissions.ToHashSet(StringComparer.Ordinal);
+    var readOnly = Model.IsSystem;
+}
+<div class="page-header">
+    <span class="page-icon"><i class="bi bi-person-badge"></i></span>
+    <div>
+        <h1 class="page-title">@(isNew ? "New role" : Model.Name)
+            @if (Model.IsSystem) { <span class="badge status-active">system</span> } else if (Model.IsStandard) { <span class="badge status-idle">standard</span> }
+        </h1>
+        @if (!isNew) { <p class="page-subtitle text-muted">@Model.UserCount user(s) have this role. A change reaches them within two minutes, without signing out.</p> }
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-outline-secondary" asp-action="Index"><i class="bi bi-arrow-left"></i> Back</a>
+        @if (!isNew && !Model.IsSystem && !Model.IsStandard)
+        {
+            <form method="post" asp-action="Delete" asp-route-id="@Model.Id" onsubmit="return confirm('Delete this role?')"><button class="btn btn-outline-danger"><i class="bi bi-trash"></i> Delete</button></form>
+        }
+    </div>
+</div>
+<partial name="_Alerts" />
+@if (readOnly)
+{
+    <div class="alert alert-info small">Admin always holds every permission (self-approval only for Accounting vouchers). Only its description can change. Give Admin to as few people as possible.</div>
+}
+@if (Model.Conflicts.Count > 0)
+{
+    <div class="alert alert-warning small">
+        <div class="fw-semibold"><i class="bi bi-exclamation-triangle"></i> This role combines duties that are usually split:</div>
+        <ul class="mb-0">@foreach (var c in Model.Conflicts) { <li>@c</li> }</ul>
+    </div>
+}
+<form method="post" asp-action="@(isNew ? "Create" : "Edit")" asp-route-id="@(isNew ? null : Model.Id)">
+    <div class="row g-3 mb-3" style="max-width:60rem">
+        <div class="col-md-4">
+            <label class="form-label">Name</label>
+            <input name="name" value="@Model.Name" class="form-control" required maxlength="60" readonly="@(Model.IsSystem || Model.IsStandard)" />
+            @if (Model.IsStandard && !Model.IsSystem) { <div class="form-text">A standard role keeps its name.</div> }
+        </div>
+        <div class="col-md-8"><label class="form-label">Description</label><input name="description" value="@Model.Description" class="form-control" maxlength="300" /></div>
+    </div>
+
+    <div class="d-flex align-items-center gap-3 mb-2">
+        <div class="section-title mb-0"><i class="bi bi-shield-check"></i> Permissions</div>
+        <span class="small text-muted"><span id="perm-count">@held.Count</span> chosen</span>
+    </div>
+    @foreach (var module in PermissionCatalog.All.GroupBy(p => p.Module))
+    {
+        var mid = "m-" + module.Key.Replace(" ", "").Replace("&", "");
+        <div class="card mb-3">
+            <div class="card-header d-flex align-items-center bg-white">
+                <span class="fw-semibold">@module.Key</span>
+                @if (!readOnly)
+                {
+                    <span class="ms-auto small">
+                        <a href="#" data-check="@mid" data-value="true">all</a> · <a href="#" data-check="@mid" data-value="false">none</a>
+                    </span>
+                }
+            </div>
+            <div class="card-body py-2" id="@mid">
+                <div class="row g-1">
+                    @foreach (var group in module.GroupBy(p => p.Group))
+                    {
+                        <div class="col-md-6 col-xl-4 mb-2">
+                            <div class="small text-muted text-uppercase fw-semibold">@group.Key</div>
+                            @foreach (var p in group)
+                            {
+                                var id = "p-" + p.Name.Replace(".", "-");
+                                <div class="form-check">
+                                    <input type="checkbox" name="permissions" value="@p.Name" class="form-check-input" id="@id" checked="@held.Contains(p.Name)" disabled="@readOnly" />
+                                    <label class="form-check-label" for="@id" title="@p.Name">
+                                        @p.Label
+                                        @if (p.Warning is not null) { <i class="bi bi-exclamation-triangle text-warning" title="@p.Warning"></i> }
+                                    </label>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+    <div class="form-actions"><button class="btn btn-primary"><i class="bi bi-check2"></i> @(isNew ? "Create role" : "Save role")</button></div>
+</form>
+<script>
+    (function () {
+        const count = () => document.getElementById('perm-count').textContent = document.querySelectorAll('input[name=permissions]:checked').length;
+        document.querySelectorAll('[data-check]').forEach(a => a.addEventListener('click', e => {
+            e.preventDefault();
+            document.querySelectorAll('#' + a.dataset.check + ' input[name=permissions]').forEach(c => c.checked = a.dataset.value === 'true');
+            count();
+        }));
+        document.querySelectorAll('input[name=permissions]').forEach(c => c.addEventListener('change', count));
+    })();
+</script>

@@ -1,4 +1,4 @@
-@* The app's navigation: one group per module, the current module open, the current page marked. *@
+﻿@* The app's navigation: one group per module, the current module open, the current page marked. *@
 @{
     var area = (ViewContext.RouteData.Values["area"] as string) ?? "";
     var controller = (ViewContext.RouteData.Values["controller"] as string) ?? "";
@@ -7,7 +7,7 @@
 
     var modules = new[]
     {
-        new NavModule("Sales", "Sales", "bi-bag-check", new[]
+        new NavModule("Sales", "Sales", "bi-bag-check", Prefixes: new[] { "Sales.", "POS." }, Links: new[]
         {
             new NavLink("Overview", "Dashboard", "Index", "bi-speedometer2"),
             new NavLink("Customers", "Customer", "Index", "bi-people"),
@@ -25,7 +25,7 @@
             new NavLink("Send to Accounting", "Posting", "Index", "bi-send", Heading: "Setup"),
             new NavLink("Settings", "Settings", "Index", "bi-gear")
         }),
-        new NavModule("PurchaseInventory", "Purchase & Inventory", "bi-box-seam", new[]
+        new NavModule("PurchaseInventory", "Purchase & Inventory", "bi-box-seam", Prefixes: new[] { "PI." }, Links: new[]
         {
             new NavLink("Overview", "Dashboard", "Index", "bi-speedometer2"),
             new NavLink("Requisitions", "Requisition", "Index", "bi-clipboard-check", Heading: "Buying"),
@@ -46,7 +46,7 @@
             new NavLink("Suppliers", "Supplier", "Index", "bi-person-vcard"),
             new NavLink("Send to Accounting", "Posting", "Index", "bi-send")
         }),
-        new NavModule("Accounting", "Accounting", "bi-calculator", new[]
+        new NavModule("Accounting", "Accounting", "bi-calculator", Prefixes: new[] { "Accounting." }, Links: new[]
         {
             new NavLink("Overview", "Dashboard", "Index", "bi-speedometer2"),
             new NavLink("Vouchers", "Voucher", "Index", "bi-journal-text"),
@@ -64,7 +64,7 @@
             new NavLink("Fiscal years", "FiscalYear", "Index", "bi-calendar3"),
             new NavLink("Audit trail", "Audit", "Index", "bi-shield-check")
         }),
-        new NavModule("HRM", "People (HRM)", "bi-person-badge", new[]
+        new NavModule("HRM", "People (HRM)", "bi-person-badge", Prefixes: null, Links: new[]
         {
             new NavLink("Employees", "Employee", "Index", "bi-people"),
             new NavLink("Companies", "Company", "Index", "bi-buildings"),
@@ -77,14 +77,14 @@
             new NavLink("Entitlements", "Entitlement", "Index", "bi-calendar2-week"),
             new NavLink("Holidays", "Holiday", "Index", "bi-sun")
         }),
-        new NavModule("CRM", "CRM", "bi-person-lines-fill", new[]
+        new NavModule("CRM", "CRM", "bi-person-lines-fill", Prefixes: null, Links: new[]
         {
             new NavLink("Companies", "Company", "Index", "bi-buildings"),
             new NavLink("Contacts", "Contact", "Index", "bi-person-rolodex"),
             new NavLink("Domains", "Domain", "Index", "bi-globe2"),
             new NavLink("Mother companies", "MotherCompany", "Index", "bi-diagram-3")
         }),
-        new NavModule("TPM", "Projects", "bi-kanban", new[]
+        new NavModule("TPM", "Projects", "bi-kanban", Prefixes: null, Links: new[]
         {
             new NavLink("Projects", "ProjectItem", "ProjectDashBoard", "bi-kanban"),
             new NavLink("Project items", "ProjectItem", "Index", "bi-collection"),
@@ -92,6 +92,17 @@
             new NavLink("Tasks", "ProjectTasks", "Index", "bi-check2-square")
         })
     };
+    // Administration: shown like the others, only to users who hold one of its permissions.
+    modules = modules.Append(new NavModule("Admin", "Administration", "bi-shield-lock", Prefixes: new[] { "Admin." }, Links: new[]
+    {
+        new NavLink("Users", "Users", "Index", "bi-person-gear"),
+        new NavLink("Roles", "Roles", "Index", "bi-person-badge"),
+        new NavLink("Security log", "SecurityLog", "Index", "bi-shield-lock")
+    })).ToArray();
+
+    // A module with permissions is shown only to a user holding at least one of them; HRM, CRM and Projects have none yet.
+    var permissions = User.FindAll("permission").Select(c => c.Value).ToList();
+    modules = modules.Where(m => m.Prefixes is null || permissions.Any(p => m.Prefixes.Any(x => p.StartsWith(x, StringComparison.Ordinal)))).ToArray();
 
     // The current page: the link of this controller and action (and route value) if there is one, else the controller's first link.
     NavLink? Current(NavModule m)
@@ -137,5 +148,5 @@
     public record NavLink(string Text, string Controller, string Action, string Icon, string? Heading = null, bool NewTab = false,
         (string Key, string Value)? Route = null);
 
-    public record NavModule(string Area, string Title, string Icon, NavLink[] Links);
+    public record NavModule(string Area, string Title, string Icon, string[]? Prefixes, NavLink[] Links);
 }

@@ -143,7 +143,10 @@ namespace Erp.Web.Areas.HRM.Controllers
                 FullName = model.FullName,
                 DepartmentId = model.DepartmentId,
                 CompanyId = model.CompanyId,
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = DateTime.UtcNow,
+                CreatedBy = User.Identity?.Name,
+                // HR typed a temporary password: the employee chooses their own at the first sign-in.
+                MustChangePassword = true
             };
 
             var createResult = await _userManager.CreateAsync(user, model.TemporaryPassword);

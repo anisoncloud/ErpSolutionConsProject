@@ -1,0 +1,23 @@
+﻿@model Erp.Infrastructure.Identity.UserDetails
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "My account";
+}
+<div class="page-header">
+    <span class="page-icon"><i class="bi bi-person-circle"></i></span>
+    <div><h1 class="page-title">My account</h1><p class="page-subtitle text-muted">Who you are signed in as, and what your roles let you do.</p></div>
+    <div class="page-actions"><a class="btn btn-primary" asp-action="ChangePassword"><i class="bi bi-key"></i> Change password</a></div>
+</div>
+<partial name="_Alerts" />
+<dl class="row" style="max-width:48rem">
+    <dt class="col-sm-3">Name</dt><dd class="col-sm-9">@Model.FullName</dd>
+    <dt class="col-sm-3">Sign-in email</dt><dd class="col-sm-9">@Model.Email</dd>
+    @if (Model.Employee is { } e)
+    {
+        <dt class="col-sm-3">Employee</dt><dd class="col-sm-9">@e.Code - @e.Name @(e.Department is null ? "" : $"· {e.Department}") @(e.Designation is null ? "" : $"· {e.Designation}")</dd>
+    }
+    <dt class="col-sm-3">Roles</dt><dd class="col-sm-9">@(Model.Roles.Count == 0 ? "None" : string.Join(", ", Model.Roles))</dd>
+    <dt class="col-sm-3">Last sign-in</dt><dd class="col-sm-9">@(Model.LastSignInAt?.ToLocalTime().ToString("dd MMM yyyy HH:mm") ?? "-")</dd>
+</dl>
+<div class="section-title"><i class="bi bi-shield-check"></i> What you can do</div>
+<partial name="_PermissionSummary" model="Model.Permissions" />

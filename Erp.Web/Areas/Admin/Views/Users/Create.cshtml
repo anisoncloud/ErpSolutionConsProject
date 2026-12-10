@@ -1,0 +1,73 @@
+﻿@{
+    Layout = "_Layout";
+    ViewData["Title"] = "New user";
+    var employees = (List<EmployeeLink>)ViewBag.Employees;
+    var roles = (List<RoleListItem>)ViewBag.Roles;
+    var selected = ViewBag.EmployeeId as int?;
+}
+<div class="page-header">
+    <span class="page-icon"><i class="bi bi-person-plus"></i></span>
+    <div>
+        <h1 class="page-title">New user</h1>
+        <p class="page-subtitle text-muted">Choose the employee, the sign-in email and the roles. Employees who already have a login, and inactive employees, are not listed. Add new staff in People (HRM) first.</p>
+    </div>
+    <div class="page-actions"><a class="btn btn-outline-secondary" asp-action="Index"><i class="bi bi-arrow-left"></i> Back</a></div>
+</div>
+<partial name="_Alerts" />
+<form method="get" class="filter-bar">
+    <div class="input-icon grow"><i class="bi bi-search"></i><input name="term" value="@ViewBag.Term" class="form-control" placeholder="Find an employee by name, code or email" /></div>
+    <button class="btn btn-outline-secondary">Search</button>
+</form>
+@if (employees.Count == 0)
+{
+    <div class="empty-state"><i class="bi bi-people"></i>No employee without a login was found.</div>
+}
+else
+{
+    <form method="post" asp-action="Create" class="row g-3" style="max-width:60rem">
+        <div class="col-12">
+            <label class="form-label">Employee</label>
+            <select name="employeeId" id="employeeId" class="form-select" required>
+                <option value="">-- choose --</option>
+                @foreach (var e in employees)
+                {
+                    <option value="@e.Id" data-email="@e.Email" selected="@(e.Id == selected)">@e.Code - @e.Name@(e.Department is null ? "" : $" ({e.Department}{(e.Designation is null ? "" : ", " + e.Designation)})")</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label">Sign-in email</label>
+            <input name="email" id="email" type="email" class="form-control" required maxlength="256" />
+            <div class="form-text">Filled from the employee record; change it if the employee signs in with another address.</div>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label">Temporary password</label>
+            <input name="password" type="text" class="form-control" autocomplete="off" placeholder="Leave empty to generate one" />
+            <div class="form-text">Shown once after saving. The employee must replace it at the first sign-in.</div>
+        </div>
+        <div class="col-12">
+            <div class="section-title mb-1"><i class="bi bi-person-badge"></i> Roles</div>
+            <div class="row g-2">
+                @foreach (var r in roles)
+                {
+                    <div class="col-md-6">
+                        <div class="form-check">
+                            <input type="checkbox" name="roles" value="@r.Name" class="form-check-input" id="role-@r.Id" checked="@(r.Name == "Employee")" />
+                            <label class="form-check-label" for="role-@r.Id"><b>@r.Name</b> <span class="text-muted small">@r.Description</span></label>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+        <div class="col-12 form-actions"><button class="btn btn-primary"><i class="bi bi-check2"></i> Create login</button></div>
+    </form>
+    <script>
+        (function () {
+            const sel = document.getElementById('employeeId'), email = document.getElementById('email');
+            const fill = () => { const o = sel.selectedOptions[0]; if (o && o.dataset.email && !email.dataset.touched) email.value = o.dataset.email; };
+            email.addEventListener('input', () => email.dataset.touched = '1');
+            sel.addEventListener('change', () => { delete email.dataset.touched; fill(); });
+            fill();
+        })();
+    </script>
+}

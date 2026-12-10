@@ -1,0 +1,10 @@
+@foreach (var (key, kind, icon) in new[] { ("Success", "success", "bi-check-circle-fill"), ("Error", "danger", "bi-exclamation-octagon-fill"), ("Warning", "warning", "bi-exclamation-triangle-fill") })
+{
+    if (TempData[key] is string text)
+    {
+        <div class="alert alert-@kind alert-dismissible fade show d-flex gap-2 align-items-start" role="alert">
+            <i class="bi @icon mt-1"></i><div>@text</div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+}

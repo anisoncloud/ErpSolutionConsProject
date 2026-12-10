@@ -51,9 +51,12 @@
             <div class="ms-auto d-flex align-items-center gap-2">
                 @if (SignInManager.IsSignedIn(User))
                 {
+                    @if (User.HasClaim("permission", "POS.Sell"))
+                    {
                     <a class="btn btn-sm btn-light border d-none d-md-inline-flex align-items-center gap-1" asp-area="Sales" asp-controller="Pos" asp-action="Index" target="_blank">
                         <i class="bi bi-shop"></i> POS till
                     </a>
+                    }
                     <div class="dropdown">
                         <button class="app-user" type="button" data-bs-toggle="dropdown" aria-expanded="false">
                             <span class="app-avatar">@(initials.Length > 0 ? initials : "?")</span>
@@ -62,7 +65,8 @@
                         </button>
                         <ul class="dropdown-menu dropdown-menu-end shadow-sm">
                             <li><h6 class="dropdown-header">Signed in as<br /><b class="text-body">@userName</b></h6></li>
-                            <li><a class="dropdown-item" asp-area="" asp-controller="Account" asp-action=""><i class="bi bi-person me-2"></i>Profile</a></li>
+                            <li><a class="dropdown-item" asp-area="" asp-controller="Account" asp-action="Index"><i class="bi bi-person me-2"></i>My account</a></li>
+                            <li><a class="dropdown-item" asp-area="" asp-controller="Account" asp-action="ChangePassword"><i class="bi bi-key me-2"></i>Change password</a></li>
                             <li><hr class="dropdown-divider" /></li>
                             <li>
                                 <form asp-area="" asp-controller="Account" asp-action="Logout" method="post">

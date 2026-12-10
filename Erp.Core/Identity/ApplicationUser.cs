@@ -17,6 +17,9 @@ namespace Erp.Core.Identity
         public string? CreatedBy { get; set;  }
         public DateTime? UpdatedAt { get; set; }
         public string? UpdatedBy { get; set; }
-        public bool IsDeleted { get; set; } = false;        
+        public bool IsDeleted { get; set; } = false;
+        /// <summary>Set when an administrator gives a temporary password; the user must choose their own before using the app.</summary>
+        public bool MustChangePassword { get; set; }
+        public DateTime? LastSignInAt { get; set; }
     }
 }
