@@ -75,3 +75,4 @@ Users, roles and security for the whole ERP. Built in steps agreed with the owne
   - HRM-created logins must change their password.
 - **Tests:** new project `Erp.Infrastructure.Tests` (13 tests: catalog, standard roles, seeder, users, roles, separation of duties, password generation). All test projects pass.
 - **Not yet run against a real database:** apply the migration, then follow the checklist in the plan (sign in as admin, create a cashier, forced password change, lockout, disable, security log).
+- Commit: `cab6534` (branch `user-management`).

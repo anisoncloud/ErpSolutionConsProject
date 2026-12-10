@@ -48,6 +48,7 @@ The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The so
 - The new standard Accountant prepares vouchers (view, create, edit, bank reconcile, supplier invoices) but cannot approve, post, reverse, close periods or change setup. Approving and posting belong to the new **Finance Manager** role.
 - Admin is unchanged: it still gets every Accounting permission, voucher self-approval included, so that a lone administrator can post.
 - No Accounting code, migration or behaviour changed. See `Erp.UserManagement-Progress.md`.
+- Commit: `cab6534` (branch `user-management`).
 
 ### 2026-12-09 (UI refresh: Accounting pages, branch `ui-refresh`)
 - The look changed, nothing else: no behaviour, routes, form field names or script element ids changed, and there is no migration.
