@@ -6,20 +6,33 @@
     ViewData["Title"] = isEdit ? "Edit issue " + Model.Number : "New stock issue";
     var warehouses = (List<WarehouseDto>)ViewBag.Warehouses;
     var products = (List<ProductDto>)ViewBag.Products;
+    var projects = (IReadOnlyList<Erp.Core.Contracts.Construction.ProjectLookupDto>)ViewBag.Projects;
 }
 <div class="page-header"><div><h1 class="page-title">@ViewData["Title"]</h1></div></div>
 <form method="post" asp-action="@(isEdit ? "Edit" : "Create")" asp-route-id="@(isEdit ? Model.Id : null)" class="row g-3" style="max-width:56rem">
     <div asp-validation-summary="All" class="text-danger"></div>
     <input type="hidden" name="Number" value="@Model.Number" />
+    @if (projects.Count > 0 || Model.ProjectId != null)
+    {
+        <div class="col-md-5">
+            <label class="form-label">Project</label>
+            <select name="ProjectId" class="form-select" id="project">
+                <option value="" data-store="">-- none --</option>
+                @foreach (var p in projects) { <option value="@p.Id" data-store="@p.WarehouseId" selected="@(p.Id == Model.ProjectId)">@p.Code - @p.Name</option> }
+                @if (Model.ProjectId is int kept && projects.All(p => p.Id != kept)) { <option value="@kept" selected>Project #@kept (closed)</option> }
+            </select>
+        </div>
+        <div class="col-md-7"><label class="form-label">Work area</label><input name="WorkArea" value="@Model.WorkArea" class="form-control" maxlength="100" placeholder="e.g. 3rd floor slab, ground floor columns, boundary wall" /></div>
+    }
     <div class="col-md-4">
         <label class="form-label">Warehouse</label>
-        <select name="WarehouseId" class="form-select">
-            @if (warehouses.Count != 1) { <option value="0">-- choose --</option> }
+        <select name="WarehouseId" class="form-select" id="store">
+            @if (warehouses.Count != 1 || projects.Count > 0) { <option value="0">@(projects.Count > 0 ? "-- the project's site store --" : "-- choose --")</option> }
             @foreach (var w in warehouses) { <option value="@w.Id" selected="@(w.Id == Model.WarehouseId)">@w.Code - @w.Name</option> }
         </select>
     </div>
     <div class="col-md-3"><label class="form-label">Date</label><input name="IssueDate" type="date" value="@Model.IssueDate.ToString("yyyy-MM-dd")" class="form-control" /></div>
-    <div class="col-md-5"><label class="form-label">Issued to</label><input name="IssuedTo" value="@Model.IssuedTo" class="form-control" maxlength="100" placeholder="Department, project or person" /></div>
+    <div class="col-md-5"><label class="form-label">Issued to</label><input name="IssuedTo" value="@Model.IssuedTo" class="form-control" maxlength="100" placeholder="@(projects.Count > 0 ? "Mason, contractor or team (empty: the project)" : "Department, project or person")" /></div>
     <div class="col-12"><label class="form-label">Purpose</label><input name="Purpose" value="@Model.Purpose" class="form-control" maxlength="500" /></div>
     <div class="col-12">
         <table class="table table-sm align-middle">
@@ -47,3 +60,11 @@
         <a class="btn btn-outline-secondary" asp-action="@(isEdit ? "Details" : "Index")" asp-route-id="@(isEdit ? Model.Id : null)">Cancel</a>
     </div>
 </form>
+@section Scripts {
+<script>
+(function () {
+    const project = document.getElementById('project'), store = document.getElementById('store');
+    if (project && store) project.addEventListener('change', () => { store.value = project.selectedOptions[0]?.dataset.store || '0'; });
+})();
+</script>
+}

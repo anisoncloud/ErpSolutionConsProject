@@ -10,6 +10,8 @@ namespace Erp.Modules.PurchaseInventory.DTOs
         public string WarehouseName { get; set; } = string.Empty;
         public string IssuedTo { get; set; } = string.Empty;
         public StockIssueStatus Status { get; set; }
+        public string? ProjectLabel { get; set; }
+        public string? WorkArea { get; set; }
     }
 
     public class IssueEditDto
@@ -20,6 +22,10 @@ namespace Erp.Modules.PurchaseInventory.DTOs
         public DateTime IssueDate { get; set; } = DateTime.Today;
         public string IssuedTo { get; set; } = string.Empty;
         public string? Purpose { get; set; }
+        /// <summary>Construction project using the goods. With a project and no store, the project's site store.</summary>
+        public int? ProjectId { get; set; }
+        /// <summary>Where on the site, e.g. "3rd floor slab".</summary>
+        public string? WorkArea { get; set; }
         public List<IssueLineEditDto> Lines { get; set; } = new();
     }
 
@@ -37,6 +43,9 @@ namespace Erp.Modules.PurchaseInventory.DTOs
         public DateTime IssueDate { get; set; }
         public string IssuedTo { get; set; } = string.Empty;
         public string? Purpose { get; set; }
+        public int? ProjectId { get; set; }
+        public string? ProjectLabel { get; set; }
+        public string? WorkArea { get; set; }
         public StockIssueStatus Status { get; set; }
         public string? CreatedBy { get; set; }
         public string? PostedBy { get; set; }

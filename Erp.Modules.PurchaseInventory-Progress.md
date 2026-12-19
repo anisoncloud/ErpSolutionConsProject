@@ -24,7 +24,9 @@ Same working rules as Accounting: update this file after every step (what was do
 ## Known gaps
 - Direct purchases: a supplier paid at the moment of a credit purchase is paid with a payment voucher in Accounting (no payment
   on the purchase). A posted purchase is reversed here only while Accounting holds no live voucher for it (none, deleted, or
-  reversed there). No price history or supplier last-price update from direct purchases. No cost center on their vouchers.
+  reversed there). No price history or supplier last-price update from direct purchases.
+- Cost centers: only from construction projects (the project code). Vouchers already sent keep what they had; an adjustment
+  on a site store carries no cost center. Goods receipts have no project of their own (it comes from the site store).
   The "save and post" button is two steps: if posting is refused the draft stays.
 - Supplier directory: no name matching against hand-made Accounting suppliers (import them first, or a second party is created); no duplicate-name warning; contacts are replaced as a whole on save (2 spare rows on the form); no supplier documents/attachments, rating or approval of new suppliers; a supplier is never turned back into a prospect.
 - Service tests run on the EF in-memory database, so transactions (rollback), row-version concurrency, unique indexes and SQL translation are not tested; that needs a SQL Server fixture. Controllers, views and the seeder have no tests.
@@ -47,6 +49,21 @@ Same working rules as Accounting: update this file after every step (what was do
 - Self-approval: the person who prepared a requisition or order cannot approve it unless their role holds `PI.Approval.Self`, which no role gets by default (so a single Admin cannot approve their own documents; add a second user, or grant it on purpose).
 
 ## Change log (newest first)
+
+### 2026-12-19 (for Construction slice 3: project issues and cost centers)
+- `StockIssue` gets `ProjectId` (soft link) and `WorkArea` (100); `Create`/`SetHeader` take them as optional arguments.
+  `StockDocumentService` takes an optional `IProjectLookup`: save resolves the project and store together (new shared helper
+  `Services/ProjectStores.cs`, also used by direct purchases), defaults "issued to" to `Project <code>`, lists by project
+  (`ListIssuesAsync(status, term, projectId)`), shows project and work area, and offers `ListProjectsAsync` for the form.
+- Posting: `PostingBuilder` keeps lines apart per cost center and puts the project code on consumption and non-stock lines
+  only; `AccountingPostingService` takes an optional `IProjectLookup` and finds the code by the document's project, else by its
+  site store (issues, direct purchases, goods receipts). `PurchaseVoucherLine` (Erp.Core) gets an optional `CostCenter`, passed
+  through by Accounting's `PurchaseAccountingGateway`.
+- Issue screens: project dropdown (choosing it selects its store), work area, "issued to" optional on a project; list column
+  and filter. Migration `AddProjectToStockIssues` (with a data step filling the project of earlier site-store issues),
+  applied to the local database 2026-12-19.
+- Tests: `ProjectIssueTests` (4) and a cost center test in `AccountingIntegrationTests`; shared `FakeProjects`. 137 PI tests
+  pass; all suites pass.
 
 ### 2026-12-19 (for Construction slice 2: direct purchases)
 - New document **direct purchase** (`Entities/DirectPurchase.cs`, `Data/DirectPurchaseConfiguration.cs`, tables

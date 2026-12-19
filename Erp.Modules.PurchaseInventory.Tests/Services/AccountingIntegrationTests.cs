@@ -433,6 +433,51 @@ namespace Erp.Modules.PurchaseInventory.Tests.Services
             await Refused(() => Posting().SendAsync($"DP:{id}"), "not found");
         }
 
+        [Fact]
+        public async Task Project_costs_carry_the_project_code_as_cost_center()
+        {
+            await Posting().SaveSettingsAsync(Settings());
+            int store;
+            using (var db = Db())
+            {
+                var w = new Erp.Modules.PurchaseInventory.Entities.Warehouse { Code = "SITE-P1", Name = "Site store - P1" };
+                db.Add(w);
+                db.SaveChanges();
+                store = w.Id;
+            }
+            var projects = new FakeProjects();
+            projects.Add(new Erp.Core.Contracts.Construction.ProjectLookupDto(5, "P1", "Mirpur", store, "Running", true));
+
+            var purchases = new DirectPurchaseService(Uow(), As("site"), Gateway(), projects);
+            var dp = await purchases.SaveAsync(new DirectPurchaseEditDto
+            {
+                PurchaseDate = Today, ProjectId = 5, VendorName = "Shop", CashAccountCode = CashCode(),
+                Lines =
+                {
+                    new DirectPurchaseLineEditDto { ProductId = ProductId, Quantity = 10, UnitPrice = 5 },
+                    new DirectPurchaseLineEditDto { ProductId = ServiceId, Quantity = 1, UnitPrice = 30 }
+                }
+            });
+            await purchases.PostAsync(dp);
+            var issues = new StockDocumentService(Uow(), As("site"), projects);
+            var issue = await issues.SaveIssueAsync(new IssueEditDto
+            {
+                ProjectId = 5, IssueDate = Today, WorkArea = "Roof", Lines = { new IssueLineEditDto { ProductId = ProductId, Quantity = 4 } }
+            });
+            await issues.PostIssueAsync(issue);
+
+            var posting = new AccountingPostingService(Uow(), As("clerk"), Gateway(), null, projects);
+            Assert.Equal(2, await posting.SendAllAsync());
+
+            using var check = Db();
+            var accounts = check.Set<A.Entities.Account>().ToDictionary(a => a.Id, a => a.Code);
+            var lines = Vouchers().SelectMany(v => v.Lines).Select(l => (Code: accounts[l.AccountId], l.CostCenter, l.Debit, l.Credit)).ToList();
+            Assert.Contains(lines, l => l.Code == _consumption && l.CostCenter == "P1" && l.Debit == 20m);   // 4 x 5 used on the project
+            Assert.Contains(lines, l => l.Code == _expense && l.CostCenter == "P1" && l.Debit == 30m);       // not stocked: a project cost at once
+            Assert.All(lines.Where(l => l.Code == _inventory), l => Assert.Null(l.CostCenter));
+            Assert.All(lines.Where(l => l.Code == CashCode()), l => Assert.Null(l.CostCenter));
+        }
+
         private class Accountant : A.Services.IAccountingUserContext
         {
             public Guid? UserId => Guid.Empty;

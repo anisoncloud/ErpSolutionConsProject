@@ -4148,6 +4148,9 @@ namespace Erp.Infrastructure.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
 
+                    b.Property<int?>("ProjectId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Purpose")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -4174,10 +4177,16 @@ namespace Erp.Infrastructure.Migrations
                     b.Property<int>("WarehouseId")
                         .HasColumnType("int");
 
+                    b.Property<string>("WorkArea")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Number")
                         .IsUnique();
+
+                    b.HasIndex("ProjectId");
 
                     b.HasIndex("Status");
 

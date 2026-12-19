@@ -207,15 +207,5 @@ namespace Erp.Modules.PurchaseInventory.Tests.Services
             Assert.Equal("Rahim Hardware", Assert.Single(await Purchases().ListAsync(term: "Rahim")).SellerName);
             Assert.Equal(20m, Assert.Single(await Purchases().ListAsync(DirectPurchaseStatus.Posted)).Total);
         }
-
-        private class FakeProjects : IProjectLookup
-        {
-            private readonly List<ProjectLookupDto> _all = new();
-            public void Add(ProjectLookupDto p) => _all.Add(p);
-            public Task<IReadOnlyList<ProjectLookupDto>> ListAsync(bool openOnly = true) =>
-                Task.FromResult<IReadOnlyList<ProjectLookupDto>>(_all.Where(p => !openOnly || (p.IsActive && p.Status != "Completed")).ToList());
-            public Task<ProjectLookupDto?> GetAsync(int id) => Task.FromResult(_all.FirstOrDefault(p => p.Id == id));
-            public Task<ProjectLookupDto?> FindByWarehouseAsync(int warehouseId) => Task.FromResult(_all.FirstOrDefault(p => p.WarehouseId == warehouseId));
-        }
     }
 }

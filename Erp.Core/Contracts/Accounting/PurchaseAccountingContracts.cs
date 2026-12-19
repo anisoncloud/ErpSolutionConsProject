@@ -6,7 +6,8 @@ namespace Erp.Core.Contracts.Accounting
     /// <summary>A tax code usable on a purchase: input VAT, or a withholding deducted from what is paid.</summary>
     public record PurchaseTaxCodeDto(int Id, string Code, string Name, decimal RatePercent, bool IsWithholding);
 
-    public record PurchaseVoucherLine(string AccountCode, decimal Amount, string? Narration = null);
+    /// <summary>A debit line of a purchase voucher. <see cref="CostCenter"/>: e.g. a construction project code.</summary>
+    public record PurchaseVoucherLine(string AccountCode, decimal Amount, string? Narration = null, string? CostCenter = null);
 
     /// <summary>
     /// A supplier's bill proposed to Accounting. Amounts are before tax; Accounting computes VAT and withholding from the codes.

@@ -96,6 +96,8 @@ namespace Erp.Modules.PurchaseInventory.Data
         public void Configure(EntityTypeBuilder<StockIssue> b)
         {
             b.ToTable("StockIssue", Schema);
+            b.Property(x => x.WorkArea).HasMaxLength(100);
+            b.HasIndex(x => x.ProjectId);
             b.Property(x => x.Number).HasMaxLength(30).IsRequired();
             b.Property(x => x.IssuedTo).HasMaxLength(100).IsRequired();
             b.Property(x => x.Purpose).HasMaxLength(500);

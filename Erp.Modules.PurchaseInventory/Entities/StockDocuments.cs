@@ -31,7 +31,11 @@ namespace Erp.Modules.PurchaseInventory.Entities
         }
     }
 
-    /// <summary>Goods taken out of a warehouse for use. Draft, posted (valued at the average cost of that moment), or reversed.</summary>
+    /// <summary>
+    /// Goods taken out of a warehouse for use. Draft, posted (valued at the average cost of that moment), or reversed.
+    /// <see cref="ProjectId"/> is the construction project that used them (soft link) and <see cref="WorkArea"/> where
+    /// (e.g. "3rd floor slab"); the project's code becomes the cost center of the consumption entry.
+    /// </summary>
     public class StockIssue : BaseEntity
     {
         private readonly List<StockIssueLine> _lines = new();
@@ -43,6 +47,8 @@ namespace Erp.Modules.PurchaseInventory.Entities
         public DateTime IssueDate { get; private set; }
         public string IssuedTo { get; private set; } = string.Empty;
         public string? Purpose { get; private set; }
+        public int? ProjectId { get; private set; }
+        public string? WorkArea { get; private set; }
         public StockIssueStatus Status { get; private set; } = StockIssueStatus.Draft;
         public string? PostedBy { get; private set; }
         public DateTime? PostedAt { get; private set; }
@@ -51,11 +57,12 @@ namespace Erp.Modules.PurchaseInventory.Entities
         public byte[] RowVersion { get; private set; } = Array.Empty<byte>();
         public IReadOnlyCollection<StockIssueLine> Lines => _lines;
 
-        public static StockIssue Create(string number, int warehouseId, DateTime issueDate, string issuedTo, string? purpose, DateTime today, string? by)
+        public static StockIssue Create(string number, int warehouseId, DateTime issueDate, string issuedTo, string? purpose, DateTime today, string? by,
+            int? projectId = null, string? workArea = null)
         {
             if (string.IsNullOrWhiteSpace(number)) throw new PiDomainException("The issue number is required.");
             var issue = new StockIssue { Number = number, CreatedBy = by };
-            issue.SetHeader(warehouseId, issueDate, issuedTo, purpose, today, by);
+            issue.SetHeader(warehouseId, issueDate, issuedTo, purpose, today, by, projectId, workArea);
             return issue;
         }
 
@@ -64,7 +71,8 @@ namespace Erp.Modules.PurchaseInventory.Entities
             if (Status != StockIssueStatus.Draft) throw new PiDomainException("Only a draft issue can be changed.");
         }
 
-        public void SetHeader(int warehouseId, DateTime issueDate, string issuedTo, string? purpose, DateTime today, string? by)
+        public void SetHeader(int warehouseId, DateTime issueDate, string issuedTo, string? purpose, DateTime today, string? by,
+            int? projectId = null, string? workArea = null)
         {
             RequireDraft();
             if (warehouseId <= 0) throw new PiDomainException("Choose a warehouse.");
@@ -73,6 +81,8 @@ namespace Erp.Modules.PurchaseInventory.Entities
             Purpose = StockDocumentRules.Optional(purpose, "The purpose", 500);
             WarehouseId = warehouseId;
             IssuedTo = to;
+            ProjectId = projectId is > 0 ? projectId : null;
+            WorkArea = StockDocumentRules.Optional(workArea, "The work area", 100);
             Touch(by);
         }
 

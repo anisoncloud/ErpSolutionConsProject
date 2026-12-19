@@ -74,7 +74,7 @@ namespace Erp.Modules.Accounting.Services
                     {
                         AccountId = accounts.TryGetValue(l.AccountCode, out var a) ? a.Id
                             : throw new AccountingDomainException($"No account with code '{l.AccountCode}' can be posted to."),
-                        Amount = l.Amount, Narration = l.Narration, TaxCodeId = request.VatCodeId
+                        Amount = l.Amount, Narration = l.Narration, CostCenter = l.CostCenter, TaxCodeId = request.VatCodeId
                     }).ToList()
                 };
 

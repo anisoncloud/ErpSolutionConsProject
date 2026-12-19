@@ -21,7 +21,7 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 |---|---|---|
 | 1 | Skeleton, project master with site store, seed (units, materials, project cost accounts) | Done (migration `AddConstructionProjects` applied 2026-12-19; seeder not yet run against the database; screens not tried in a browser) |
 | 2 | Direct purchase (with or without a supplier, truck count/CFT), in Purchase & Inventory | Done (migration `AddDirectPurchase` applied 2026-12-19; screens not tried in a browser) |
-| 3 | Material issue to a project (project and work area on stock issues) | Not started |
+| 3 | Material issue to a project (project and work area on stock issues), project cost center on vouchers | Done (migration `AddProjectToStockIssues` applied 2026-12-19; screens not tried in a browser) |
 | 4 | Site expenses: labour payment, tips, snacks, water, misc; posting settings | Not started |
 | 5 | Contractors: work orders, running bills, payments | Not started |
 | 6 | Monthly salary sheet, staff advances | Not started |
@@ -30,8 +30,7 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 
 ## Known gaps
 - Direct purchases (slice 2): paying a supplier at the moment of a credit purchase is not on the purchase itself; record the
-  payment as a payment voucher in Accounting. Vouchers carry no project cost center yet (slice 3 adds it for issues; the
-  purchase goes into the project's store, so its cost reaches the project when the goods are issued). No product price
+  payment as a payment voucher in Accounting. No product price
   history or supplier last-price is updated from direct purchases; the rates are read from the purchase lines (slice 7 reports).
 - Posting settings (which account each kind of site cost goes to) arrive with slice 4, when the first document posts.
 - `IEmployeeLookup` (HRM employees for the salary sheet) arrives with slice 6.
@@ -46,6 +45,18 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 - Tests run on the EF in-memory database: no transactions, unique indexes or row versions, and searches are case-sensitive there.
 
 ## Change log (newest first)
+
+### 2026-12-19 (slice 3: material issues to projects, cost centers)
+- Stock issues carry a project and a work area ("3rd floor slab"). A project's issue comes from its site store, an issue from a
+  site store belongs to its project, and with no person named it is issued to "Project <code>". Completed projects take no new
+  issues. Issue list filters by project and shows the work area; the project page links to its issues and "Issue material".
+- Cost center = project code on the cost lines sent to Accounting: the consumption line of an issue (and its reversal), the
+  non-stock line of a direct purchase (cash journal or credit purchase voucher) and of a goods receipt into a site store.
+  Inventory, received-not-invoiced and cash lines carry none. So Accounting's reports filtered by cost center show what each
+  project used, not what was bought into its store.
+- Decision: goods receipts get no project column; their project is the one whose site store they went into.
+- Migration `AddProjectToStockIssues` (columns `ProjectId`, `WorkArea` on `pi.StockIssue`; fills `ProjectId` of earlier issues
+  taken from a site store), applied to the local database 2026-12-19. Details in `Erp.Modules.PurchaseInventory-Progress.md`.
 
 ### 2026-12-19 (slice 2: direct purchases, in Purchase & Inventory)
 - Direct purchase (`DP-2026-0001`): goods bought and received in one step, for a project or not. From a supplier in the

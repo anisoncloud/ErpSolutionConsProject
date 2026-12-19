@@ -220,34 +220,11 @@ namespace Erp.Modules.PurchaseInventory.Services
             });
         }
 
-        /// <summary>
-        /// The store and project go together: a project's purchases go into its site store unless another store is chosen, and
-        /// goods put into a site store belong to that store's project.
-        /// </summary>
         private async Task<(int WarehouseId, int? ProjectId)> ResolveStoreAsync(int warehouseId, int? projectId, int purchaseId)
         {
-            if (projectId is <= 0) projectId = null;
-            ProjectLookupDto? project = null;
-            if (projectId is int pid)
-            {
-                if (_projects is null) throw new PiDomainException("Projects are not available.");
-                project = await _projects.GetAsync(pid) ?? throw new PiDomainException("The project was not found.");
-                var keeping = purchaseId != 0 && await _uow.DirectPurchases.ExistsAsync(p => p.Id == purchaseId && p.ProjectId == pid);
-                if (!keeping && (!project.IsActive || project.Status == "Completed"))
-                    throw new PiDomainException($"Project {project.Code} is closed for new purchases.");
-                if (warehouseId <= 0) warehouseId = project.WarehouseId ?? 0;
-            }
-            if (warehouseId <= 0) throw new PiDomainException("Choose the store the goods go into.");
-            var warehouse = await _uow.Warehouses.GetByIdAsync(warehouseId);
-            if (warehouse is null || warehouse.IsDeleted || !warehouse.IsActive) throw new PiDomainException("Choose an active store.");
-
-            if (_projects is not null && await _projects.FindByWarehouseAsync(warehouseId) is { } owner)
-            {
-                if (projectId is null) projectId = owner.Id;
-                else if (owner.Id != projectId)
-                    throw new PiDomainException($"{warehouse.Name} is the store of project {owner.Code}, not of {project?.Code}.");
-            }
-            return (warehouseId, projectId);
+            var keeping = projectId is int pid && purchaseId != 0 && await _uow.DirectPurchases.ExistsAsync(p => p.Id == purchaseId && p.ProjectId == pid);
+            var (w, p, _) = await ProjectStores.ResolveAsync(_uow, _projects, warehouseId, projectId, keeping, "purchases");
+            return (w, p);
         }
 
         private async Task RequireProductsAsync(IEnumerable<int> ids)
