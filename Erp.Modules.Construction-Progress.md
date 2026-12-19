@@ -19,7 +19,7 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 
 | # | Slice | Status |
 |---|---|---|
-| 1 | Skeleton, project master with site store, seed (units, materials, project cost accounts) | Done (migration `AddConstructionProjects` applied 2026-12-19; seeder not yet run against the database; screens not tried in a browser) |
+| 1 | Skeleton, project master with site store, seed (units, materials, project cost accounts) | Done (migration `AddConstructionProjects` applied 2026-12-19; seeder run on start-up 2026-12-19; screens not tried in a browser) |
 | 2 | Direct purchase (with or without a supplier, truck count/CFT), in Purchase & Inventory | Done (migration `AddDirectPurchase` applied 2026-12-19; screens not tried in a browser) |
 | 3 | Material issue to a project (project and work area on stock issues), project cost center on vouchers | Done (migration `AddProjectToStockIssues` applied 2026-12-19; screens not tried in a browser) |
 | 4 | Site expenses: labour payment, tips, snacks, water, misc; posting settings (as expense heads) | Done (migration `AddSiteExpenses` applied 2026-12-19; screens not tried in a browser) |
@@ -53,12 +53,18 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 - A project cannot be deleted (only deactivated or completed). Its site store is not deactivated with it.
 - Standard roles "Site Engineer" and "Project Manager" are seeded only when missing (or empty); an existing role of the same
   name keeps its permissions. Roles are not limited to particular projects: a user with the role sees and enters for every project.
-- No screen has been tried in a browser yet, and the seeder has not been run against the local database.
+- No screen has been tried in a browser yet. The seeder ran against the local database on 2026-12-19 (app start-up, no error
+  logged), but its rows have not been checked in the database.
 - Seeded materials keep one stock unit each (cement in bags, sand and stone in CFT, rod in ton). There is no unit conversion
   (e.g. trucks to CFT, kg to ton); slice 2 records the truck count beside the CFT instead.
 - Tests run on the EF in-memory database: no transactions, unique indexes or row versions, and searches are case-sensitive there.
 
 ## Change log (newest first)
+
+### 2026-12-19 (seeded the local database)
+- Started `Erp.Web` (http://localhost:5042) on the migrated local database; the start-up seeders ran, Construction's
+  included (units, materials, Project Costs accounts, expense heads, settings, and the Site Engineer and Project Manager
+  roles). No error in the start-up log; the home page answers 200. The seeded rows were not checked with a database query.
 
 ### 2026-12-19 (slice 8: tests and documentation)
 - `Erp.Modules.Construction.Tests/EndToEndTests.cs`: the whole flow on the real seeder, Purchase & Inventory and Accounting
