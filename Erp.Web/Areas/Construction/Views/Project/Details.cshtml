@@ -40,12 +40,14 @@
     }
     <a class="btn btn-outline-secondary btn-sm" asp-area="PurchaseInventory" asp-controller="Issue" asp-action="Index" asp-route-projectId="@Model.Id"><i class="bi bi-box-arrow-up"></i> Material issues</a>
     <a class="btn btn-outline-secondary btn-sm" asp-controller="SiteExpense" asp-action="Index" asp-route-projectId="@Model.Id"><i class="bi bi-cash-coin"></i> Site expenses</a>
+    <a class="btn btn-outline-secondary btn-sm" asp-controller="WorkOrder" asp-action="Index" asp-route-projectId="@Model.Id"><i class="bi bi-hammer"></i> Work orders</a>
     @if (Model.IsActive && Model.Status != ProjectStatus.Completed)
     {
         <a class="btn btn-outline-primary btn-sm" asp-area="PurchaseInventory" asp-controller="Issue" asp-action="Create" asp-route-projectId="@Model.Id"><i class="bi bi-plus-lg"></i> Issue material</a>
         <a class="btn btn-outline-primary btn-sm" asp-controller="SiteExpense" asp-action="Create" asp-route-projectId="@Model.Id"><i class="bi bi-plus-lg"></i> New expense</a>
+        <a class="btn btn-outline-primary btn-sm" asp-controller="WorkOrder" asp-action="Create" asp-route-projectId="@Model.Id"><i class="bi bi-plus-lg"></i> New work order</a>
     }
 </div>
 <div class="alert alert-light border py-2" style="max-width:56rem">
-    Contractor bills, salary sheets and the cost summary of this project will appear here as those screens are added.
+    Salary sheets and the cost summary of this project will appear here as those screens are added.
 </div>

@@ -195,6 +195,12 @@ namespace Erp.Modules.Construction.Tests
             var labour = heads.Single(h => h.Name == "Labour payment");
             Assert.Equal(costs.Single(a => a.Name == "Labour Wages").Code, labour.AccountCode);
             Assert.Equal(heads.Single(h => h.Name == "Tea and snacks").AccountCode, heads.Single(h => h.Name == "Drinking water").AccountCode);
+
+            var payable = accounts.Single(a => a.Name == ConstructionSeeder.ContractorPayableAccount);
+            Assert.Equal((AccountType.Liability, false, false), (payable.AccountType, payable.IsGroup, payable.IsControlAccount));
+            var settings = await check.Set<Erp.Modules.Construction.Entities.ConstructionSetting>().SingleAsync();
+            Assert.Equal(costs.Single(a => a.Name == "Contractor Charges").Code, settings.ContractorCostAccount);
+            Assert.Equal(payable.Code, settings.ContractorPayableAccount);
         }
 
         [Fact]

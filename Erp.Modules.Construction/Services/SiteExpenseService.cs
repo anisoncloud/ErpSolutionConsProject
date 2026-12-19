@@ -38,7 +38,7 @@ namespace Erp.Modules.Construction.Services
 
     public class SiteExpenseService : ISiteExpenseService
     {
-        public const string Module = "Construction";
+        public const string Module = ConstructionPosting.Module;
         public static string Key(int id) => $"EXP:{id}";
 
         private readonly IConstructionUnitOfWork _uow;
@@ -57,18 +57,7 @@ namespace Erp.Modules.Construction.Services
             if (!_user.HasPermission(permission)) throw new ConstructionDomainException("You do not have permission to do this.");
         }
 
-        private async Task<T> InTransactionAsync<T>(Func<Task<T>> operation)
-        {
-            try
-            {
-                return await _uow.ExecuteInTransactionAsync(operation);
-            }
-            catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException
-                || ex.InnerException?.Message.Contains("IX_Sequence", StringComparison.OrdinalIgnoreCase) == true)
-            {
-                throw new ConstructionDomainException("Someone else saved at the same moment. Please try again.");
-            }
-        }
+        private Task<T> InTransactionAsync<T>(Func<Task<T>> operation) => ConstructionPosting.InTransactionAsync(_uow, operation);
 
         // ================================================================== heads
 
@@ -135,17 +124,7 @@ namespace Erp.Modules.Construction.Services
             await _uow.SiteExpenses.Query().Include(e => e.Lines).FirstOrDefaultAsync(e => e.Id == id && !e.IsDeleted)
             ?? throw new ConstructionDomainException("The site expense was not found.");
 
-        private async Task<string> NextNumberAsync(DateTime today, string? by)
-        {
-            var seq = await _uow.ConstructionSequences.Query().FirstOrDefaultAsync(s => s.Key == "EXP" && s.Year == today.Year);
-            if (seq is null)
-            {
-                seq = new ConstructionSequence { Key = "EXP", Year = today.Year, CreatedBy = by };
-                await _uow.ConstructionSequences.AddAsync(seq);
-            }
-            seq.LastNumber++;
-            return $"EXP-{today.Year}-{seq.LastNumber:0000}";
-        }
+        private Task<string> NextNumberAsync(DateTime today, string? by) => ConstructionPosting.NextNumberAsync(_uow, "EXP", today, by);
 
         public async Task<List<SiteExpenseListItemDto>> ListAsync(int? projectId = null, SiteExpenseStatus? status = null, DateTime? from = null,
             DateTime? to = null, string? term = null)
@@ -316,7 +295,7 @@ namespace Erp.Modules.Construction.Services
                 Narrate($"Site expense {expense.Number}, project {projectCode}" + (expense.Notes is null ? "" : $": {expense.Notes}")), debits);
         }
 
-        private static string Narrate(string text) => text.Length <= 250 ? text : text[..247] + "...";
+        private static string Narrate(string text) => ConstructionPosting.Narrate(text);
 
         private async Task SendAsync(SiteExpense expense)
         {
@@ -326,18 +305,7 @@ namespace Erp.Modules.Construction.Services
             var heads = await _uow.ExpenseHeads.Query().AsNoTracking().Where(h => ids.Contains(h.Id)).ToDictionaryAsync(h => h.Id);
             foreach (var h in heads.Values.Where(h => string.IsNullOrWhiteSpace(h.AccountCode)))
                 throw new ConstructionDomainException($"The expense head {h.Name} has no account. Set it under expense heads.");
-            try
-            {
-                await _accounting.CreateDraftJournalAsync(BuildJournal(expense, project.Code, heads));
-            }
-            catch (AccountingRejectedException ex) when (ex.Message.Contains("permission", StringComparison.OrdinalIgnoreCase))
-            {
-                throw new ConstructionDomainException("Posting sends a journal to Accounting, so it also needs the Accounting permission to create vouchers. Ask an administrator, or leave it as a draft for someone who has it.");
-            }
-            catch (AccountingRejectedException ex)
-            {
-                throw new ConstructionDomainException($"Accounting refused the entry: {ex.Message}");
-            }
+            await ConstructionPosting.SendAsync(_accounting, BuildJournal(expense, project.Code, heads));
         }
 
         public async Task CancelAsync(int id, string reason)
@@ -351,12 +319,7 @@ namespace Erp.Modules.Construction.Services
         public async Task ReverseAsync(int id, string reason)
         {
             Require(ConstructionPermissions.ExpensePost);
-            if (_accounting is not null
-                && (await _accounting.FindAsync(Module, new[] { Key(id) })).TryGetValue(Key(id), out var voucher)
-                && voucher.Status != "Reversed")
-                throw new ConstructionDomainException(voucher.Status == "Posted"
-                    ? $"Accounting has posted this expense (voucher {voucher.VoucherNo}). Reverse that voucher in Accounting first."
-                    : $"Accounting has a voucher for this expense that is not posted (status {voucher.Status}). Delete it in Accounting first.");
+            await ConstructionPosting.RequireNoLiveVoucherAsync(_accounting, Key(id), "expense");
             var expense = await LoadAsync(id);
             expense.MarkReversed(reason, _user.UserName);
             await InTransactionAsync(async () => { await _uow.SaveChangesAsync(); return id; });

@@ -43,6 +43,11 @@ The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The so
 
 ## Change log (newest first)
 
+### 2026-12-19 (for Construction slice 5: contractors)
+- No Accounting code changed. `ConstructionSeeder` adds an ordinary (not control) "Contractor Payable" liability account
+  under Current Liabilities; contractor bills and payments arrive as draft journals (source `Construction`, key `CTR:{id}`)
+  through `IPurchaseAccountingGateway`, with the project code as cost center on the contractor charges line.
+
 ### 2026-12-19 (for Purchase & Inventory: cost centers on purchase vouchers)
 - `PurchaseVoucherLine` (Erp.Core contract) has an optional `CostCenter`; `PurchaseAccountingGateway.CreateDraftPurchaseAsync`
   copies it to the voucher line. Construction projects' codes arrive this way and on system journals. No Accounting migration.

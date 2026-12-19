@@ -1,0 +1,34 @@
+@model List<Erp.Modules.Construction.DTOs.ContractorTransactionDto>
+@using Erp.Modules.Construction.DTOs
+@using Erp.Modules.Construction.Enums
+@{
+    Layout = "_Layout";
+    var kind = (ContractorTransactionKind?)ViewBag.Kind;
+    ViewData["Title"] = kind switch { ContractorTransactionKind.Bill => "Contractor bills", ContractorTransactionKind.Payment => "Contractor payments", _ => "Contractor bills and payments" };
+    var o = (WorkOrderFormOptions)ViewBag.Options;
+    var projectId = (int?)ViewBag.ProjectId;
+    var contractorId = (int?)ViewBag.ContractorId;
+    var status = (ContractorTransactionStatus?)ViewBag.Status;
+    var posted = Model.Where(t => t.Status == ContractorTransactionStatus.Posted).ToList();
+}
+<div class="page-header"><span class="page-icon"><i class="bi bi-receipt"></i></span><div><h1 class="page-title">@ViewData["Title"]</h1><p class="page-subtitle text-muted">
+    New bills and payments are entered from a work order.
+</p></div>
+    <div class="page-actions"><a class="btn btn-outline-primary" asp-controller="WorkOrder" asp-action="Index"><i class="bi bi-hammer"></i> Work orders</a></div>
+</div>
+<partial name="_Alerts" />
+<form method="get" class="filter-bar">
+    <div class="col-md-2"><select name="kind" class="form-select"><option value="">Bills and payments</option><option value="Bill" selected="@(kind == ContractorTransactionKind.Bill)">Bills</option><option value="Payment" selected="@(kind == ContractorTransactionKind.Payment)">Payments</option></select></div>
+    <div class="col-md-2"><select name="projectId" class="form-select"><option value="">All projects</option>@foreach (var p in o.Projects) { <option value="@p.Id" selected="@(p.Id == projectId)">@p.Code</option> }</select></div>
+    <div class="col-md-2"><select name="contractorId" class="form-select"><option value="">All contractors</option>@foreach (var c in o.Contractors) { <option value="@c.Id" selected="@(c.Id == contractorId)">@c.Name</option> }</select></div>
+    <div class="col-md-2"><select name="status" class="form-select"><option value="">Every status</option>@foreach (var s in Enum.GetValues<ContractorTransactionStatus>()) { <option value="@s" selected="@(status == s)">@s</option> }</select></div>
+    <div class="col-auto"><input type="date" name="from" value="@(((DateTime?)ViewBag.From)?.ToString("yyyy-MM-dd"))" class="form-control" title="From" /></div>
+    <div class="col-auto"><input type="date" name="to" value="@(((DateTime?)ViewBag.To)?.ToString("yyyy-MM-dd"))" class="form-control" title="To" /></div>
+    <div class="col-auto"><button class="btn btn-outline-secondary">Search</button></div>
+</form>
+<partial name="_EntryTable" model="Model" />
+@if (posted.Count > 0)
+{
+    <p class="text-muted small">Posted: bills @posted.Where(t => t.Kind == ContractorTransactionKind.Bill).Sum(t => t.Amount).ToString("N2"),
+        payments @posted.Where(t => t.Kind == ContractorTransactionKind.Payment).Sum(t => t.Amount).ToString("N2").</p>
+}

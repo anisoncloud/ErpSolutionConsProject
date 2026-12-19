@@ -17,6 +17,16 @@ namespace Erp.Modules.Construction.Security
         /// <summary>The list of expense heads and the Accounting account each goes to.</summary>
         public const string SetupManage = "CON.Setup.Manage";
 
-        public static readonly IReadOnlyList<string> All = new[] { ProjectView, ProjectManage, ExpenseView, ExpenseManage, ExpensePost, SetupManage };
+        /// <summary>Contractors, their work orders, bills and payments.</summary>
+        public const string ContractorView = "CON.Contractor.View";
+        /// <summary>Contractors and work orders, and draft bills and payments.</summary>
+        public const string ContractorManage = "CON.Contractor.Manage";
+        /// <summary>Posting bills and payments (sends their journals to Accounting) and reversing them.</summary>
+        public const string ContractorPost = "CON.Contractor.Post";
+
+        public static readonly IReadOnlyList<string> All = new[]
+        {
+            ProjectView, ProjectManage, ExpenseView, ExpenseManage, ExpensePost, SetupManage, ContractorView, ContractorManage, ContractorPost
+        };
     }
 }

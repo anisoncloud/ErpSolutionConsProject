@@ -9,5 +9,9 @@ namespace Erp.Modules.Construction.Repositories
         IGenericRepository<ExpenseHead> ExpenseHeads { get; }
         IGenericRepository<SiteExpense> SiteExpenses { get; }
         IGenericRepository<ConstructionSequence> ConstructionSequences { get; }
+        IGenericRepository<Contractor> Contractors { get; }
+        IGenericRepository<ContractorWorkOrder> ContractorWorkOrders { get; }
+        IGenericRepository<ContractorTransaction> ContractorTransactions { get; }
+        IGenericRepository<ConstructionSetting> ConstructionSettings { get; }
     }
 }

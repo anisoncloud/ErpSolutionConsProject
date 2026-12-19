@@ -1,0 +1,27 @@
+@model List<Erp.Modules.Construction.DTOs.WorkOrderDto>
+@using Erp.Modules.Construction.Enums
+<table class="table table-hover align-middle">
+    <thead><tr><th>Number</th><th>Work</th><th>Project</th><th>Contractor</th><th class="text-end">Agreed</th><th class="text-end">Billed</th><th class="text-end">Paid</th><th class="text-end">Balance</th><th class="text-end">Left to bill</th><th>Status</th></tr></thead>
+    <tbody>
+    @foreach (var w in Model)
+    {
+        <tr class="@(w.Status == WorkOrderStatus.Cancelled ? "row-muted" : "")">
+            <td class="doc-no"><a asp-controller="WorkOrder" asp-action="Details" asp-route-id="@w.Id">@w.Number</a></td>
+            <td>@w.Description @if (w.WorkArea != null) { <span class="text-muted small">(@w.WorkArea)</span> }</td>
+            <td>@w.ProjectLabel</td>
+            <td><a asp-controller="Contractor" asp-action="Details" asp-route-id="@w.ContractorId">@w.ContractorName</a></td>
+            <td class="text-end">@(w.AgreedAmount == 0 ? "-" : w.AgreedAmount.ToString("N2"))</td>
+            <td class="text-end @(w.OverAgreed ? "text-danger fw-semibold" : "")" title="@(w.OverAgreed ? "Billed more than agreed" : "")">@w.Billed.ToString("N2")</td>
+            <td class="text-end">@w.Paid.ToString("N2")</td>
+            <td class="text-end fw-semibold @(w.Balance < 0 ? "text-warning" : "")">@w.Balance.ToString("N2")</td>
+            <td class="text-end">@w.LeftToBill?.ToString("N2")</td>
+            <td><span class="badge @(w.Status switch { WorkOrderStatus.Open => "text-bg-success", WorkOrderStatus.Completed => "text-bg-secondary", _ => "text-bg-dark" })">@w.Status</span></td>
+        </tr>
+    }
+    @if (Model.Count == 0) { <tr><td colspan="10" class="empty-state"><i class="bi bi-hammer"></i>No work order.</td></tr> }
+    </tbody>
+    @if (Model.Count > 1)
+    {
+        <tfoot><tr class="fw-semibold"><td colspan="4" class="text-end">Total</td><td class="text-end">@Model.Sum(w => w.AgreedAmount).ToString("N2")</td><td class="text-end">@Model.Sum(w => w.Billed).ToString("N2")</td><td class="text-end">@Model.Sum(w => w.Paid).ToString("N2")</td><td class="text-end">@Model.Sum(w => w.Balance).ToString("N2")</td><td colspan="2"></td></tr></tfoot>
+    }
+</table>

@@ -1,0 +1,71 @@
+@model Erp.Modules.Construction.DTOs.ContractorTransactionDto
+@using Erp.Modules.Construction.DTOs
+@using Erp.Modules.Construction.Enums
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    var isEdit = Model.Id != 0;
+    var bill = Model.Kind == ContractorTransactionKind.Bill;
+    ViewData["Title"] = (isEdit ? "Edit " : "New ") + (bill ? "contractor bill" : "contractor payment") + (isEdit ? " " + Model.Number : "");
+    var o = (ContractorTransactionFormOptions)ViewBag.Options;
+    var canPost = (await Auth.AuthorizeAsync(User, Erp.Modules.Construction.Security.ConstructionPermissions.ContractorPost)).Succeeded;
+}
+<div class="page-header"><div><h1 class="page-title">@ViewData["Title"]</h1><p class="page-subtitle text-muted">
+    @(bill ? "Work done and owed to the contractor. Posting books it as a project cost." : "Money paid to the contractor. More than what is billed so far is an advance.")
+</p></div></div>
+<form method="post" asp-action="Save" class="row g-3" style="max-width:56rem">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="Kind" value="@Model.Kind" />
+    <div class="col-md-8">
+        <label class="form-label">Work order</label>
+        @if (isEdit)
+        {
+            <input type="hidden" name="WorkOrderId" value="@Model.WorkOrderId" />
+            <input class="form-control" value="@Model.WorkOrderNumber - @Model.ContractorName - @Model.WorkOrderDescription" readonly />
+        }
+        else
+        {
+            <select name="WorkOrderId" class="form-select" id="wo">
+                <option value="0">-- choose --</option>
+                @foreach (var w in o.WorkOrders)
+                {
+                    <option value="@w.Id" selected="@(w.Id == Model.WorkOrderId)" data-info="Agreed @(w.AgreedAmount == 0 ? "-" : w.AgreedAmount.ToString("N2")) · billed @w.Billed.ToString("N2") · paid @w.Paid.ToString("N2") · @(w.Balance < 0 ? "advance " + (-w.Balance).ToString("N2") : "owed " + w.Balance.ToString("N2"))">@w.ContractorName - @w.Number @w.Description (@w.ProjectLabel)</option>
+                }
+            </select>
+            <div class="form-text" id="woInfo"></div>
+        }
+    </div>
+    <div class="col-md-4"><label class="form-label">Date</label><input name="TransactionDate" type="date" value="@Model.TransactionDate.ToString("yyyy-MM-dd")" class="form-control" /></div>
+    <div class="col-md-4"><label class="form-label">Amount</label><input name="Amount" value="@(Model.Amount == 0 ? "" : Model.Amount.ToString("0.##"))" class="form-control text-end" required /></div>
+    @if (!bill)
+    {
+        <div class="col-md-4">
+            <label class="form-label">Paid from</label>
+            @if (o.CashAccounts.Count > 0)
+            {
+                <select name="PaymentAccountCode" class="form-select"><option value="">-- choose --</option>
+                    @foreach (var a in o.CashAccounts) { <option value="@a.Code" selected="@(string.Equals(a.Code, Model.PaymentAccountCode, StringComparison.OrdinalIgnoreCase))">@a.Code - @a.Name</option> }</select>
+            }
+            else { <input name="PaymentAccountCode" value="@Model.PaymentAccountCode" class="form-control" placeholder="Cash account code" /> }
+        </div>
+    }
+    <div class="col-md-4"><label class="form-label">@(bill ? "Contractor's bill no." : "Cheque / receipt no.")</label><input name="Reference" value="@Model.Reference" class="form-control" maxlength="50" /></div>
+    <div class="col-12"><label class="form-label">Notes</label><input name="Notes" value="@Model.Notes" class="form-control" maxlength="500" placeholder="@(bill ? "e.g. 2nd running bill, columns of ground floor" : "")" /></div>
+    <div class="col-12 form-actions">
+        <button class="btn btn-primary" name="post" value="false"><i class="bi bi-check2"></i> Save draft</button>
+        @if (canPost) { <button class="btn btn-success" name="post" value="true" onclick="return confirm('Save and post? The journal goes to Accounting.')"><i class="bi bi-check2-all"></i> Save and post</button> }
+        <a class="btn btn-outline-secondary" asp-action="@(isEdit ? "Details" : "Index")" asp-route-id="@(isEdit ? Model.Id : null)">Cancel</a>
+    </div>
+</form>
+@section Scripts {
+<script>
+(function () {
+    const wo = document.getElementById('wo'), info = document.getElementById('woInfo');
+    if (!wo) return;
+    const show = () => { info.textContent = wo.selectedOptions[0]?.dataset.info || ''; };
+    wo.addEventListener('change', show);
+    show();
+})();
+</script>
+}

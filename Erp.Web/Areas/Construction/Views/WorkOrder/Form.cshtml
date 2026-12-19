@@ -1,0 +1,38 @@
+@model Erp.Modules.Construction.DTOs.WorkOrderDto
+@using Erp.Modules.Construction.DTOs
+@{
+    Layout = "_Layout";
+    var isEdit = Model.Id != 0;
+    ViewData["Title"] = isEdit ? "Edit work order " + Model.Number : "New work order";
+    var o = (WorkOrderFormOptions)ViewBag.Options;
+}
+<div class="page-header"><div><h1 class="page-title">@ViewData["Title"]</h1><p class="page-subtitle text-muted">
+    The agreed amount may be left at zero for work paid as it is billed. It can be changed later for extra work.
+</p></div></div>
+<form method="post" asp-action="Save" class="row g-3" style="max-width:56rem">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <input type="hidden" name="Id" value="@Model.Id" />
+    @if (isEdit)
+    {
+        <input type="hidden" name="ProjectId" value="@Model.ProjectId" /><input type="hidden" name="ContractorId" value="@Model.ContractorId" />
+        <div class="col-md-6"><label class="form-label">Project</label><input class="form-control" value="@Model.ProjectLabel" readonly /></div>
+        <div class="col-md-6"><label class="form-label">Contractor</label><input class="form-control" value="@Model.ContractorName" readonly /></div>
+    }
+    else
+    {
+        <div class="col-md-6"><label class="form-label">Project</label>
+            <select name="ProjectId" class="form-select"><option value="0">-- choose --</option>@foreach (var p in o.Projects) { <option value="@p.Id" selected="@(p.Id == Model.ProjectId)">@p.Code - @p.Name</option> }</select></div>
+        <div class="col-md-6"><label class="form-label">Contractor</label>
+            <select name="ContractorId" class="form-select"><option value="0">-- choose --</option>@foreach (var c in o.Contractors.Where(c => c.IsActive)) { <option value="@c.Id" selected="@(c.Id == Model.ContractorId)">@c.Name@(c.Trade is null ? "" : " (" + c.Trade + ")")</option> }</select></div>
+    }
+    <div class="col-md-7"><label class="form-label">Work</label><input name="Description" value="@Model.Description" class="form-control" maxlength="200" placeholder="e.g. Rod binding, shuttering, brick work" required /></div>
+    <div class="col-md-5"><label class="form-label">Work area</label><input name="WorkArea" value="@Model.WorkArea" class="form-control" maxlength="100" placeholder="e.g. 3rd floor slab" /></div>
+    <div class="col-md-4"><label class="form-label">Agreed amount</label><input name="AgreedAmount" value="@(Model.AgreedAmount == 0 ? "" : Model.AgreedAmount.ToString("0.##"))" class="form-control text-end" /></div>
+    <div class="col-md-4"><label class="form-label">Start</label><input name="StartDate" type="date" value="@Model.StartDate.ToString("yyyy-MM-dd")" class="form-control" /></div>
+    <div class="col-md-4"><label class="form-label">Expected end</label><input name="EndDate" type="date" value="@Model.EndDate?.ToString("yyyy-MM-dd")" class="form-control" /></div>
+    <div class="col-12"><label class="form-label">Notes (terms, rate)</label><textarea name="Notes" class="form-control" rows="2" maxlength="500">@Model.Notes</textarea></div>
+    <div class="col-12 form-actions">
+        <button class="btn btn-primary"><i class="bi bi-check2"></i> Save</button>
+        <a class="btn btn-outline-secondary" asp-action="@(isEdit ? "Details" : "Index")" asp-route-id="@(isEdit ? Model.Id : null)">Cancel</a>
+    </div>
+</form>

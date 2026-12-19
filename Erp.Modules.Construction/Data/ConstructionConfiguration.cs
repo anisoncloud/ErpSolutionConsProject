@@ -9,7 +9,11 @@ namespace Erp.Modules.Construction.Data
         IEntityTypeConfiguration<ExpenseHead>,
         IEntityTypeConfiguration<SiteExpense>,
         IEntityTypeConfiguration<SiteExpenseLine>,
-        IEntityTypeConfiguration<ConstructionSequence>
+        IEntityTypeConfiguration<ConstructionSequence>,
+        IEntityTypeConfiguration<Contractor>,
+        IEntityTypeConfiguration<ContractorWorkOrder>,
+        IEntityTypeConfiguration<ContractorTransaction>,
+        IEntityTypeConfiguration<ConstructionSetting>
     {
         public const string Schema = "con";
 
@@ -83,6 +87,71 @@ namespace Erp.Modules.Construction.Data
             b.ToTable("Sequence", Schema);
             b.Property(x => x.Key).HasMaxLength(20).IsRequired();
             b.HasIndex(x => new { x.Key, x.Year }).IsUnique();
+        }
+
+        public void Configure(EntityTypeBuilder<Contractor> b)
+        {
+            b.ToTable("Contractor", Schema);
+            b.Property(x => x.Code).HasMaxLength(20).IsRequired();
+            b.Property(x => x.Name).HasMaxLength(150).IsRequired();
+            b.Property(x => x.Trade).HasMaxLength(100);
+            b.Property(x => x.Phone).HasMaxLength(30);
+            b.Property(x => x.NationalId).HasMaxLength(30);
+            b.Property(x => x.Address).HasMaxLength(300);
+            b.Property(x => x.Notes).HasMaxLength(500);
+            b.Property(x => x.CreatedBy).HasMaxLength(256);
+            b.Property(x => x.UpdatedBy).HasMaxLength(256);
+            b.HasIndex(x => x.Code).IsUnique();
+            b.HasIndex(x => x.Name);
+        }
+
+        public void Configure(EntityTypeBuilder<ContractorWorkOrder> b)
+        {
+            b.ToTable("ContractorWorkOrder", Schema, t => t.HasCheckConstraint("CK_ContractorWorkOrder_Agreed", "[AgreedAmount] >= 0"));
+            b.Property(x => x.Number).HasMaxLength(30).IsRequired();
+            b.Property(x => x.Description).HasMaxLength(200).IsRequired();
+            b.Property(x => x.WorkArea).HasMaxLength(100);
+            b.Property(x => x.Notes).HasMaxLength(500);
+            b.Property(x => x.AgreedAmount).HasPrecision(18, 2);
+            b.Property(x => x.Status).HasConversion<int>();
+            b.Property(x => x.CreatedBy).HasMaxLength(256);
+            b.Property(x => x.UpdatedBy).HasMaxLength(256);
+            b.Property(x => x.RowVersion).IsRowVersion();
+            b.HasIndex(x => x.Number).IsUnique();
+            b.HasIndex(x => x.ProjectId);
+            b.HasIndex(x => x.ContractorId);
+            b.HasOne<Project>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Contractor>().WithMany().HasForeignKey(x => x.ContractorId).OnDelete(DeleteBehavior.Restrict);
+        }
+
+        public void Configure(EntityTypeBuilder<ContractorTransaction> b)
+        {
+            b.ToTable("ContractorTransaction", Schema, t => t.HasCheckConstraint("CK_ContractorTransaction_Amount", "[Amount] > 0"));
+            b.Property(x => x.Number).HasMaxLength(30).IsRequired();
+            b.Property(x => x.Amount).HasPrecision(18, 2);
+            b.Property(x => x.PaymentAccountCode).HasMaxLength(50);
+            b.Property(x => x.Reference).HasMaxLength(50);
+            b.Property(x => x.Notes).HasMaxLength(500);
+            b.Property(x => x.PostedBy).HasMaxLength(256);
+            b.Property(x => x.CancelReason).HasMaxLength(300);
+            b.Property(x => x.ReversalReason).HasMaxLength(300);
+            b.Property(x => x.Kind).HasConversion<int>();
+            b.Property(x => x.Status).HasConversion<int>();
+            b.Property(x => x.CreatedBy).HasMaxLength(256);
+            b.Property(x => x.UpdatedBy).HasMaxLength(256);
+            b.Property(x => x.RowVersion).IsRowVersion();
+            b.HasIndex(x => x.Number).IsUnique();
+            b.HasIndex(x => new { x.WorkOrderId, x.Status });
+            b.HasOne<ContractorWorkOrder>().WithMany().HasForeignKey(x => x.WorkOrderId).OnDelete(DeleteBehavior.Restrict);
+        }
+
+        public void Configure(EntityTypeBuilder<ConstructionSetting> b)
+        {
+            b.ToTable("Setting", Schema);
+            b.Property(x => x.ContractorCostAccount).HasMaxLength(50);
+            b.Property(x => x.ContractorPayableAccount).HasMaxLength(50);
+            b.Property(x => x.CreatedBy).HasMaxLength(256);
+            b.Property(x => x.UpdatedBy).HasMaxLength(256);
         }
     }
 }

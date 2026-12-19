@@ -23,22 +23,24 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 | 2 | Direct purchase (with or without a supplier, truck count/CFT), in Purchase & Inventory | Done (migration `AddDirectPurchase` applied 2026-12-19; screens not tried in a browser) |
 | 3 | Material issue to a project (project and work area on stock issues), project cost center on vouchers | Done (migration `AddProjectToStockIssues` applied 2026-12-19; screens not tried in a browser) |
 | 4 | Site expenses: labour payment, tips, snacks, water, misc; posting settings (as expense heads) | Done (migration `AddSiteExpenses` applied 2026-12-19; screens not tried in a browser) |
-| 5 | Contractors: work orders, running bills, payments | Not started |
+| 5 | Contractors: work orders, running bills, payments | Done (migration `AddContractors` applied 2026-12-19; screens not tried in a browser) |
 | 6 | Monthly salary sheet, staff advances | Not started |
 | 7 | Reports and project dashboard (purchase summary with rates, consumption, balance, supplier dues, cost vs budget) | Not started |
-| 8 | Tests and documentation | Started: test project exists (14 tests) |
+| 8 | Tests and documentation | Started: 32 Construction tests |
 
 ## Known gaps
 - Direct purchases (slice 2): paying a supplier at the moment of a credit purchase is not on the purchase itself; record the
   payment as a payment voucher in Accounting. No product price
   history or supplier last-price is updated from direct purchases; the rates are read from the purchase lines (slice 7 reports).
-- Site expenses: posting needs the Accounting permission `Accounting.Voucher.Create` as well (the journal is created as the
-  user who posts). Only paid-at-once expenses: there is no "payable to the labour sardar" or advance to labour yet. An expense's
+- Site expenses and contractor bills and payments: posting needs the Accounting permission `Accounting.Voucher.Create` as
+  well (the journal is created as the user who posts). Only paid-at-once expenses: there is no "payable to the labour sardar" or advance to labour yet. An expense's
   journal is not changed if its heads' accounts change after it was sent. No attachment (photo of the memo) on an expense.
 - `IEmployeeLookup` (HRM employees for the salary sheet) arrives with slice 6.
-- The seeder adds a "Project Costs" expense group and a "Staff Advances" asset account to the chart, but **no "Contractor
-  Payable" account**: a second payable control account would stop Purchase from creating suppliers (SupplierPartyService
-  picks the only one). Slice 5 decides how contractors are owed (supplier parties under Accounts Payable, or a plain liability).
+- Contractors are not Accounting parties: "Contractor Payable" is one ordinary liability account (a second payable control
+  account would stop Purchase from creating suppliers), so Accounting shows the total owed to all contractors and the balance
+  per contractor and per work order is only in Construction (statement and work order pages). No retention / security money
+  deduction or tax (AIT) deduction on contractor bills; no measurement book (quantity × rate) on a bill, only the amount.
+  Payments are against one work order each (an advance to a contractor in general is entered on one of their work orders).
 - The project form does not send its row version, so two people editing the same project at once: the last save wins.
 - A project cannot be deleted (only deactivated or completed). Its site store is not deactivated with it.
 - Only `Admin` gets the `CON.*` permissions (through `PermissionCatalog.AdminDefaults`); there is no standard "Site manager" role yet.
@@ -47,6 +49,30 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 - Tests run on the EF in-memory database: no transactions, unique indexes or row versions, and searches are case-sensitive there.
 
 ## Change log (newest first)
+
+### 2026-12-19 (slice 5: contractors)
+- **Contractor** (`con.Contractor`, code `CTR-00001`): name, trade, phone, national ID, address, notes, active. Screen with
+  billed / paid / balance per contractor; the details page is the contractor's statement (work orders and a ledger of posted
+  bills and payments with running balance).
+- **Work order** (`con.ContractorWorkOrder`, `WO-2026-0001`): project, contractor, work, work area, agreed amount (zero when
+  paid as billed; editable for extra work), dates, notes. Open → Completed (payments still allowed, no new bills) → reopen;
+  Cancelled only while it has no draft or posted entry. Shows agreed, billed, paid, owed (or advance) and left to bill, and
+  flags bills over the agreed amount. New work orders need an open project and an active contractor.
+- **Bills and payments** (`con.ContractorTransaction`, kind Bill `CB-…` / Payment `CP-…`): date, amount, reference (bill or
+  cheque no.), payments' cash or bank account. Draft → Posted / Cancelled / Reversed, as site expenses. Posting sends a draft
+  journal (key `CTR:{id}`): bill Dr contractor charges with the project code as cost center / Cr contractor payable; payment
+  Dr contractor payable / Cr cash or bank. Paying more than billed is an advance (negative balance).
+- **Construction settings** (`con.Setting`, one row): the contractor charges and contractor payable accounts. The seeder adds
+  an ordinary "Contractor Payable" liability account under Current Liabilities and points the settings at it and at
+  "Contractor Charges", only while there are no settings.
+- Shared `Services/ConstructionPosting.cs` (numbers, transactions, sending journals, the reversal check), now also used by
+  site expenses. Permissions `CON.Contractor.View/Manage/Post`.
+- Screens: Contractors, Work orders, Bills and payments, Settings (sidebar); the project page links to its work orders and
+  "New work order".
+- Migration `AddContractors` (tables `con.Contractor`, `con.ContractorWorkOrder`, `con.ContractorTransaction`, `con.Setting`),
+  applied to the local database 2026-12-19.
+- Tests: `ContractorServiceTests` (9) and contractor accounts and settings in the seeder test; `FakeAccounting` shared.
+  32 Construction tests pass; all suites pass. No Accounting or Purchase & Inventory code changed.
 
 ### 2026-12-19 (slice 4: site expenses)
 - **Expense heads** (`con.ExpenseHead`): name, Accounting expense account, description, in use. This is the "posting

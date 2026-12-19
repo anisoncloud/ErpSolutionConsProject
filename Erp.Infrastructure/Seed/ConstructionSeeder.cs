@@ -19,6 +19,8 @@ namespace Erp.Infrastructure.Seed
     /// <item>a "Project Costs" expense group with one account per kind of site cost, and a "Staff Advances" asset account,
     /// only once the chart has its root accounts. No payable control account is added: a second one would stop Purchase
     /// from creating suppliers (see SupplierPartyService).</item>
+    /// <item>an ordinary (not control) "Contractor Payable" liability account under Current Liabilities, and Construction's
+    /// settings pointing contractor bills at it and at "Contractor Charges", only while there are no settings.</item>
     /// <item>the usual site expense heads (labour payment, tips, tea and snacks, ...) mapped to those accounts, only while
     /// there are no heads at all and the accounts exist.</item>
     /// </list>
@@ -28,6 +30,8 @@ namespace Erp.Infrastructure.Seed
         public const string RootCategoryCode = "CONSTRUCTION";
         public const string ProjectCostGroup = "Project Costs";
         public const string StaffAdvanceAccount = "Staff Advances";
+        /// <summary>An ordinary liability account (not a control account): Purchase needs the only payable control account.</summary>
+        public const string ContractorPayableAccount = "Contractor Payable";
 
         /// <summary>The accounts of the "Project Costs" group, in order. Later slices map their posting settings to these names.</summary>
         public static readonly string[] ProjectCostAccounts =
@@ -43,6 +47,29 @@ namespace Erp.Infrastructure.Seed
             await SeedCatalogAsync(db);
             await SeedAccountsAsync(db);
             await SeedExpenseHeadsAsync(db);
+            await SeedSettingsAsync(db);
+        }
+
+        private static async Task SeedSettingsAsync(AppDbContext db)
+        {
+            if (await db.Set<ConstructionSetting>().AnyAsync()) return;
+            var accounts = await db.Set<Account>().Where(a => !a.IsDeleted).ToListAsync();
+            var cost = accounts.FirstOrDefault(a => !a.IsGroup && a.AccountType == AccountType.Expense && a.Name == "Contractor Charges");
+            var payable = accounts.FirstOrDefault(a => !a.IsGroup && a.AccountType == AccountType.Liability && a.Name == ContractorPayableAccount);
+            if (payable is null)
+            {
+                var parent = accounts.FirstOrDefault(a => a.AccountType == AccountType.Liability && a.IsGroup && a.Name == "Current Liabilities")
+                             ?? accounts.FirstOrDefault(a => a.ParentId == null && a.AccountType == AccountType.Liability && a.IsGroup);
+                if (parent is null) return;   // no chart yet
+                payable = Account.CreateChild(parent, NextCode(parent, accounts), ContractorPayableAccount, isGroup: false);
+                db.Set<Account>().Add(payable);
+            }
+            if (cost is null) { await db.SaveChangesAsync(); return; }   // the payable account is kept; settings wait for the cost account
+            db.Set<ConstructionSetting>().Add(new ConstructionSetting
+            {
+                ContractorCostAccount = cost.Code, ContractorPayableAccount = payable.Code, CreatedBy = "seed"
+            });
+            await db.SaveChangesAsync();
         }
 
         /// <summary>Head name, the "Project Costs" account it goes to, description.</summary>
