@@ -58,6 +58,10 @@ Users, roles and security for the whole ERP. Built in steps agreed with the owne
 
 ## Change log (newest first)
 
+### 2026-12-19 (Construction slice 8)
+- Two standard roles for Construction: "Site Engineer" and "Project Manager" (`Erp.Infrastructure/Security/StandardRoles.cs`),
+  seeded on start-up when missing. Test assertions in `UserAdministrationTests`.
+
 ### 2026-12-10 (steps 1-3, branch `user-management`)
 - **Core:** `AdminPermissions`, `SecurityEvent` and `SecurityEventTypes`. New `ApplicationUser.MustChangePassword` and `LastSignInAt`. New `ApplicationRole.IsSystem`.
 - **Infrastructure:**

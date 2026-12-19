@@ -1,4 +1,4 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using Erp.Core.Identity;
 using Erp.Core.Security;
 using Erp.Infrastructure.Data;
@@ -122,6 +122,13 @@ namespace Erp.Infrastructure.Tests
             Assert.DoesNotContain(SalesPermissions.SelfApprove, admin);
             Assert.Contains(AdminPermissions.UserManage, admin);
             Assert.DoesNotContain(StandardRoles.Find("Auditor")!.Permissions, p => !p.EndsWith(".View"));
+            // Construction: the engineer enters and cannot post; the project manager posts, which needs Accounting's Voucher.Create.
+            var engineer = StandardRoles.Find("Site Engineer")!.Permissions;
+            Assert.Contains(Erp.Modules.Construction.Security.ConstructionPermissions.ExpenseManage, engineer);
+            Assert.DoesNotContain(engineer, p => p.EndsWith(".Post", StringComparison.Ordinal));
+            var manager = StandardRoles.Find("Project Manager")!.Permissions;
+            Assert.Contains(Erp.Modules.Construction.Security.ConstructionPermissions.SalaryPost, manager);
+            Assert.Contains(AccountingPermissions.VoucherCreate, manager);
         }
 
         // ------------------------------------------------------------------------------ seeder

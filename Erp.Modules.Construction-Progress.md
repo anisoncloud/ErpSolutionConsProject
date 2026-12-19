@@ -26,7 +26,7 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 | 5 | Contractors: work orders, running bills, payments | Done (migration `AddContractors` applied 2026-12-19; screens not tried in a browser) |
 | 6 | Monthly salary sheet, staff advances | Done (migration `AddSalarySheets` applied 2026-12-19; screens not tried in a browser) |
 | 7 | Reports and project dashboard (purchase summary with rates, consumption, balance, supplier dues, cost vs budget) | Done (no migration; screens not tried in a browser) |
-| 8 | Tests and documentation | Started: 45 Construction tests |
+| 8 | Tests and documentation | Done: 46 Construction tests incl. an end-to-end test on real Accounting; standard roles; user guide `Erp.Modules.Construction-UserGuide.md` |
 
 ## Known gaps
 - Reports (slice 7): supplier dues are not per project (suppliers are Accounting parties; the reports link to Accounting's
@@ -51,12 +51,26 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
   Payments are against one work order each (an advance to a contractor in general is entered on one of their work orders).
 - The project form does not send its row version, so two people editing the same project at once: the last save wins.
 - A project cannot be deleted (only deactivated or completed). Its site store is not deactivated with it.
-- Only `Admin` gets the `CON.*` permissions (through `PermissionCatalog.AdminDefaults`); there is no standard "Site manager" role yet.
+- Standard roles "Site Engineer" and "Project Manager" are seeded only when missing (or empty); an existing role of the same
+  name keeps its permissions. Roles are not limited to particular projects: a user with the role sees and enters for every project.
+- No screen has been tried in a browser yet, and the seeder has not been run against the local database.
 - Seeded materials keep one stock unit each (cement in bags, sand and stone in CFT, rod in ton). There is no unit conversion
   (e.g. trucks to CFT, kg to ton); slice 2 records the truck count beside the CFT instead.
 - Tests run on the EF in-memory database: no transactions, unique indexes or row versions, and searches are case-sensitive there.
 
 ## Change log (newest first)
+
+### 2026-12-19 (slice 8: tests and documentation)
+- `Erp.Modules.Construction.Tests/EndToEndTests.cs`: the whole flow on the real seeder, Purchase & Inventory and Accounting
+  services (cash purchase of cement and bulbs, issue of 40 bags, tea expense, contractor bill and payment, staff advance and
+  a two-person salary sheet with an advance cut). Checks the project cost (173,300), the purchase summary, the store balance
+  (60 bags left), that all 7 draft journals balance, and that the lines under cost center `P1` add up to the project cost.
+- Standard roles (`Erp.Infrastructure/Security/StandardRoles.cs`): "Site Engineer" (enters Construction drafts, material
+  issues and site purchases; cannot post) and "Project Manager" (also projects, setup, posting, and Accounting's
+  `Voucher.Create`, which posting needs). Assertions added to `UserAdministrationTests`.
+- User guide `Erp.Modules.Construction-UserGuide.md`: setup, a new site, daily entries, the monthly salary sheet,
+  mistakes, reports, roles, what is not covered.
+- 46 Construction tests; all suites pass. No migration.
 
 ### 2026-12-19 (slice 7: reports and project dashboard)
 - New contract `Erp.Core/Contracts/Inventory/ProjectMaterialContracts.cs`: `IProjectMaterialReport` with purchase lines
