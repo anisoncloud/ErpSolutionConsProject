@@ -71,6 +71,7 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 - Migration `AddSiteExpenses` (tables `con.ExpenseHead`, `con.SiteExpense`, `con.SiteExpenseLine`, `con.Sequence`), applied to the local database 2026-12-19.
 - Tests: `SiteExpenseServiceTests` (9, with a fake Accounting gateway) and expense heads in the seeder test. 23 Construction
   tests pass; all suites pass. No Purchase & Inventory or Accounting code changed.
+- Commit `0f200e4` (branch `construction-module`).
 
 ### 2026-12-19 (slice 3: material issues to projects, cost centers)
 - Stock issues carry a project and a work area ("3rd floor slab"). A project's issue comes from its site store, an issue from a
