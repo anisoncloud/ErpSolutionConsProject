@@ -73,3 +73,4 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
   store, reuse of an existing store warehouse, permission, lookup, search; seeder idempotence, accounts, materials).
   `Erp.Infrastructure.Tests` permission catalog test now includes Construction. All suites pass (Accounting 242,
   Construction 14, Purchase & Inventory 121, Sales 118, Infrastructure 13).
+- Commit `168a745` (branch `construction-module`).
