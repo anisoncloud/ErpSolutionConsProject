@@ -75,6 +75,7 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
   applied to the local database 2026-12-19.
 - Tests: `SalaryServiceTests` (9, with fake HRM employees and Accounting) and salary settings in the seeder test. 41
   Construction tests pass; all suites pass.
+- Commit `9547553` (branch `construction-module`).
 
 ### 2026-12-19 (slice 5: contractors)
 - **Contractor** (`con.Contractor`, code `CTR-00001`): name, trade, phone, national ID, address, notes, active. Screen with
