@@ -71,6 +71,7 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 - User guide `Erp.Modules.Construction-UserGuide.md`: setup, a new site, daily entries, the monthly salary sheet,
   mistakes, reports, roles, what is not covered.
 - 46 Construction tests; all suites pass. No migration.
+- Commit `6cf121d` (branch `construction-module`).
 
 ### 2026-12-19 (slice 7: reports and project dashboard)
 - New contract `Erp.Core/Contracts/Inventory/ProjectMaterialContracts.cs`: `IProjectMaterialReport` with purchase lines
