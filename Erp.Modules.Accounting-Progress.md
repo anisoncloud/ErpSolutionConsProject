@@ -46,6 +46,7 @@ The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The so
 ### 2026-12-19 (for Purchase & Inventory: cost centers on purchase vouchers)
 - `PurchaseVoucherLine` (Erp.Core contract) has an optional `CostCenter`; `PurchaseAccountingGateway.CreateDraftPurchaseAsync`
   copies it to the voucher line. Construction projects' codes arrive this way and on system journals. No Accounting migration.
+- Commit `cbf8448` (branch `construction-module`).
 
 ### 2026-12-19 (for Purchase & Inventory direct purchases)
 - `IPurchaseAccountingGateway.ListCashAccountsAsync` (Erp.Core contract) and its implementation in `PurchaseAccountingGateway`:

@@ -57,6 +57,7 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 - Decision: goods receipts get no project column; their project is the one whose site store they went into.
 - Migration `AddProjectToStockIssues` (columns `ProjectId`, `WorkArea` on `pi.StockIssue`; fills `ProjectId` of earlier issues
   taken from a site store), applied to the local database 2026-12-19. Details in `Erp.Modules.PurchaseInventory-Progress.md`.
+- Commit `cbf8448` (branch `construction-module`).
 
 ### 2026-12-19 (slice 2: direct purchases, in Purchase & Inventory)
 - Direct purchase (`DP-2026-0001`): goods bought and received in one step, for a project or not. From a supplier in the

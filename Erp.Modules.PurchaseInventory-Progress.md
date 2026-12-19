@@ -64,6 +64,7 @@ Same working rules as Accounting: update this file after every step (what was do
   applied to the local database 2026-12-19.
 - Tests: `ProjectIssueTests` (4) and a cost center test in `AccountingIntegrationTests`; shared `FakeProjects`. 137 PI tests
   pass; all suites pass.
+- Commit `cbf8448` (branch `construction-module`).
 
 ### 2026-12-19 (for Construction slice 2: direct purchases)
 - New document **direct purchase** (`Entities/DirectPurchase.cs`, `Data/DirectPurchaseConfiguration.cs`, tables
