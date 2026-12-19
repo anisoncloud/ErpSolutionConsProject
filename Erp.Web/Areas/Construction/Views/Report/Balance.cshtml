@@ -1,0 +1,35 @@
+@model IReadOnlyList<Erp.Core.Contracts.Inventory.MaterialBalanceRow>
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Site store balance";
+    ViewData["ProjectRequired"] = true;
+    var hasProject = ViewBag.ProjectId != null;
+}
+<div class="page-header"><div><h1 class="page-title">Site store balance</h1><p class="page-subtitle text-muted">
+    Opening + received − used ± other (adjustments) = what is left in the project's site store. Quantities are in each material's unit.
+</p></div></div>
+<partial name="_Nav" />
+<partial name="_Filter" view-data="ViewData" />
+@if (!hasProject) { <div class="alert alert-light border">Choose a project.</div> }
+else
+{
+    <table class="table table-hover align-middle">
+        <thead><tr><th>Material</th><th>Unit</th><th class="text-end">Opening</th><th class="text-end">Received</th><th class="text-end">Used</th><th class="text-end">Other</th><th class="text-end">Left</th><th class="text-end">Value left</th></tr></thead>
+        <tbody>
+        @foreach (var r in Model)
+        {
+            <tr>
+                <td>@r.ProductCode - @r.ProductName</td><td>@r.Unit</td>
+                <td class="text-end">@r.Opening.ToString("N2")</td>
+                <td class="text-end">@r.Received.ToString("N2")</td>
+                <td class="text-end">@r.Issued.ToString("N2")</td>
+                <td class="text-end">@(r.Other == 0 ? "" : r.Other.ToString("N2"))</td>
+                <td class="text-end fw-semibold">@r.Closing.ToString("N2")</td>
+                <td class="text-end">@r.ClosingValue.ToString("N2")</td>
+            </tr>
+        }
+        @if (Model.Count == 0) { <tr><td colspan="8" class="empty-state">Nothing in this store in the period.</td></tr> }
+        </tbody>
+        @if (Model.Count > 0) { <tfoot><tr class="fw-semibold"><td colspan="7" class="text-end">Total value left</td><td class="text-end">@Model.Sum(r => r.ClosingValue).ToString("N2")</td></tr></tfoot> }
+    </table>
+}

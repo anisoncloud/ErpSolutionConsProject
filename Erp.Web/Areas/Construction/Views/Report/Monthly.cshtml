@@ -1,0 +1,26 @@
+@model Erp.Modules.Construction.DTOs.CostByMonthReport
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Cost by month";
+}
+<div class="page-header"><div><h1 class="page-title">Cost by month</h1><p class="page-subtitle text-muted">
+    Each kind of cost per month (up to 36 months), with site expenses split by head. Salaries count in the month they are for.
+</p></div></div>
+<partial name="_Nav" />
+<partial name="_Filter" view-data="ViewData" />
+<div class="table-responsive">
+<table class="table table-sm table-hover align-middle">
+    <thead><tr><th>Cost</th>@foreach (var m in Model.Months) { <th class="text-end">@DateTime.ParseExact(m, "yyyy-MM", null).ToString("MMM yy")</th> }<th class="text-end">Total</th></tr></thead>
+    <tbody>
+    @foreach (var r in Model.Rows)
+    {
+        <tr class="@(r.Detail ? "text-muted small" : "")">
+            <td class="@(r.Detail ? "ps-4" : "")">@r.Name</td>
+            @foreach (var m in Model.Months) { var v = r.Months.GetValueOrDefault(m); <td class="text-end">@(v == 0 ? "" : v.ToString("N0"))</td> }
+            <td class="text-end fw-semibold">@r.Total.ToString("N0")</td>
+        </tr>
+    }
+    </tbody>
+    <tfoot><tr class="fw-semibold"><td>Total</td>@foreach (var m in Model.Months) { <td class="text-end">@Model.MonthTotal(m).ToString("N0")</td> }<td class="text-end">@Model.Rows.Where(r => !r.Detail).Sum(r => r.Total).ToString("N0")</td></tr></tfoot>
+</table>
+</div>

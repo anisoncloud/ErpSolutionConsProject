@@ -50,6 +50,42 @@
         <a class="btn btn-outline-primary btn-sm" asp-controller="SalarySheet" asp-action="Create" asp-route-projectId="@Model.Id"><i class="bi bi-plus-lg"></i> New salary sheet</a>
     }
 </div>
-<div class="alert alert-light border py-2" style="max-width:56rem">
-    The cost summary of this project will appear here as those screens are added.
-</div>
+@if (ViewBag.Cost is Erp.Modules.Construction.DTOs.ProjectCostDto cost)
+{
+    <div class="section-title mt-4"><i class="bi bi-graph-up"></i> Cost so far
+        <a class="small ms-2" asp-controller="Report" asp-action="Monthly" asp-route-projectId="@Model.Id">by month</a>
+        <a class="small ms-2" asp-controller="Report" asp-action="Purchases" asp-route-projectId="@Model.Id">materials bought</a>
+        <a class="small ms-2" asp-controller="Report" asp-action="Consumption" asp-route-projectId="@Model.Id">materials used</a>
+        <a class="small ms-2" asp-controller="Report" asp-action="Balance" asp-route-projectId="@Model.Id">site store balance</a>
+    </div>
+    <div class="row g-3" style="max-width:72rem">
+        <div class="col-md-6">
+            <table class="table table-sm align-middle">
+                <tbody>
+                    <tr><td>Materials used</td><td class="text-end">@cost.MaterialConsumed.ToString("N2")</td></tr>
+                    <tr><td>Bought, not stocked</td><td class="text-end">@cost.NotStocked.ToString("N2")</td></tr>
+                    <tr><td>Site expenses</td><td class="text-end">@cost.SiteExpenses.ToString("N2")</td></tr>
+                    @foreach (var h in cost.ExpensesByHead) { <tr class="text-muted small"><td class="ps-4">@h.Name</td><td class="text-end">@h.Amount.ToString("N2")</td></tr> }
+                    <tr><td>Contractor bills</td><td class="text-end">@cost.ContractorBills.ToString("N2")</td></tr>
+                    <tr><td>Salaries</td><td class="text-end">@cost.Salaries.ToString("N2")</td></tr>
+                </tbody>
+                <tfoot><tr class="fw-semibold"><td>Total cost</td><td class="text-end">@cost.Total.ToString("N2")</td></tr></tfoot>
+            </table>
+        </div>
+        <div class="col-md-6">
+            <table class="table table-sm align-middle">
+                <tbody>
+                    @if (cost.Budget > 0)
+                    {
+                        <tr><td>Budget</td><td class="text-end">@cost.Budget.ToString("N2")</td></tr>
+                        <tr class="@(cost.BudgetLeft < 0 ? "text-danger fw-semibold" : "")"><td>Budget used / left</td><td class="text-end">@cost.BudgetUsedPercent?.ToString("0.#")% / @cost.BudgetLeft?.ToString("N2")</td></tr>
+                        <tr><td colspan="2"><div class="progress" style="height:.5rem"><div class="progress-bar @(cost.BudgetUsedPercent > 100 ? "bg-danger" : "")" style="width:@(Math.Min(cost.BudgetUsedPercent ?? 0, 100).ToString(System.Globalization.CultureInfo.InvariantCulture))%"></div></div></td></tr>
+                    }
+                    <tr><td>Stocked materials bought</td><td class="text-end">@cost.MaterialsBought.ToString("N2")</td></tr>
+                    <tr><td>Materials in the site store now</td><td class="text-end">@cost.MaterialsInStore.ToString("N2")</td></tr>
+                    <tr><td>@(cost.OwedToContractors < 0 ? "Advance with contractors" : "Owed to contractors")</td><td class="text-end">@Math.Abs(cost.OwedToContractors).ToString("N2")</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

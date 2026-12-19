@@ -1,0 +1,65 @@
+@model Erp.Modules.Construction.DTOs.MaterialPurchaseReport
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Material purchases";
+    ViewData["WithTerm"] = true;
+    ViewData["WithDetail"] = true;
+    var detail = (bool)ViewBag.Detail;
+}
+<div class="page-header"><div><h1 class="page-title">Material purchases</h1><p class="page-subtitle text-muted">
+    How much of each material was bought, for how much, and at which rates: direct purchases for the projects and goods received into their site stores.
+</p></div></div>
+<partial name="_Nav" />
+<partial name="_Filter" view-data="ViewData" />
+<table class="table table-hover align-middle">
+    <thead><tr><th>Material</th><th class="text-end">Quantity</th><th class="text-end">Trucks</th><th class="text-end">Amount</th><th class="text-end">Average rate</th><th class="text-end">Lowest</th><th class="text-end">Highest</th><th class="text-end">From suppliers</th><th class="text-end">From shops (cash)</th><th class="text-end">Purchases</th></tr></thead>
+    <tbody>
+    @foreach (var r in Model.Summary)
+    {
+        <tr>
+            <td>@r.ProductCode - @r.ProductName @if (!r.IsStocked) { <span class="badge text-bg-light border">not stocked</span> }</td>
+            <td class="text-end fw-semibold">@r.Quantity.ToString("N2") @r.Unit</td>
+            <td class="text-end">@(r.Trucks == 0 ? "" : r.Trucks.ToString("0.##"))</td>
+            <td class="text-end">@r.Amount.ToString("N2")</td>
+            <td class="text-end fw-semibold">@r.AverageRate.ToString("N2")@(r.Unit is null ? "" : " / " + r.Unit)</td>
+            <td class="text-end">@r.MinRate.ToString("N2")</td>
+            <td class="text-end">@r.MaxRate.ToString("N2")</td>
+            <td class="text-end">@(r.FromSuppliers == 0 ? "" : r.FromSuppliers.ToString("N2"))</td>
+            <td class="text-end">@(r.FromShops == 0 ? "" : r.FromShops.ToString("N2"))</td>
+            <td class="text-end">@r.Purchases</td>
+        </tr>
+    }
+    @if (Model.Summary.Count == 0) { <tr><td colspan="10" class="empty-state">No purchase in this period.</td></tr> }
+    </tbody>
+    @if (Model.Summary.Count > 0)
+    {
+        <tfoot><tr class="fw-semibold"><td colspan="3" class="text-end">Total</td><td class="text-end">@Model.Summary.Sum(r => r.Amount).ToString("N2")</td><td colspan="3"></td>
+            <td class="text-end">@Model.Summary.Sum(r => r.FromSuppliers).ToString("N2")</td><td class="text-end">@Model.Summary.Sum(r => r.FromShops).ToString("N2")</td><td></td></tr></tfoot>
+    }
+</table>
+@if (detail && Model.Lines.Count > 0)
+{
+    <div class="section-title"><i class="bi bi-list-ul"></i> Every purchase line</div>
+    <table class="table table-sm align-middle">
+        <thead><tr><th>Date</th><th>Document</th><th>Bought from</th><th>Material</th><th class="text-end">Quantity</th><th class="text-end">Rate</th><th class="text-end">Amount</th><th class="text-end">Trucks</th><th>Vehicle</th><th>Challan</th></tr></thead>
+        <tbody>
+        @foreach (var l in Model.Lines)
+        {
+            <tr>
+                <td class="muted-date">@l.Date.ToString("dd MMM yyyy")</td>
+                <td class="doc-no">
+                    @if (l.Source == "Direct purchase") { <a asp-area="PurchaseInventory" asp-controller="DirectPurchase" asp-action="Details" asp-route-id="@l.DocumentId">@l.Number</a> }
+                    else { <a asp-area="PurchaseInventory" asp-controller="Receipt" asp-action="Details" asp-route-id="@l.DocumentId">@l.Number</a> }
+                </td>
+                <td>@l.Seller</td>
+                <td>@l.ProductCode - @l.ProductName</td>
+                <td class="text-end">@l.Quantity.ToString("N2") @l.Unit</td>
+                <td class="text-end">@l.Rate.ToString("N2")</td>
+                <td class="text-end">@l.Amount.ToString("N2")</td>
+                <td class="text-end">@l.Trucks?.ToString("0.##")</td>
+                <td>@l.VehicleNo</td><td>@l.ChallanNo</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+}

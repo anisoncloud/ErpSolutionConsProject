@@ -13,7 +13,12 @@ namespace Erp.Web.Areas.Construction.Controllers
     public class ProjectController : Controller
     {
         private readonly IProjectService _projects;
-        public ProjectController(IProjectService projects) => _projects = projects;
+        private readonly IProjectReportService _reports;
+        public ProjectController(IProjectService projects, IProjectReportService reports)
+        {
+            _projects = projects;
+            _reports = reports;
+        }
 
         [HttpGet]
         public async Task<IActionResult> Index(string? term, ProjectStatus? status, bool inactive = false)
@@ -28,7 +33,9 @@ namespace Erp.Web.Areas.Construction.Controllers
         public async Task<IActionResult> Details(int id)
         {
             var project = await _projects.GetAsync(id);
-            return project is null ? NotFound() : View(project);
+            if (project is null) return NotFound();
+            ViewBag.Cost = await _reports.ProjectCostAsync(id);
+            return View(project);
         }
 
         [HttpGet, Authorize(Policy = ConstructionPermissions.ProjectManage)]

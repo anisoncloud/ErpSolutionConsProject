@@ -25,10 +25,15 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 | 4 | Site expenses: labour payment, tips, snacks, water, misc; posting settings (as expense heads) | Done (migration `AddSiteExpenses` applied 2026-12-19; screens not tried in a browser) |
 | 5 | Contractors: work orders, running bills, payments | Done (migration `AddContractors` applied 2026-12-19; screens not tried in a browser) |
 | 6 | Monthly salary sheet, staff advances | Done (migration `AddSalarySheets` applied 2026-12-19; screens not tried in a browser) |
-| 7 | Reports and project dashboard (purchase summary with rates, consumption, balance, supplier dues, cost vs budget) | Not started |
-| 8 | Tests and documentation | Started: 41 Construction tests |
+| 7 | Reports and project dashboard (purchase summary with rates, consumption, balance, supplier dues, cost vs budget) | Done (no migration; screens not tried in a browser) |
+| 8 | Tests and documentation | Started: 45 Construction tests |
 
 ## Known gaps
+- Reports (slice 7): supplier dues are not per project (suppliers are Accounting parties; the reports link to Accounting's
+  supplier aging). Goods receipts count for a project only when received into its site store. Cost is by document date;
+  salaries by the month they are for. A product bought in two units would show mixed quantities (one stock unit per product
+  is assumed). The material purchase report reads lines in memory: fine for a site's volume, not tuned for very large data.
+  No export to Excel or PDF (the pages print).
 - Direct purchases (slice 2): paying a supplier at the moment of a credit purchase is not on the purchase itself; record the
   payment as a payment voucher in Accounting. No product price
   history or supplier last-price is updated from direct purchases; the rates are read from the purchase lines (slice 7 reports).
@@ -52,6 +57,24 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 - Tests run on the EF in-memory database: no transactions, unique indexes or row versions, and searches are case-sensitive there.
 
 ## Change log (newest first)
+
+### 2026-12-19 (slice 7: reports and project dashboard)
+- New contract `Erp.Core/Contracts/Inventory/ProjectMaterialContracts.cs`: `IProjectMaterialReport` with purchase lines
+  (posted direct purchases for the projects or into their stores, posted goods receipts into their stores: date, seller,
+  supplier or shop, quantity, rate, amount, trucks, vehicle, challan), issue lines (posted issues of the projects, with work
+  area) and a store's balance (opening, received, issued, other, closing, value). Implemented in Purchase & Inventory
+  (`Services/ProjectMaterialReport.cs`).
+- `Services/ProjectReportService.cs` (Construction): project cost (materials used + bought not stocked + site expenses by head
+  + contractor bills + salaries, against the budget; also stocked materials bought, materials in the site store now, owed to
+  contractors), material purchase summary (quantity, trucks, amount, average / lowest / highest rate, from suppliers vs shops),
+  material used (with what was bought in the same period), site store balance, and cost by month (up to 36 months, site
+  expenses split by head).
+- Screens: Construction > Reports with tabs Project cost, Cost by month, Material purchases (with every line on request),
+  Material used, Site store balance; project / date / material filters; printable. The project page shows its cost so far,
+  budget used and left (with a bar), store value and contractor balance, with links to the reports.
+- Tests: `ProjectReportServiceTests` (4, with a fake material report and real posted expenses, contractor entries and a
+  salary sheet) and `ProjectMaterialReportTests` in Purchase & Inventory (2). 45 Construction and 139 PI tests pass; all
+  suites pass. No migration.
 
 ### 2026-12-19 (slice 6: salary sheets and staff advances)
 - `Erp.Core/Contracts/Hrm/EmployeeContracts.cs`: `IEmployeeLookup` / `EmployeeLookupDto`; implemented by

@@ -156,6 +156,9 @@ builder.Services.AddScoped<Erp.Modules.Construction.Services.IContractorService,
 // Salary sheets and staff advances; people come from HRM through IEmployeeLookup.
 builder.Services.AddScoped<Erp.Core.Contracts.Hrm.IEmployeeLookup, Erp.Modules.HRM.Services.EmployeeLookup>();
 builder.Services.AddScoped<Erp.Modules.Construction.Services.ISalaryService, Erp.Modules.Construction.Services.SalaryService>();
+// Reports: material figures from Purchase & Inventory through IProjectMaterialReport.
+builder.Services.AddScoped<Erp.Core.Contracts.Inventory.IProjectMaterialReport, Erp.Modules.PurchaseInventory.Services.ProjectMaterialReport>();
+builder.Services.AddScoped<Erp.Modules.Construction.Services.IProjectReportService, Erp.Modules.Construction.Services.ProjectReportService>();
 // CRM customers -> Accounting parties. Accounting only sees CRM through Erp.Core contracts; ICrmCustomerQuery is optional.
 builder.Services.AddSingleton(builder.Configuration.GetSection("Accounting").Get<Erp.Modules.Accounting.Services.AccountingOptions>()
                               ?? new Erp.Modules.Accounting.Services.AccountingOptions());
