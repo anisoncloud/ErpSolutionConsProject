@@ -1,0 +1,54 @@
+@model List<Erp.Modules.Construction.DTOs.ProjectListItemDto>
+@using Erp.Modules.Construction.Enums
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Projects";
+    var canManage = (await Auth.AuthorizeAsync(User, Erp.Modules.Construction.Security.ConstructionPermissions.ProjectManage)).Succeeded;
+    var status = (ProjectStatus?)ViewBag.Status;
+}
+<div class="page-header"><span class="page-icon"><i class="bi bi-buildings"></i></span><div><h1 class="page-title">Projects</h1><p class="page-subtitle text-muted">
+    Each building site is a project. Its materials are kept in its own <b>site store</b>, and every purchase, issue and expense is tagged with its code.
+</p></div>
+    @if (canManage) { <div class="page-actions"><a class="btn btn-primary" asp-action="Create"><i class="bi bi-plus-lg"></i> New project</a></div> }
+</div>
+<partial name="_Alerts" />
+<form method="get" class="filter-bar">
+    <div class="input-icon grow"><i class="bi bi-search"></i><input name="term" value="@ViewBag.Term" class="form-control" placeholder="Code, name, client or address" /></div>
+    <div class="col-md-3">
+        <select name="status" class="form-select">
+            <option value="">Every status</option>
+            @foreach (var s in Enum.GetValues<ProjectStatus>()) { <option value="@s" selected="@(status == s)">@StatusText(s)</option> }
+        </select>
+    </div>
+    <div class="col-auto form-check pt-2 ms-2">
+        <input type="checkbox" name="inactive" value="true" class="form-check-input" id="inactive" checked="@((bool)ViewBag.Inactive)" />
+        <label class="form-check-label" for="inactive">Show inactive</label>
+    </div>
+    <div class="col-auto"><button class="btn btn-outline-secondary">Search</button></div>
+</form>
+<table class="table table-hover align-middle">
+    <thead><tr><th>Code</th><th>Name</th><th>Client / owner</th><th>Address</th><th>Start</th><th>Expected end</th><th class="text-end">Budget</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var p in Model)
+    {
+        <tr class="@(p.IsActive ? "" : "row-muted")">
+            <td class="doc-no">@p.Code</td>
+            <td><a asp-action="Details" asp-route-id="@p.Id">@p.Name</a></td>
+            <td>@p.ClientName</td><td>@p.Address</td>
+            <td>@p.StartDate?.ToString("dd MMM yyyy")</td><td>@p.ExpectedEndDate?.ToString("dd MMM yyyy")</td>
+            <td class="text-end">@(p.Budget == 0 ? "" : p.Budget.ToString("N2"))</td>
+            <td><span class="badge @StatusBadge(p.Status)">@StatusText(p.Status)</span> @if (!p.IsActive) { <span class="badge text-bg-light">inactive</span> }</td>
+            <td class="text-end">@if (canManage) { <a class="btn btn-light border btn-icon-sm" asp-action="Edit" asp-route-id="@p.Id" title="Edit"><i class="bi bi-pencil"></i></a> }</td>
+        </tr>
+    }
+    @if (Model.Count == 0) { <tr><td colspan="9" class="empty-state"><i class="bi bi-buildings"></i>No project yet.</td></tr> }
+    </tbody>
+</table>
+@functions {
+    public static string StatusText(ProjectStatus s) => s == ProjectStatus.OnHold ? "On hold" : s.ToString();
+    public static string StatusBadge(ProjectStatus s) => s switch
+    {
+        ProjectStatus.Running => "text-bg-success", ProjectStatus.OnHold => "text-bg-warning", ProjectStatus.Completed => "text-bg-secondary", _ => "text-bg-primary"
+    };
+}

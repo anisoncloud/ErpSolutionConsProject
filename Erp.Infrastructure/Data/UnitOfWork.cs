@@ -20,7 +20,8 @@ using System.Text;
 
 namespace Erp.Infrastructure.Data
 {
-    public class UnitOfWork : IHrmUnitOfWork, ITpmUnitOfWork, ICrmUnitOfWork, IAccountingUnitOfWork, IPurchaseInventoryUnitOfWork, ISalesUnitOfWork, IDisposable
+    public class UnitOfWork : IHrmUnitOfWork, ITpmUnitOfWork, ICrmUnitOfWork, IAccountingUnitOfWork, IPurchaseInventoryUnitOfWork, ISalesUnitOfWork,
+        Erp.Modules.Construction.Repositories.IConstructionUnitOfWork, IDisposable
     {
         private readonly AppDbContext _context;
         private IDbContextTransaction? _transaction;
@@ -97,6 +98,9 @@ namespace Erp.Infrastructure.Data
         public IGenericRepository<Erp.Modules.PurchaseInventory.Entities.Supplier> Suppliers => _piSuppliers ??= new GenericRepository<Erp.Modules.PurchaseInventory.Entities.Supplier>(_context);
         private IGenericRepository<Erp.Modules.PurchaseInventory.Entities.PostingSettings>? _piSettings;
         public IGenericRepository<Erp.Modules.PurchaseInventory.Entities.PostingSettings> PostingSettings => _piSettings ??= new GenericRepository<Erp.Modules.PurchaseInventory.Entities.PostingSettings>(_context);
+        // ---- Construction ----
+        private IGenericRepository<Erp.Modules.Construction.Entities.Project>? _conProjects;
+        public IGenericRepository<Erp.Modules.Construction.Entities.Project> Projects => _conProjects ??= new GenericRepository<Erp.Modules.Construction.Entities.Project>(_context);
         private IGenericRepository<Erp.Modules.Sales.Entities.SalesSettings>? _salesSettings;
         private IGenericRepository<Erp.Modules.Sales.Entities.SalesSequence>? _salesSequences;
         public IGenericRepository<Erp.Modules.Sales.Entities.SalesSettings> SalesSettings => _salesSettings ??= new GenericRepository<Erp.Modules.Sales.Entities.SalesSettings>(_context);

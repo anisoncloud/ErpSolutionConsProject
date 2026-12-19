@@ -1,0 +1,37 @@
+@model Erp.Modules.Construction.DTOs.ProjectFormDto
+@using Erp.Modules.Construction.Enums
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = Model.Name;
+    var canManage = (await Auth.AuthorizeAsync(User, Erp.Modules.Construction.Security.ConstructionPermissions.ProjectManage)).Succeeded;
+    var statusText = Model.Status == ProjectStatus.OnHold ? "On hold" : Model.Status.ToString();
+}
+<div class="page-header doc-header"><div><h1 class="page-title d-flex align-items-center gap-2 flex-wrap">
+    @Model.Code - @Model.Name
+    <span class="badge text-bg-light border">@statusText</span>
+    @if (!Model.IsActive) { <span class="badge text-bg-light">inactive</span> }
+</h1></div>
+    @if (canManage) { <div class="page-actions"><a class="btn btn-outline-secondary" asp-action="Edit" asp-route-id="@Model.Id"><i class="bi bi-pencil"></i> Edit</a></div> }
+</div>
+<partial name="_Alerts" />
+<dl class="row" style="max-width:56rem">
+    <dt class="col-sm-3">Client / owner</dt><dd class="col-sm-9">@Model.ClientName</dd>
+    <dt class="col-sm-3">Site address</dt><dd class="col-sm-9">@Model.Address</dd>
+    <dt class="col-sm-3">Start / expected end</dt><dd class="col-sm-9">@Model.StartDate?.ToString("dd MMM yyyy") @(Model.ExpectedEndDate is null ? "" : " - " + Model.ExpectedEndDate.Value.ToString("dd MMM yyyy"))</dd>
+    <dt class="col-sm-3">Budget</dt><dd class="col-sm-9">@(Model.Budget == 0 ? "Not set" : Model.Budget.ToString("N2") + " BDT")</dd>
+    <dt class="col-sm-3">Cost center</dt><dd class="col-sm-9"><code>@Model.Code</code> on every voucher line of this project</dd>
+    <dt class="col-sm-3">Site store</dt>
+    <dd class="col-sm-9">
+        @if (Model.WarehouseId is int w)
+        {
+            <span>@Erp.Modules.Construction.Entities.Project.StorePrefix@Model.Code</span>
+            <a class="ms-2" asp-area="PurchaseInventory" asp-controller="Stock" asp-action="Index" asp-route-warehouseId="@w">Stock in the store</a>
+        }
+        else { <span class="text-muted">None</span> }
+    </dd>
+    <dt class="col-sm-3">Notes</dt><dd class="col-sm-9">@Model.Notes</dd>
+</dl>
+<div class="alert alert-light border py-2" style="max-width:56rem">
+    Purchases, material issues, site expenses, contractor bills, salary sheets and the cost summary of this project will appear here as those screens are added.
+</div>

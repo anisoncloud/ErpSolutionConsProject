@@ -43,6 +43,10 @@ The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The so
 
 ## Change log (newest first)
 
+### 2026-12-19 (for the Construction module: project cost accounts)
+- No Accounting code changed. `Erp.Infrastructure/Seed/ConstructionSeeder.cs` adds to an existing chart, once and only when the root accounts exist: an expense group "Project Costs" with nine posting accounts (material consumed, labour wages, labour tips, contractor charges, site staff salary, site food and water, transport, site utilities, miscellaneous) and a "Staff Advances" asset account under Current Assets (or the asset root). Codes come from `AccountCodePolicy.SuggestNext`. No control account is added, so supplier creation still finds a single payable control account.
+- Construction projects will use their code as the voucher line cost center. See `Erp.Modules.Construction-Progress.md`.
+
 ### 2026-12-10 (seeder: Accountant no longer re-granted, branch `user-management`)
 - `AccountingSeeder` no longer grants the Accountant role its permissions on every start, because that undid changes made on the new role screen (Administration > Roles). Standard roles, Accountant included, are now seeded once by `IdentitySeeder` from `Erp.Infrastructure/Security/StandardRoles.cs`: when the role is created, or when it has no permission at all. Existing databases keep the claims the Accountant role already has.
 - The new standard Accountant prepares vouchers (view, create, edit, bank reconcile, supplier invoices) but cannot approve, post, reverse, close periods or change setup. Approving and posting belong to the new **Finance Manager** role.

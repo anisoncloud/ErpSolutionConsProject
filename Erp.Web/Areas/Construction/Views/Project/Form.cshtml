@@ -1,0 +1,42 @@
+@model Erp.Modules.Construction.DTOs.ProjectFormDto
+@using Erp.Modules.Construction.Enums
+@{
+    Layout = "_Layout";
+    var isEdit = Model.Id != 0;
+    ViewData["Title"] = isEdit ? "Edit project " + Model.Code : "New project";
+}
+<div class="page-header"><div><h1 class="page-title">@ViewData["Title"]</h1></div></div>
+@if (!isEdit)
+{
+    <div class="alert alert-light border py-2">Saving creates the project's site store, a warehouse with the code <b>SITE-</b> followed by the project code. The code cannot be changed later: it is the cost center on every voucher of this project.</div>
+}
+<form method="post" asp-action="Save" class="row g-3" style="max-width:56rem">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <input type="hidden" asp-for="Id" />
+    <div class="col-md-3">
+        <label asp-for="Code" class="form-label">Code</label>
+        @if (isEdit) { <input class="form-control" value="@Model.Code" readonly /><input type="hidden" asp-for="Code" /> }
+        else { <input asp-for="Code" class="form-control" maxlength="15" placeholder="e.g. P-001" /> }
+    </div>
+    <div class="col-md-9"><label asp-for="Name" class="form-label">Name</label><input asp-for="Name" class="form-control" placeholder="e.g. Mirpur 6-storey building" /></div>
+    <div class="col-md-6"><label asp-for="ClientName" class="form-label">Client / owner</label><input asp-for="ClientName" class="form-control" /></div>
+    <div class="col-md-6"><label asp-for="Address" class="form-label">Site address</label><input asp-for="Address" class="form-control" /></div>
+    <div class="col-md-3"><label asp-for="StartDate" class="form-label">Start date</label><input asp-for="StartDate" type="date" class="form-control" /></div>
+    <div class="col-md-3"><label asp-for="ExpectedEndDate" class="form-label">Expected end</label><input asp-for="ExpectedEndDate" type="date" class="form-control" /></div>
+    <div class="col-md-3"><label asp-for="Budget" class="form-label">Budget (BDT)</label><input asp-for="Budget" class="form-control" /></div>
+    <div class="col-md-3">
+        <label asp-for="Status" class="form-label">Status</label>
+        <select asp-for="Status" class="form-select">
+            @foreach (var s in Enum.GetValues<ProjectStatus>()) { <option value="@s">@(s == ProjectStatus.OnHold ? "On hold" : s.ToString())</option> }
+        </select>
+    </div>
+    <div class="col-12"><label asp-for="Notes" class="form-label">Notes</label><textarea asp-for="Notes" class="form-control" rows="2"></textarea></div>
+    <div class="col-12 form-check ms-2">
+        <input type="checkbox" name="IsActive" value="true" class="form-check-input" id="active" checked="@Model.IsActive" />
+        <input type="hidden" name="IsActive" value="false" /><label class="form-check-label" for="active">Active</label>
+    </div>
+    <div class="col-12 form-actions">
+        <button class="btn btn-primary"><i class="bi bi-check2"></i> Save</button>
+        <a class="btn btn-outline-secondary" asp-action="@(isEdit ? "Details" : "Index")" asp-route-id="@(isEdit ? Model.Id : null)">Cancel</a>
+    </div>
+</form>

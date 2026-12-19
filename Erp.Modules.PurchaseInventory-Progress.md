@@ -44,6 +44,10 @@ Same working rules as Accounting: update this file after every step (what was do
 
 ## Change log (newest first)
 
+### 2026-12-19 (for Construction slice 1: site stores)
+- New `Services/SiteStoreService.cs`, implementing `Erp.Core/Contracts/Inventory/ISiteStoreService`: the Construction module creates each project's warehouse (`SITE-<project code>`, sales may not go below zero) or reuses an existing one with that code, and keeps its name and address in step with the project. It runs inside the caller's transaction and does not check `PI.Warehouse.Manage` (Construction checks `CON.Project.Manage`). No migration in this module. See `Erp.Modules.Construction-Progress.md`.
+- The Construction seeder adds units (BAG, CFT, SFT, RFT, TRUCK, TON, COIL), a "Construction materials" category tree and 20 materials to this module's catalog, once.
+
 ### 2026-12-07 (UI refresh: Purchase & Inventory pages, branch `ui-refresh`)
 - The look changed, nothing else: no behaviour, routes or form field names changed, and there is no migration.
 - List and report pages:

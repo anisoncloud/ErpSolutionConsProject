@@ -1,4 +1,4 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using Erp.Core.Identity;
 using Erp.Core.Security;
 using Erp.Infrastructure.Data;
@@ -98,11 +98,13 @@ namespace Erp.Infrastructure.Tests
         [Fact]
         public void The_catalog_lists_every_module_permission_once()
         {
-            var expected = AccountingPermissions.All.Concat(PurchaseInventoryPermissions.All).Concat(SalesPermissions.All).Concat(AdminPermissions.All).ToList();
+            var expected = AccountingPermissions.All.Concat(PurchaseInventoryPermissions.All).Concat(SalesPermissions.All).Concat(AdminPermissions.All)
+                .Concat(Erp.Modules.Construction.Security.ConstructionPermissions.All).ToList();
             Assert.Equal(expected.Count, PermissionCatalog.All.Count);
             Assert.Equal(expected.OrderBy(x => x), PermissionCatalog.All.Select(p => p.Name).OrderBy(x => x));
             Assert.All(PermissionCatalog.All, p => Assert.False(string.IsNullOrWhiteSpace(p.Label)));
             Assert.Equal("POS", PermissionCatalog.Find(SalesPermissions.PosSell)!.Module);
+            Assert.Equal("Construction", PermissionCatalog.Find(Erp.Modules.Construction.Security.ConstructionPermissions.ProjectManage)!.Module);
         }
 
         [Fact]

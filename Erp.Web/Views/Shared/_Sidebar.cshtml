@@ -25,6 +25,10 @@
             new NavLink("Send to Accounting", "Posting", "Index", "bi-send", Heading: "Setup"),
             new NavLink("Settings", "Settings", "Index", "bi-gear")
         }),
+        new NavModule("Construction", "Construction", "bi-buildings", Prefixes: new[] { "CON." }, Links: new[]
+        {
+            new NavLink("Projects", "Project", "Index", "bi-buildings")
+        }),
         new NavModule("PurchaseInventory", "Purchase & Inventory", "bi-box-seam", Prefixes: new[] { "PI." }, Links: new[]
         {
             new NavLink("Overview", "Dashboard", "Index", "bi-speedometer2"),
