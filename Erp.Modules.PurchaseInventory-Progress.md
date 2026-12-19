@@ -73,6 +73,7 @@ Same working rules as Accounting: update this file after every step (what was do
 - Tests: `DirectPurchaseTests` (8: stock per line and rate, edit/cancel, seller and payment rules, line checks, permissions,
   reversal blocked by issued goods, project/site store rules, list filters) and 3 in `AccountingIntegrationTests` (cash
   journal, credit purchase voucher with supplier promotion, reversed-before-sent). 132 PI tests pass; all suites pass.
+- Commit `d8a59a5` (branch `construction-module`).
 
 ### 2026-12-19 (for Construction slice 1: site stores)
 - New `Services/SiteStoreService.cs`, implementing `Erp.Core/Contracts/Inventory/ISiteStoreService`: the Construction module creates each project's warehouse (`SITE-<project code>`, sales may not go below zero) or reuses an existing one with that code, and keeps its name and address in step with the project. It runs inside the caller's transaction and does not check `PI.Warehouse.Manage` (Construction checks `CON.Project.Manage`). No migration in this module. See `Erp.Modules.Construction-Progress.md`.

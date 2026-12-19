@@ -47,6 +47,7 @@ The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The so
 - `IPurchaseAccountingGateway.ListCashAccountsAsync` (Erp.Core contract) and its implementation in `PurchaseAccountingGateway`:
   the active cash and bank accounts, for purchases paid at once. Direct purchases are sent as a journal crediting that account
   (cash) or a purchase voucher to the supplier (credit), through the existing gateway methods. No Accounting migration.
+- Commit `d8a59a5` (branch `construction-module`).
 
 ### 2026-12-19 (for the Construction module: project cost accounts)
 - No Accounting code changed. `Erp.Infrastructure/Seed/ConstructionSeeder.cs` adds to an existing chart, once and only when the root accounts exist: an expense group "Project Costs" with nine posting accounts (material consumed, labour wages, labour tips, contractor charges, site staff salary, site food and water, transport, site utilities, miscellaneous) and a "Staff Advances" asset account under Current Assets (or the asset root). Codes come from `AccountCodePolicy.SuggestNext`. No control account is added, so supplier creation still finds a single payable control account.

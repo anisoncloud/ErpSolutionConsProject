@@ -58,6 +58,7 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
   Purchase & Inventory's "Send to Accounting" page. Details in `Erp.Modules.PurchaseInventory-Progress.md`.
 - Project details page links to the project's purchases and "New purchase".
 - Migration `AddDirectPurchase` (tables `pi.DirectPurchase`, `pi.DirectPurchaseLine`), applied to the local database 2026-12-19.
+- Commit `d8a59a5` (branch `construction-module`).
 
 ### 2026-12-19 (slice 1: skeleton, projects with site stores, seed)
 - New project `Erp.Modules.Construction` (in `Erp.Solution.slnx`, referenced by Erp.Infrastructure and Erp.Web):
