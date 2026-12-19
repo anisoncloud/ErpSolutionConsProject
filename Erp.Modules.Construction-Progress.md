@@ -20,7 +20,7 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 | # | Slice | Status |
 |---|---|---|
 | 1 | Skeleton, project master with site store, seed (units, materials, project cost accounts) | Done (migration `AddConstructionProjects` applied 2026-12-19; seeder not yet run against the database; screens not tried in a browser) |
-| 2 | Direct purchase (with or without a supplier, truck count/CFT), in Purchase & Inventory | Not started |
+| 2 | Direct purchase (with or without a supplier, truck count/CFT), in Purchase & Inventory | Done (migration `AddDirectPurchase` applied 2026-12-19; screens not tried in a browser) |
 | 3 | Material issue to a project (project and work area on stock issues) | Not started |
 | 4 | Site expenses: labour payment, tips, snacks, water, misc; posting settings | Not started |
 | 5 | Contractors: work orders, running bills, payments | Not started |
@@ -29,6 +29,10 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 | 8 | Tests and documentation | Started: test project exists (14 tests) |
 
 ## Known gaps
+- Direct purchases (slice 2): paying a supplier at the moment of a credit purchase is not on the purchase itself; record the
+  payment as a payment voucher in Accounting. Vouchers carry no project cost center yet (slice 3 adds it for issues; the
+  purchase goes into the project's store, so its cost reaches the project when the goods are issued). No product price
+  history or supplier last-price is updated from direct purchases; the rates are read from the purchase lines (slice 7 reports).
 - Posting settings (which account each kind of site cost goes to) arrive with slice 4, when the first document posts.
 - `IEmployeeLookup` (HRM employees for the salary sheet) arrives with slice 6.
 - The seeder adds a "Project Costs" expense group and a "Staff Advances" asset account to the chart, but **no "Contractor
@@ -42,6 +46,18 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 - Tests run on the EF in-memory database: no transactions, unique indexes or row versions, and searches are case-sensitive there.
 
 ## Change log (newest first)
+
+### 2026-12-19 (slice 2: direct purchases, in Purchase & Inventory)
+- Direct purchase (`DP-2026-0001`): goods bought and received in one step, for a project or not. From a supplier in the
+  directory (on credit or paid now) or from a shop with no supplier record (paid now, seller's name written). Lines keep
+  quantity in the stock unit, rate, truck count, vehicle and challan numbers; the same product may be on several lines.
+  Draft, post (into the store at each line's rate), cancel, reverse. A project's purchase goes into its site store; goods put
+  into a site store belong to that store's project; completed projects take no new purchases.
+- Accounting: a cash purchase is a journal (Dr Inventory / non-stock, Cr the cash or bank account); a credit purchase is a
+  purchase voucher owed to the supplier (a prospect becomes an Accounting supplier when it is sent). Both are sent from
+  Purchase & Inventory's "Send to Accounting" page. Details in `Erp.Modules.PurchaseInventory-Progress.md`.
+- Project details page links to the project's purchases and "New purchase".
+- Migration `AddDirectPurchase` (tables `pi.DirectPurchase`, `pi.DirectPurchaseLine`), applied to the local database 2026-12-19.
 
 ### 2026-12-19 (slice 1: skeleton, projects with site stores, seed)
 - New project `Erp.Modules.Construction` (in `Erp.Solution.slnx`, referenced by Erp.Infrastructure and Erp.Web):

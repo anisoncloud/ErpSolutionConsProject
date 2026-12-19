@@ -1,4 +1,4 @@
-﻿@* The app's navigation: one group per module, the current module open, the current page marked. *@
+@* The app's navigation: one group per module, the current module open, the current page marked. *@
 @{
     var area = (ViewContext.RouteData.Values["area"] as string) ?? "";
     var controller = (ViewContext.RouteData.Values["controller"] as string) ?? "";
@@ -36,6 +36,7 @@
             new NavLink("Requests for quotation", "Rfq", "Index", "bi-chat-square-quote"),
             new NavLink("Purchase orders", "Order", "Index", "bi-cart"),
             new NavLink("Goods receipts", "Receipt", "Index", "bi-box-arrow-in-down"),
+            new NavLink("Direct purchases", "DirectPurchase", "Index", "bi-truck"),
             new NavLink("Supplier invoices", "Invoice", "Index", "bi-receipt-cutoff"),
             new NavLink("Stock on hand", "Stock", "Index", "bi-boxes", Heading: "Stock"),
             new NavLink("Stock issues", "Issue", "Index", "bi-box-arrow-up"),

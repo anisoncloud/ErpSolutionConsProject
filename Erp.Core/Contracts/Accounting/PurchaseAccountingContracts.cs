@@ -29,6 +29,8 @@ namespace Erp.Core.Contracts.Accounting
     public interface IPurchaseAccountingGateway
     {
         Task<IReadOnlyList<PostingAccountDto>> ListPostingAccountsAsync();
+        /// <summary>The active cash and bank accounts, for purchases paid at once.</summary>
+        Task<IReadOnlyList<PostingAccountDto>> ListCashAccountsAsync();
         Task<IReadOnlyList<PurchaseTaxCodeDto>> ListPurchaseTaxCodesAsync();
         Task<SystemVoucherResult> CreateDraftJournalAsync(SystemVoucherRequest request);
         Task<SystemVoucherResult> CreateDraftPurchaseAsync(PurchaseVoucherRequest request);

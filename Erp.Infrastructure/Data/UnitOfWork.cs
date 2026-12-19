@@ -98,6 +98,8 @@ namespace Erp.Infrastructure.Data
         public IGenericRepository<Erp.Modules.PurchaseInventory.Entities.Supplier> Suppliers => _piSuppliers ??= new GenericRepository<Erp.Modules.PurchaseInventory.Entities.Supplier>(_context);
         private IGenericRepository<Erp.Modules.PurchaseInventory.Entities.PostingSettings>? _piSettings;
         public IGenericRepository<Erp.Modules.PurchaseInventory.Entities.PostingSettings> PostingSettings => _piSettings ??= new GenericRepository<Erp.Modules.PurchaseInventory.Entities.PostingSettings>(_context);
+        private IGenericRepository<Erp.Modules.PurchaseInventory.Entities.DirectPurchase>? _piDirectPurchases;
+        public IGenericRepository<Erp.Modules.PurchaseInventory.Entities.DirectPurchase> DirectPurchases => _piDirectPurchases ??= new GenericRepository<Erp.Modules.PurchaseInventory.Entities.DirectPurchase>(_context);
         // ---- Construction ----
         private IGenericRepository<Erp.Modules.Construction.Entities.Project>? _conProjects;
         public IGenericRepository<Erp.Modules.Construction.Entities.Project> Projects => _conProjects ??= new GenericRepository<Erp.Modules.Construction.Entities.Project>(_context);

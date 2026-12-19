@@ -32,6 +32,13 @@
     </dd>
     <dt class="col-sm-3">Notes</dt><dd class="col-sm-9">@Model.Notes</dd>
 </dl>
+<div class="d-flex gap-2 flex-wrap mb-3">
+    <a class="btn btn-outline-secondary btn-sm" asp-area="PurchaseInventory" asp-controller="DirectPurchase" asp-action="Index" asp-route-projectId="@Model.Id"><i class="bi bi-truck"></i> Purchases</a>
+    @if (Model.IsActive && Model.Status != ProjectStatus.Completed)
+    {
+        <a class="btn btn-outline-primary btn-sm" asp-area="PurchaseInventory" asp-controller="DirectPurchase" asp-action="Create" asp-route-projectId="@Model.Id"><i class="bi bi-plus-lg"></i> New purchase</a>
+    }
+</div>
 <div class="alert alert-light border py-2" style="max-width:56rem">
-    Purchases, material issues, site expenses, contractor bills, salary sheets and the cost summary of this project will appear here as those screens are added.
+    Material issues, site expenses, contractor bills, salary sheets and the cost summary of this project will appear here as those screens are added.
 </div>

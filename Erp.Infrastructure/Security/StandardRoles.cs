@@ -1,4 +1,4 @@
-﻿using Erp.Core.Security;
+using Erp.Core.Security;
 using Erp.Modules.Accounting.Security;
 using Erp.Modules.PurchaseInventory.Security;
 using Erp.Modules.Sales.Security;
@@ -28,7 +28,8 @@ namespace Erp.Infrastructure.Security
 
         private static readonly string[] Storekeeper =
             { PI.ProductView, PI.PoView, PI.ReceiptView, PI.ReceiptManage, PI.ReceiptInspect, PI.StockView,
-              PI.IssueView, PI.IssueManage, PI.AdjustmentView, PI.AdjustmentManage, S.OrderView, S.DeliveryPost };
+              PI.IssueView, PI.IssueManage, PI.AdjustmentView, PI.AdjustmentManage, PI.DirectPurchaseView, PI.DirectPurchaseManage,
+              S.OrderView, S.DeliveryPost };
 
         private static readonly string[] SalesExecutive =
             { S.CustomerView, S.CustomerManage, S.QuotationManage, S.OrderView, S.OrderManage, S.InvoiceManage, S.ReceiptManage,
@@ -49,7 +50,7 @@ namespace Erp.Infrastructure.Security
                 ProcurementOfficer.Concat(new[] { PI.PrApprove, PI.PoApprove, PI.RfqAward, PI.InvoiceApproveMismatch }).ToList()),
             new StandardRole("Storekeeper", "Warehouse staff: records and inspects goods received, prepares issues and adjustments, delivers sales orders.", Storekeeper),
             new StandardRole("InventoryManager", "Stock control: posts receipts and issues, approves adjustments, keeps the product directory, warehouses and sale prices.",
-                Storekeeper.Concat(new[] { PI.ReceiptPost, PI.IssuePost, PI.AdjustmentApprove, PI.ProductManage, PI.WarehouseManage }).ToList()),
+                Storekeeper.Concat(new[] { PI.ReceiptPost, PI.IssuePost, PI.AdjustmentApprove, PI.ProductManage, PI.WarehouseManage, PI.DirectPurchasePost }).ToList()),
             new StandardRole("Sales Executive", "Sales staff: customers, quotations, orders, invoices (draft) and customer receipts.", SalesExecutive),
             new StandardRole("Sales Manager", "Head of sales: approves orders, posts invoices, returns, discounts above the limit, customer prices.",
                 SalesExecutive.Concat(new[] { S.OrderApprove, S.InvoicePost, S.ReturnManage, S.Discount, S.PriceManage, S.VatOverride, S.ReportView }).ToList()),

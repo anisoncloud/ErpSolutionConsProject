@@ -36,6 +36,26 @@ namespace Erp.Modules.PurchaseInventory.Services
         public static List<SystemVoucherLine> Adjustment(PostingSettings s, decimal added, decimal removed) =>
             Lines((s.InventoryAccount, added), (s.AdjustmentAccount, -added), (s.AdjustmentAccount, removed), (s.InventoryAccount, -removed));
 
+        /// <summary>A direct purchase paid at once: Dr inventory (stocked) and non-stock, Cr the cash or bank account.</summary>
+        public static List<SystemVoucherLine> DirectPurchaseCash(PostingSettings s, decimal stockValue, decimal nonStockValue, string cashAccount) =>
+            Lines((s.InventoryAccount, stockValue), (s.NonStockAccount, nonStockValue), (cashAccount, -(stockValue + nonStockValue)));
+
+        /// <summary>A direct purchase on credit: the debit lines of a purchase voucher; Accounting credits the supplier.</summary>
+        public static List<PurchaseVoucherLine> DirectPurchaseCredit(PostingSettings s, decimal stockValue, decimal nonStockValue)
+        {
+            var lines = new List<PurchaseVoucherLine>();
+            if (stockValue > 0) lines.Add(new PurchaseVoucherLine(s.InventoryAccount, stockValue, "Goods into stock"));
+            if (nonStockValue > 0) lines.Add(new PurchaseVoucherLine(s.NonStockAccount, nonStockValue, "Not stocked"));
+            return lines;
+        }
+
+        /// <summary>
+        /// After a direct purchase is reversed (its voucher never sent, or reversed in Accounting) the ledger holds nothing for it,
+        /// but stock may have left at another value than it came in at. That difference goes to the variance account.
+        /// </summary>
+        public static List<SystemVoucherLine> DirectPurchaseReversalDifference(PostingSettings s, decimal receivedStockValue, decimal removedStockValue) =>
+            Lines((s.InventoryAccount, receivedStockValue - removedStockValue), (s.PriceVarianceAccount, removedStockValue - receivedStockValue));
+
         /// <summary>
         /// A purchase voucher's lines must be positive. Billed above the received value: the excess is a variance line.
         /// Billed below: only the billed amount is cleared here, and <see cref="InvoiceShortfall"/> clears the rest.

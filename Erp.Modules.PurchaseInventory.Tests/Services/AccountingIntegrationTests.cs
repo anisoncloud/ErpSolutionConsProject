@@ -337,6 +337,102 @@ namespace Erp.Modules.PurchaseInventory.Tests.Services
             Assert.Equal("Billing desk", party.ContactPerson);
         }
 
+        // ---------------------------------------------------------------- direct purchases
+
+        private string CashCode()
+        {
+            using var db = Db();
+            return db.Set<A.Entities.Account>().Single(a => a.Name == "Cash in Hand").Code;
+        }
+
+        private DirectPurchaseService DirectPurchases() => new(Uow(), As("site"), Gateway());
+
+        /// <summary>Like <see cref="Posting"/>, but able to make a prospect a supplier when a purchase on credit is sent.</summary>
+        private AccountingPostingService PostingWithParties()
+        {
+            var uow = Uow();
+            var accountant = new Accountant();
+            return new(uow, As("clerk"), Gateway(), new A.Services.SupplierPartyService(uow, accountant, new A.Services.AuditService(uow, accountant)));
+        }
+
+        private async Task<int> PostedDirectPurchaseAsync(DirectPurchasePayment payment, int? supplierId, string? cash)
+        {
+            var id = await DirectPurchases().SaveAsync(new DirectPurchaseEditDto
+            {
+                PurchaseDate = Today, WarehouseId = WarehouseId, SupplierId = supplierId, VendorName = supplierId is null ? "Shop" : null,
+                Payment = payment, CashAccountCode = cash, BillNo = "B-9",
+                Lines =
+                {
+                    new DirectPurchaseLineEditDto { ProductId = ProductId, Quantity = 10, UnitPrice = 5 },
+                    new DirectPurchaseLineEditDto { ProductId = ServiceId, Quantity = 1, UnitPrice = 30 }
+                }
+            });
+            await DirectPurchases().PostAsync(id);
+            return id;
+        }
+
+        [Fact]
+        public async Task A_cash_purchase_is_a_journal_from_the_cash_account()
+        {
+            await Posting().SaveSettingsAsync(Settings());
+            var cash = CashCode();
+            Assert.Contains((await DirectPurchases().GetFormOptionsAsync()).CashAccounts, a => a.Code == cash);
+            await Refused(() => DirectPurchases().SaveAsync(new DirectPurchaseEditDto
+            {
+                PurchaseDate = Today, WarehouseId = WarehouseId, VendorName = "Shop", CashAccountCode = _inventory,
+                Lines = { new DirectPurchaseLineEditDto { ProductId = ProductId, Quantity = 1, UnitPrice = 1 } }
+            }), "not an active cash or bank account");
+
+            var id = await PostedDirectPurchaseAsync(DirectPurchasePayment.Cash, null, cash);
+            var row = Assert.Single(await Posting().ListAsync(onlyNotSent: true));
+            Assert.Equal($"DP:{id}", row.Key);
+            Assert.Equal(80m, row.Amount);
+
+            Assert.Equal(1, await Posting().SendAllAsync());
+            var voucher = Assert.Single(Vouchers());
+            Assert.Equal(A.Enums.VoucherType.Journal, voucher.VoucherType);
+            Assert.Equal(50m, Net(_inventory));
+            Assert.Equal(30m, Net(_expense));
+            Assert.Equal(-80m, Net(cash));
+            Assert.Equal(voucher.Id, (await DirectPurchases().GetAsync(id))!.VoucherId);
+
+            // While Accounting holds the voucher, the purchase cannot be reversed here.
+            await Refused(() => DirectPurchases().ReverseAsync(id, "wrong bill"), "Delete it in Accounting first");
+        }
+
+        [Fact]
+        public async Task A_credit_purchase_is_owed_to_the_supplier_who_becomes_an_Accounting_supplier()
+        {
+            await Posting().SaveSettingsAsync(Settings());
+            Assert.DoesNotContain(SupplierParties(), p => p.PurchaseSupplierId == SupplierId);
+            var id = await PostedDirectPurchaseAsync(DirectPurchasePayment.Credit, SupplierId, null);
+
+            Assert.Equal(1, await PostingWithParties().SendAllAsync());
+            var party = Assert.Single(SupplierParties(), p => p.PurchaseSupplierId == SupplierId);
+            var voucher = Assert.Single(Vouchers());
+            Assert.Equal(A.Enums.VoucherType.Purchase, voucher.VoucherType);
+            var owed = Assert.Single(voucher.Lines, l => l.PartyId == party.Id);
+            Assert.Equal(80m, owed.Credit);
+            Assert.Equal(Today.AddDays(30), owed.DueDate);
+            Assert.Equal("B-9", voucher.Reference);
+            Assert.Equal(50m, Net(_inventory));
+            Assert.Equal(30m, Net(_expense));
+            Assert.Equal(-80m, Net(party.ControlAccount!.Code));
+            Assert.Equal(0, await PostingWithParties().SendAllAsync());
+            Assert.Equal(id, (await Posting().ListAsync(onlyNotSent: false)).Single().DocumentId);
+        }
+
+        [Fact]
+        public async Task A_purchase_reversed_before_it_was_sent_needs_no_voucher()
+        {
+            await Posting().SaveSettingsAsync(Settings());
+            var id = await PostedDirectPurchaseAsync(DirectPurchasePayment.Cash, null, CashCode());
+            await DirectPurchases().ReverseAsync(id, "wrong shop");
+            Assert.Empty(await Posting().ListAsync(onlyNotSent: false));
+            Assert.Equal(0, await Posting().SendAllAsync());
+            await Refused(() => Posting().SendAsync($"DP:{id}"), "not found");
+        }
+
         private class Accountant : A.Services.IAccountingUserContext
         {
             public Guid? UserId => Guid.Empty;

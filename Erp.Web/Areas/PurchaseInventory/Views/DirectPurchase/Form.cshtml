@@ -1,0 +1,157 @@
+@model Erp.Modules.PurchaseInventory.DTOs.DirectPurchaseEditDto
+@using Erp.Modules.PurchaseInventory.DTOs
+@using Erp.Modules.PurchaseInventory.Enums
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    var isEdit = Model.Id != 0;
+    ViewData["Title"] = isEdit ? "Edit purchase " + Model.Number : "New direct purchase";
+    var o = (DirectPurchaseFormOptions)ViewBag.Options;
+    var canPost = (await Auth.AuthorizeAsync(User, Erp.Modules.PurchaseInventory.Security.PurchaseInventoryPermissions.DirectPurchasePost)).Succeeded;
+}
+<div class="page-header"><div><h1 class="page-title">@ViewData["Title"]</h1><p class="page-subtitle text-muted">
+    Goods bought and received at once, from a supplier or from a shop for cash. Posting puts them into the store at the price paid.
+</p></div></div>
+<form method="post" asp-action="@(isEdit ? "Edit" : "Create")" asp-route-id="@(isEdit ? Model.Id : null)" class="row g-3" style="max-width:72rem" id="dpForm">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <input type="hidden" name="Number" value="@Model.Number" />
+    <div class="col-md-3"><label class="form-label">Date</label><input name="PurchaseDate" type="date" value="@Model.PurchaseDate.ToString("yyyy-MM-dd")" class="form-control" /></div>
+    @if (o.Projects.Count > 0 || Model.ProjectId != null)
+    {
+        <div class="col-md-4">
+            <label class="form-label">Project</label>
+            <select name="ProjectId" class="form-select" id="project">
+                <option value="" data-store="">-- none --</option>
+                @foreach (var p in o.Projects) { <option value="@p.Id" data-store="@p.WarehouseId" selected="@(p.Id == Model.ProjectId)">@p.Code - @p.Name</option> }
+                @if (Model.ProjectId is int kept && o.Projects.All(p => p.Id != kept)) { <option value="@kept" selected>Project #@kept (closed)</option> }
+            </select>
+        </div>
+    }
+    <div class="col-md-5">
+        <label class="form-label">Store (goods go into)</label>
+        <select name="WarehouseId" class="form-select" id="store">
+            <option value="0">@(o.Projects.Count > 0 ? "-- the project's site store --" : "-- choose --")</option>
+            @foreach (var w in o.Warehouses) { <option value="@w.Id" selected="@(w.Id == Model.WarehouseId)">@w.Code - @w.Name</option> }
+        </select>
+    </div>
+
+    <div class="col-md-4">
+        <label class="form-label">Supplier</label>
+        <select name="SupplierId" class="form-select" id="supplier">
+            <option value="">-- none (shop / cash purchase) --</option>
+            @foreach (var s in o.Suppliers) { <option value="@s.Id" selected="@(s.Id == Model.SupplierId)">@s.Label</option> }
+        </select>
+    </div>
+    <div class="col-md-4" id="vendorBox"><label class="form-label">Bought from (shop or seller)</label><input name="VendorName" value="@Model.VendorName" class="form-control" maxlength="150" placeholder="e.g. Rahim Hardware, Mirpur" /></div>
+    <div class="col-md-4"><label class="form-label">Bill / memo no.</label><input name="BillNo" value="@Model.BillNo" class="form-control" maxlength="50" /></div>
+
+    <div class="col-md-4">
+        <label class="form-label d-block">Payment</label>
+        <div class="form-check form-check-inline">
+            <input class="form-check-input" type="radio" name="Payment" id="payCash" value="Cash" checked="@(Model.Payment == DirectPurchasePayment.Cash)" />
+            <label class="form-check-label" for="payCash">Paid now (cash / bank)</label>
+        </div>
+        <div class="form-check form-check-inline" id="creditBox">
+            <input class="form-check-input" type="radio" name="Payment" id="payCredit" value="Credit" checked="@(Model.Payment == DirectPurchasePayment.Credit)" />
+            <label class="form-check-label" for="payCredit">On credit (pay later)</label>
+        </div>
+    </div>
+    <div class="col-md-4" id="cashBox">
+        <label class="form-label">Paid from</label>
+        @if (o.CashAccounts.Count > 0)
+        {
+            <select name="CashAccountCode" class="form-select">
+                <option value="">-- choose --</option>
+                @foreach (var a in o.CashAccounts) { <option value="@a.Code" selected="@(a.Code == Model.CashAccountCode)">@a.Code - @a.Name</option> }
+            </select>
+        }
+        else
+        {
+            <input name="CashAccountCode" value="@Model.CashAccountCode" class="form-control" placeholder="Cash account code" />
+            <div class="form-text">Accounting has no account marked as cash or bank yet.</div>
+        }
+    </div>
+    <div class="col-md-4"><label class="form-label">Notes</label><input name="Notes" value="@Model.Notes" class="form-control" maxlength="500" /></div>
+
+    <div class="col-12">
+        <div class="section-title"><i class="bi bi-truck"></i> What was bought</div>
+        <table class="table table-sm align-middle" id="lines">
+            <thead><tr>
+                <th>Product</th><th style="width:8rem">Quantity</th><th style="width:4rem"></th><th style="width:8rem">Rate</th>
+                <th style="width:6rem">Trucks</th><th style="width:8rem">Vehicle no.</th><th style="width:8rem">Challan no.</th><th style="width:9rem" class="text-end">Amount</th>
+            </tr></thead>
+            <tbody>
+            @for (var i = 0; i < Model.Lines.Count; i++)
+            {
+                var line = Model.Lines[i];
+                <tr>
+                    <td>
+                        <select name="Lines[@i].ProductId" class="form-select form-select-sm product">
+                            <option value="0" data-unit="">-- none --</option>
+                            @foreach (var p in o.Products) { <option value="@p.Id" data-unit="@p.UnitCode" selected="@(p.Id == line.ProductId)">@p.Code - @p.Name@(p.IsStocked ? "" : " (not stocked)")</option> }
+                        </select>
+                    </td>
+                    <td><input name="Lines[@i].Quantity" value="@(line.Quantity == 0 ? "" : line.Quantity.ToString("0.####"))" class="form-control form-control-sm qty" /></td>
+                    <td class="small text-muted unit"></td>
+                    <td><input name="Lines[@i].UnitPrice" value="@(line.UnitPrice == 0 && line.ProductId == 0 ? "" : line.UnitPrice.ToString("0.####"))" class="form-control form-control-sm price" /></td>
+                    <td><input name="Lines[@i].TruckCount" value="@line.TruckCount?.ToString("0.##")" class="form-control form-control-sm" /></td>
+                    <td><input name="Lines[@i].VehicleNo" value="@line.VehicleNo" class="form-control form-control-sm" maxlength="30" /></td>
+                    <td><input name="Lines[@i].ChallanNo" value="@line.ChallanNo" class="form-control form-control-sm" maxlength="50" /></td>
+                    <td class="text-end amount"></td>
+                </tr>
+            }
+            </tbody>
+            <tfoot><tr class="fw-semibold"><td colspan="7" class="text-end">Total</td><td class="text-end" id="total"></td></tr></tfoot>
+        </table>
+        <div class="form-text">
+            Enter the quantity in the product's unit: sand and stone in CFT (write the number of trucks beside it), cement in bags, rod in tons, bricks in pieces.
+            The same product may be on several lines at different rates. Leave unused rows on "none"; save to get more rows.
+        </div>
+    </div>
+    <div class="col-12 form-actions">
+        <button class="btn btn-primary" name="post" value="false"><i class="bi bi-check2"></i> Save draft</button>
+        @if (canPost) { <button class="btn btn-success" name="post" value="true" onclick="return confirm('Save and put these goods into stock?')"><i class="bi bi-check2-all"></i> Save and post</button> }
+        <a class="btn btn-outline-secondary" asp-action="@(isEdit ? "Details" : "Index")" asp-route-id="@(isEdit ? Model.Id : null)">Cancel</a>
+    </div>
+</form>
+@section Scripts {
+<script>
+(function () {
+    const form = document.getElementById('dpForm');
+    const supplier = document.getElementById('supplier');
+    const project = document.getElementById('project');
+    const store = document.getElementById('store');
+    const num = v => { const n = parseFloat((v || '').replace(/,/g, '')); return isNaN(n) ? 0 : n; };
+    const fmt = n => n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    function payment() {
+        const hasSupplier = !!supplier.value;
+        document.getElementById('vendorBox').style.display = hasSupplier ? 'none' : '';
+        document.getElementById('creditBox').style.display = hasSupplier ? '' : 'none';
+        if (!hasSupplier) document.getElementById('payCash').checked = true;
+        document.getElementById('cashBox').style.display = document.getElementById('payCash').checked ? '' : 'none';
+    }
+    function totals() {
+        let total = 0;
+        form.querySelectorAll('#lines tbody tr').forEach(tr => {
+            const sel = tr.querySelector('.product');
+            tr.querySelector('.unit').textContent = sel.selectedOptions[0]?.dataset.unit || '';
+            const amount = Math.round(num(tr.querySelector('.qty').value) * num(tr.querySelector('.price').value) * 100) / 100;
+            tr.querySelector('.amount').textContent = sel.value !== '0' && amount ? fmt(amount) : '';
+            if (sel.value !== '0') total += amount;
+        });
+        document.getElementById('total').textContent = fmt(total);
+    }
+    if (project) project.addEventListener('change', () => {
+        const s = project.selectedOptions[0]?.dataset.store;
+        store.value = s || '0';
+    });
+    supplier.addEventListener('change', payment);
+    form.querySelectorAll('input[name=Payment]').forEach(r => r.addEventListener('change', payment));
+    form.addEventListener('input', totals);
+    form.addEventListener('change', totals);
+    payment();
+    totals();
+})();
+</script>
+}

@@ -1,4 +1,4 @@
-﻿using Erp.Core.Contracts.Crm;
+using Erp.Core.Contracts.Crm;
 using Erp.Core.Identity;
 using Erp.Core.Interfaces;
 using Erp.Core.Services;
@@ -114,6 +114,8 @@ builder.Services.AddScoped<Erp.Modules.PurchaseInventory.Services.IStockReportSe
 builder.Services.AddScoped<Erp.Core.Contracts.Accounting.IPurchaseAccountingGateway, Erp.Modules.Accounting.Services.PurchaseAccountingGateway>();
 builder.Services.AddScoped<Erp.Modules.PurchaseInventory.Services.ISupplierInvoiceService, Erp.Modules.PurchaseInventory.Services.SupplierInvoiceService>();
 builder.Services.AddScoped<Erp.Modules.PurchaseInventory.Services.IAccountingPostingService, Erp.Modules.PurchaseInventory.Services.AccountingPostingService>();
+// Direct purchases (site buying, cash purchases); projects come from Construction through IProjectLookup.
+builder.Services.AddScoped<Erp.Modules.PurchaseInventory.Services.IDirectPurchaseService, Erp.Modules.PurchaseInventory.Services.DirectPurchaseService>();
 // Sales & POS. Accounting is reached only through ISalesAccountingGateway.
 builder.Services.AddSalesModule();
 builder.Services.AddScoped<Erp.Modules.Sales.Services.ISalesUserContext, Erp.Web.Services.WebSalesUserContext>();
