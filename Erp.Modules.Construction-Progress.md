@@ -75,6 +75,7 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 - Tests: `ProjectReportServiceTests` (4, with a fake material report and real posted expenses, contractor entries and a
   salary sheet) and `ProjectMaterialReportTests` in Purchase & Inventory (2). 45 Construction and 139 PI tests pass; all
   suites pass. No migration.
+- Commit `7027f7d` (branch `construction-module`).
 
 ### 2026-12-19 (slice 6: salary sheets and staff advances)
 - `Erp.Core/Contracts/Hrm/EmployeeContracts.cs`: `IEmployeeLookup` / `EmployeeLookupDto`; implemented by

@@ -55,6 +55,7 @@ Same working rules as Accounting: update this file after every step (what was do
   construction projects (posted direct purchases tagged with them or into their stores, posted goods receipts into their
   stores), their posted issue lines, and a store's opening / received / issued / other / closing from the movement ledger.
   Registered in Program.cs. Tests: `ProjectMaterialReportTests` (2). No migration.
+- Commit `7027f7d` (branch `construction-module`).
 
 ### 2026-12-19 (for Construction slice 3: project issues and cost centers)
 - `StockIssue` gets `ProjectId` (soft link) and `WorkArea` (100); `Create`/`SetHeader` take them as optional arguments.
