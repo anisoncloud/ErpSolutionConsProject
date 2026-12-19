@@ -73,6 +73,7 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
   applied to the local database 2026-12-19.
 - Tests: `ContractorServiceTests` (9) and contractor accounts and settings in the seeder test; `FakeAccounting` shared.
   32 Construction tests pass; all suites pass. No Accounting or Purchase & Inventory code changed.
+- Commit `eaedb5d` (branch `construction-module`).
 
 ### 2026-12-19 (slice 4: site expenses)
 - **Expense heads** (`con.ExpenseHead`): name, Accounting expense account, description, in use. This is the "posting
