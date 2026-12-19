@@ -17,4 +17,7 @@ namespace Erp.Modules.Construction.Enums
     public enum ContractorTransactionKind { Bill = 1, Payment = 2 }
 
     public enum ContractorTransactionStatus { Draft = 1, Posted = 2, Cancelled = 3, Reversed = 4 }
+
+    /// <summary>Salary sheets and staff advances.</summary>
+    public enum SalarySheetStatus { Draft = 1, Posted = 2, Cancelled = 3, Reversed = 4 }
 }

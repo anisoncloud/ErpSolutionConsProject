@@ -180,12 +180,16 @@ namespace Erp.Modules.Construction.Entities
     }
 
     /// <summary>
-    /// Construction's Accounting settings (one row): where contractor bills go. Contractor Payable is an ordinary liability account
-    /// (not a control account), and the balance per contractor is kept here in Construction.
+    /// Construction's Accounting settings (one row): where contractor bills and salaries go. Contractor Payable is an ordinary
+    /// liability account (not a control account), and the balance per contractor is kept here in Construction.
     /// </summary>
     public class ConstructionSetting : BaseEntity
     {
         public string? ContractorCostAccount { get; set; }
         public string? ContractorPayableAccount { get; set; }
+        /// <summary>Expense debited by salary sheets (with the project as cost center).</summary>
+        public string? SalaryAccount { get; set; }
+        /// <summary>Asset debited by staff advances and credited by the advance deducted on salary sheets.</summary>
+        public string? StaffAdvanceAccount { get; set; }
     }
 }

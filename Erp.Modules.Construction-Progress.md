@@ -24,9 +24,9 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 | 3 | Material issue to a project (project and work area on stock issues), project cost center on vouchers | Done (migration `AddProjectToStockIssues` applied 2026-12-19; screens not tried in a browser) |
 | 4 | Site expenses: labour payment, tips, snacks, water, misc; posting settings (as expense heads) | Done (migration `AddSiteExpenses` applied 2026-12-19; screens not tried in a browser) |
 | 5 | Contractors: work orders, running bills, payments | Done (migration `AddContractors` applied 2026-12-19; screens not tried in a browser) |
-| 6 | Monthly salary sheet, staff advances | Not started |
+| 6 | Monthly salary sheet, staff advances | Done (migration `AddSalarySheets` applied 2026-12-19; screens not tried in a browser) |
 | 7 | Reports and project dashboard (purchase summary with rates, consumption, balance, supplier dues, cost vs budget) | Not started |
-| 8 | Tests and documentation | Started: 32 Construction tests |
+| 8 | Tests and documentation | Started: 41 Construction tests |
 
 ## Known gaps
 - Direct purchases (slice 2): paying a supplier at the moment of a credit purchase is not on the purchase itself; record the
@@ -35,7 +35,10 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 - Site expenses and contractor bills and payments: posting needs the Accounting permission `Accounting.Voucher.Create` as
   well (the journal is created as the user who posts). Only paid-at-once expenses: there is no "payable to the labour sardar" or advance to labour yet. An expense's
   journal is not changed if its heads' accounts change after it was sent. No attachment (photo of the memo) on an expense.
-- `IEmployeeLookup` (HRM employees for the salary sheet) arrives with slice 6.
+- Salary: the whole net is paid on the payment date from one account (no part payment, no bank-wise split, no unpaid salary
+  carried as a liability). No attendance, overtime or per-day calculation: the salary and cuts are typed. People not in HRM
+  are matched by name (case-insensitive) for their advances, so a renamed person loses the link. `EmployeeLookup` (HRM) has no
+  test project of its own. The seeder fills the salary accounts in settings again on start-up if both are cleared.
 - Contractors are not Accounting parties: "Contractor Payable" is one ordinary liability account (a second payable control
   account would stop Purchase from creating suppliers), so Accounting shows the total owed to all contractors and the balance
   per contractor and per work order is only in Construction (statement and work order pages). No retention / security money
@@ -49,6 +52,29 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 - Tests run on the EF in-memory database: no transactions, unique indexes or row versions, and searches are case-sensitive there.
 
 ## Change log (newest first)
+
+### 2026-12-19 (slice 6: salary sheets and staff advances)
+- `Erp.Core/Contracts/Hrm/EmployeeContracts.cs`: `IEmployeeLookup` / `EmployeeLookupDto`; implemented by
+  `Erp.Modules.HRM/Services/EmployeeLookup.cs` (code, name, designation, department, phone, active).
+- **Salary sheet** (`con.SalarySheet` + lines, `SAL-2026-0001`): project, month and year (one draft or posted sheet per project
+  and month, also a filtered unique index), paid-on date (in that month or later), paid-from cash or bank account, notes.
+  Lines: HRM employee or a name only (e.g. a night guard not in HRM), designation, salary, advance cut, other cut, net,
+  remarks; nobody twice; cuts not more than the salary. A new sheet copies the people, salaries and account of the
+  project's latest earlier sheet (cuts start at zero) and shows each person's advance still owed. Posting checks the advance
+  cut against what is owed and sends: Dr site staff salary (salary − other cuts, project code as cost center), Cr staff
+  advances (cuts), Cr cash or bank (net). Cancel, reverse (once Accounting lets go), send again. Printable with a signature column.
+- **Staff advance** (`con.StaffAdvance`, `ADV-2026-0001`): project, HRM employee or name, date, amount, paid from, reason.
+  Posting: Dr staff advances / Cr cash or bank. An advance already cut from salary cannot be reversed. "Still owed" table per
+  person on the advances screen.
+- Settings get `SalaryAccount` and `StaffAdvanceAccount` (screen and validation); the seeder fills them with "Site Staff
+  Salary" and "Staff Advances" (new settings, or existing ones where both are empty).
+- Permissions `CON.Salary.View/Manage/Post`. Screens: Salary sheets (choose project and month, then the sheet), Staff
+  advances (sidebar "Staff"); the project page links to its salary sheets and "New salary sheet". Program.cs registers
+  `IEmployeeLookup` and `ISalaryService`.
+- Migration `AddSalarySheets` (columns on `con.Setting`; tables `con.SalarySheet`, `con.SalarySheetLine`, `con.StaffAdvance`),
+  applied to the local database 2026-12-19.
+- Tests: `SalaryServiceTests` (9, with fake HRM employees and Accounting) and salary settings in the seeder test. 41
+  Construction tests pass; all suites pass.
 
 ### 2026-12-19 (slice 5: contractors)
 - **Contractor** (`con.Contractor`, code `CTR-00001`): name, trade, phone, national ID, address, notes, active. Screen with

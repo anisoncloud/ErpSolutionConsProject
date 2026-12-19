@@ -488,6 +488,7 @@ namespace Erp.Modules.Construction.Services
             return new ConstructionSettingsDto
             {
                 ContractorCostAccount = s?.ContractorCostAccount, ContractorPayableAccount = s?.ContractorPayableAccount,
+                SalaryAccount = s?.SalaryAccount, StaffAdvanceAccount = s?.StaffAdvanceAccount,
                 Accounts = _accounting is null ? Array.Empty<PostingAccountDto>() : await _accounting.ListPostingAccountsAsync()
             };
         }
@@ -507,6 +508,10 @@ namespace Erp.Modules.Construction.Services
             var payable = Check(dto.ContractorPayableAccount, "Contractor payable");
             if (cost is not null && string.Equals(cost, payable, StringComparison.OrdinalIgnoreCase))
                 throw new ConstructionDomainException("Contractor charges and contractor payable must be different accounts.");
+            var salary = Check(dto.SalaryAccount, "Site staff salary");
+            var advance = Check(dto.StaffAdvanceAccount, "Staff advances");
+            if (salary is not null && string.Equals(salary, advance, StringComparison.OrdinalIgnoreCase))
+                throw new ConstructionDomainException("Site staff salary and staff advances must be different accounts.");
 
             var s = await _uow.ConstructionSettings.Query().FirstOrDefaultAsync();
             if (s is null)
@@ -516,6 +521,8 @@ namespace Erp.Modules.Construction.Services
             }
             s.ContractorCostAccount = cost;
             s.ContractorPayableAccount = payable;
+            s.SalaryAccount = salary;
+            s.StaffAdvanceAccount = advance;
             s.UpdatedBy = _user.UserName;
             s.UpdatedAt = DateTime.UtcNow;
             await _uow.SaveChangesAsync();

@@ -1,0 +1,45 @@
+@model Erp.Modules.Construction.DTOs.StaffAdvanceDto
+@using Erp.Modules.Construction.DTOs
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    var isEdit = Model.Id != 0;
+    ViewData["Title"] = isEdit ? "Edit advance " + Model.Number : "New staff advance";
+    var o = (SalaryFormOptions)ViewBag.Options;
+    var canPost = (await Auth.AuthorizeAsync(User, Erp.Modules.Construction.Security.ConstructionPermissions.SalaryPost)).Succeeded;
+}
+<div class="page-header"><div><h1 class="page-title">@ViewData["Title"]</h1></div></div>
+<form method="post" asp-action="Save" class="row g-3" style="max-width:56rem">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <div class="col-md-6"><label class="form-label">Project</label>
+        <select name="ProjectId" class="form-select"><option value="0">-- choose --</option>@foreach (var p in o.Projects) { <option value="@p.Id" selected="@(p.Id == Model.ProjectId)">@p.Code - @p.Name</option> }</select></div>
+    <div class="col-md-3"><label class="form-label">Date</label><input name="AdvanceDate" type="date" value="@Model.AdvanceDate.ToString("yyyy-MM-dd")" class="form-control" /></div>
+    <div class="col-md-3"><label class="form-label">Amount</label><input name="Amount" value="@(Model.Amount == 0 ? "" : Model.Amount.ToString("0.##"))" class="form-control text-end" required /></div>
+    <div class="col-md-6"><label class="form-label">HRM employee</label>
+        <select name="EmployeeId" class="form-select" id="emp"><option value="" data-name="">-- not in HRM --</option>
+            @foreach (var e in o.Employees) { <option value="@e.Id" data-name="@e.Name" selected="@(e.Id == Model.EmployeeId)">@e.Code - @e.Name@(e.Designation is null ? "" : " (" + e.Designation + ")")</option> }
+            @if (Model.EmployeeId is int kept && o.Employees.All(e => e.Id != kept)) { <option value="@kept" selected>Employee #@kept (inactive)</option> }
+        </select></div>
+    <div class="col-md-6"><label class="form-label">Name</label><input name="Name" value="@Model.Name" class="form-control" id="name" maxlength="150" placeholder="Filled from HRM, or type it" /></div>
+    <div class="col-md-6">
+        <label class="form-label">Paid from</label>
+        @if (o.CashAccounts.Count > 0)
+        {
+            <select name="PaymentAccountCode" class="form-select"><option value="">-- choose --</option>
+                @foreach (var a in o.CashAccounts) { <option value="@a.Code" selected="@(string.Equals(a.Code, Model.PaymentAccountCode, StringComparison.OrdinalIgnoreCase))">@a.Code - @a.Name</option> }</select>
+        }
+        else { <input name="PaymentAccountCode" value="@Model.PaymentAccountCode" class="form-control" placeholder="Cash account code" /> }
+    </div>
+    <div class="col-md-6"><label class="form-label">Reason</label><input name="Reason" value="@Model.Reason" class="form-control" maxlength="300" /></div>
+    <div class="col-12 form-actions">
+        <button class="btn btn-primary" name="post" value="false"><i class="bi bi-check2"></i> Save draft</button>
+        @if (canPost) { <button class="btn btn-success" name="post" value="true" onclick="return confirm('Save and post the advance? Its journal goes to Accounting.')"><i class="bi bi-check2-all"></i> Save and post</button> }
+        <a class="btn btn-outline-secondary" asp-action="@(isEdit ? "Details" : "Index")" asp-route-id="@(isEdit ? Model.Id : null)">Cancel</a>
+    </div>
+</form>
+@section Scripts {
+<script>
+document.getElementById('emp').addEventListener('change', e => { const o = e.target.selectedOptions[0]; if (o.value) document.getElementById('name').value = o.dataset.name; });
+</script>
+}

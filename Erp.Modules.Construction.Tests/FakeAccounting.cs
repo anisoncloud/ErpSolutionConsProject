@@ -14,7 +14,8 @@ namespace Erp.Modules.Construction.Tests
         {
             new PostingAccountDto("5-1-2", "Labour Wages"), new PostingAccountDto("5-1-3", "Labour Tips"),
             new PostingAccountDto("5-1-6", "Site food"), new PostingAccountDto("5-1-9", "Misc"),
-            new PostingAccountDto("5-1-4", "Contractor Charges"), new PostingAccountDto("2-1-9", "Contractor Payable")
+            new PostingAccountDto("5-1-4", "Contractor Charges"), new PostingAccountDto("2-1-9", "Contractor Payable"),
+            new PostingAccountDto("5-1-5", "Site Staff Salary"), new PostingAccountDto("1-1-9", "Staff Advances")
         });
         public Task<IReadOnlyList<PostingAccountDto>> ListCashAccountsAsync() =>
             Task.FromResult<IReadOnlyList<PostingAccountDto>>(new[] { new PostingAccountDto("CASH", "Site cash") });

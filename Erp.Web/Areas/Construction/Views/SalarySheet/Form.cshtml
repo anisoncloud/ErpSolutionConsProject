@@ -1,0 +1,109 @@
+@model Erp.Modules.Construction.DTOs.SalarySheetEditDto
+@using Erp.Modules.Construction.DTOs
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    var isEdit = Model.Id != 0;
+    var period = new DateTime(Model.Year, Math.Clamp(Model.Month, 1, 12), 1).ToString("MMMM yyyy");
+    ViewData["Title"] = (isEdit ? "Edit salary sheet " + Model.Number : "New salary sheet") + " - " + period;
+    var o = (SalaryFormOptions)ViewBag.Options;
+    var balances = (List<AdvanceBalanceDto>)ViewBag.Balances;
+    var project = o.Projects.FirstOrDefault(p => p.Id == Model.ProjectId);
+    var canPost = (await Auth.AuthorizeAsync(User, Erp.Modules.Construction.Security.ConstructionPermissions.SalaryPost)).Succeeded;
+}
+<div class="page-header"><div><h1 class="page-title">@ViewData["Title"]</h1><p class="page-subtitle text-muted">
+    Project @(project is null ? "#" + Model.ProjectId : project.Code + " - " + project.Name).
+    @if (Model.CopiedFrom != null) { <span>People and salaries copied from @Model.CopiedFrom; check them, and enter this month's deductions.</span> }
+</p></div></div>
+<form method="post" asp-action="Save" class="row g-3" style="max-width:80rem" id="salForm">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="ProjectId" value="@Model.ProjectId" />
+    <input type="hidden" name="Year" value="@Model.Year" />
+    <input type="hidden" name="Month" value="@Model.Month" />
+    <div class="col-md-3"><label class="form-label">Paid on</label><input name="PaymentDate" type="date" value="@Model.PaymentDate.ToString("yyyy-MM-dd")" class="form-control" /></div>
+    <div class="col-md-4">
+        <label class="form-label">Paid from</label>
+        @if (o.CashAccounts.Count > 0)
+        {
+            <select name="PaymentAccountCode" class="form-select"><option value="">-- choose --</option>
+                @foreach (var a in o.CashAccounts) { <option value="@a.Code" selected="@(string.Equals(a.Code, Model.PaymentAccountCode, StringComparison.OrdinalIgnoreCase))">@a.Code - @a.Name</option> }</select>
+        }
+        else { <input name="PaymentAccountCode" value="@Model.PaymentAccountCode" class="form-control" placeholder="Cash account code" /> }
+    </div>
+    <div class="col-md-5"><label class="form-label">Notes</label><input name="Notes" value="@Model.Notes" class="form-control" maxlength="500" /></div>
+
+    <div class="col-12">
+        <table class="table table-sm align-middle" id="lines">
+            <thead><tr>
+                <th style="width:13rem">HRM employee</th><th>Name</th><th style="width:10rem">Designation</th><th style="width:8rem" class="text-end">Salary</th>
+                <th style="width:8rem" class="text-end">Advance cut</th><th style="width:8rem" class="text-end">Other cut</th><th style="width:8rem" class="text-end">Net</th><th style="width:10rem">Remarks</th>
+            </tr></thead>
+            <tbody>
+            @for (var i = 0; i < Model.Lines.Count; i++)
+            {
+                var l = Model.Lines[i];
+                <tr>
+                    <td>
+                        <select name="Lines[@i].EmployeeId" class="form-select form-select-sm emp">
+                            <option value="" data-name="" data-designation="">-- not in HRM --</option>
+                            @foreach (var e in o.Employees) { <option value="@e.Id" data-name="@e.Name" data-designation="@e.Designation" selected="@(e.Id == l.EmployeeId)">@e.Code - @e.Name</option> }
+                            @if (l.EmployeeId is int kept && o.Employees.All(e => e.Id != kept)) { <option value="@kept" selected>Employee #@kept (inactive)</option> }
+                        </select>
+                    </td>
+                    <td><input name="Lines[@i].Name" value="@l.Name" class="form-control form-control-sm name" maxlength="150" placeholder="e.g. Night guard Jalil" /></td>
+                    <td><input name="Lines[@i].Designation" value="@l.Designation" class="form-control form-control-sm designation" maxlength="100" /></td>
+                    <td><input name="Lines[@i].Gross" value="@(l.Gross == 0 ? "" : l.Gross.ToString("0.##"))" class="form-control form-control-sm text-end gross" /></td>
+                    <td>
+                        <input name="Lines[@i].AdvanceDeduction" value="@(l.AdvanceDeduction == 0 ? "" : l.AdvanceDeduction.ToString("0.##"))" class="form-control form-control-sm text-end adv" />
+                        @if (l.AdvanceOutstanding > 0) { <div class="form-text">owes @l.AdvanceOutstanding.ToString("N0")</div> }
+                    </td>
+                    <td><input name="Lines[@i].OtherDeduction" value="@(l.OtherDeduction == 0 ? "" : l.OtherDeduction.ToString("0.##"))" class="form-control form-control-sm text-end other" /></td>
+                    <td class="text-end net"></td>
+                    <td><input name="Lines[@i].Remarks" value="@l.Remarks" class="form-control form-control-sm" maxlength="200" placeholder="e.g. 2 days absent" /></td>
+                </tr>
+            }
+            </tbody>
+            <tfoot><tr class="fw-semibold"><td colspan="3" class="text-end">Total</td><td class="text-end" id="tGross"></td><td class="text-end" id="tAdv"></td><td class="text-end" id="tOther"></td><td class="text-end" id="tNet"></td><td></td></tr></tfoot>
+        </table>
+        <div class="form-text">
+            Choose an HRM employee, or leave it on "not in HRM" and type the name. Save to get more rows. The advance cut cannot be more than what the person still owes.
+        </div>
+        @if (balances.Count > 0)
+        {
+            <div class="form-text">Advances still owed: @string.Join(", ", balances.Select(b => $"{b.Name} {b.Outstanding:N0}")).</div>
+        }
+    </div>
+    <div class="col-12 form-actions">
+        <button class="btn btn-primary" name="post" value="false"><i class="bi bi-check2"></i> Save draft</button>
+        @if (canPost) { <button class="btn btn-success" name="post" value="true" onclick="return confirm('Save and post the salary sheet? Its journal goes to Accounting.')"><i class="bi bi-check2-all"></i> Save and post</button> }
+        <a class="btn btn-outline-secondary" asp-action="@(isEdit ? "Details" : "Index")" asp-route-id="@(isEdit ? Model.Id : null)">Cancel</a>
+    </div>
+</form>
+@section Scripts {
+<script>
+(function () {
+    const form = document.getElementById('salForm');
+    const num = v => { const n = parseFloat((v || '').replace(/,/g, '')); return isNaN(n) ? 0 : n; };
+    const fmt = n => n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    function totals() {
+        let g = 0, a = 0, o = 0;
+        form.querySelectorAll('#lines tbody tr').forEach(tr => {
+            const gross = num(tr.querySelector('.gross').value), adv = num(tr.querySelector('.adv').value), other = num(tr.querySelector('.other').value);
+            tr.querySelector('.net').textContent = gross ? fmt(gross - adv - other) : '';
+            g += gross; a += adv; o += other;
+        });
+        document.getElementById('tGross').textContent = fmt(g);
+        document.getElementById('tAdv').textContent = fmt(a);
+        document.getElementById('tOther').textContent = fmt(o);
+        document.getElementById('tNet').textContent = fmt(g - a - o);
+    }
+    form.querySelectorAll('.emp').forEach(sel => sel.addEventListener('change', () => {
+        const tr = sel.closest('tr'), opt = sel.selectedOptions[0];
+        if (opt.value) { tr.querySelector('.name').value = opt.dataset.name; tr.querySelector('.designation').value = opt.dataset.designation || ''; }
+    }));
+    form.addEventListener('input', totals);
+    totals();
+})();
+</script>
+}

@@ -1,0 +1,43 @@
+@model List<Erp.Modules.Construction.DTOs.SalarySheetListItemDto>
+@using Erp.Modules.Construction.DTOs
+@using Erp.Modules.Construction.Enums
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Salary sheets";
+    var canManage = (await Auth.AuthorizeAsync(User, Erp.Modules.Construction.Security.ConstructionPermissions.SalaryManage)).Succeeded;
+    var o = (SalaryFormOptions)ViewBag.Options;
+    var projectId = (int?)ViewBag.ProjectId;
+    var year = (int?)ViewBag.Year;
+    var status = (SalarySheetStatus?)ViewBag.Status;
+}
+<div class="page-header"><span class="page-icon"><i class="bi bi-people"></i></span><div><h1 class="page-title">Salary sheets</h1><p class="page-subtitle text-muted">
+    The monthly salary of guards, engineers and site staff, one sheet per project and month. A new sheet copies the people and salaries of the previous month.
+</p></div>
+    @if (canManage) { <div class="page-actions"><a class="btn btn-primary" asp-action="Create" asp-route-projectId="@projectId"><i class="bi bi-plus-lg"></i> New salary sheet</a></div> }
+</div>
+<partial name="_Alerts" />
+<form method="get" class="filter-bar">
+    <div class="col-md-3"><select name="projectId" class="form-select"><option value="">All projects</option>@foreach (var p in o.Projects) { <option value="@p.Id" selected="@(p.Id == projectId)">@p.Code - @p.Name</option> }</select></div>
+    <div class="col-md-2"><input name="year" type="number" value="@year" class="form-control" placeholder="Year" /></div>
+    <div class="col-md-2"><select name="status" class="form-select"><option value="">Every status</option>@foreach (var s in Enum.GetValues<SalarySheetStatus>()) { <option value="@s" selected="@(status == s)">@s</option> }</select></div>
+    <div class="col-auto"><button class="btn btn-outline-secondary">Search</button></div>
+</form>
+<table class="table table-hover align-middle">
+    <thead><tr><th>Number</th><th>Month</th><th>Project</th><th>Paid on</th><th class="text-end">People</th><th class="text-end">Gross</th><th class="text-end">Net paid</th><th>Status</th></tr></thead>
+    <tbody>
+    @foreach (var s in Model)
+    {
+        <tr class="@(s.Status is SalarySheetStatus.Cancelled or SalarySheetStatus.Reversed ? "row-muted" : "")">
+            <td class="doc-no"><a asp-action="Details" asp-route-id="@s.Id">@s.Number</a></td>
+            <td>@s.Period</td><td>@s.ProjectLabel</td>
+            <td class="muted-date">@s.PaymentDate.ToString("dd MMM yyyy")</td>
+            <td class="text-end">@s.People</td>
+            <td class="text-end">@s.Gross.ToString("N2")</td>
+            <td class="text-end">@s.Net.ToString("N2")</td>
+            <td><span class="badge @(s.Status switch { SalarySheetStatus.Draft => "text-bg-secondary", SalarySheetStatus.Posted => "text-bg-success", _ => "text-bg-dark" })">@s.Status</span></td>
+        </tr>
+    }
+    @if (Model.Count == 0) { <tr><td colspan="8" class="empty-state"><i class="bi bi-people"></i>No salary sheet.</td></tr> }
+    </tbody>
+</table>

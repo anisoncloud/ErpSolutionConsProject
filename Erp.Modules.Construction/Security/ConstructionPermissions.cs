@@ -24,9 +24,16 @@ namespace Erp.Modules.Construction.Security
         /// <summary>Posting bills and payments (sends their journals to Accounting) and reversing them.</summary>
         public const string ContractorPost = "CON.Contractor.Post";
 
+        /// <summary>Monthly salary sheets and staff advances.</summary>
+        public const string SalaryView = "CON.Salary.View";
+        public const string SalaryManage = "CON.Salary.Manage";
+        /// <summary>Posting sheets and advances (sends their journals to Accounting) and reversing them.</summary>
+        public const string SalaryPost = "CON.Salary.Post";
+
         public static readonly IReadOnlyList<string> All = new[]
         {
-            ProjectView, ProjectManage, ExpenseView, ExpenseManage, ExpensePost, SetupManage, ContractorView, ContractorManage, ContractorPost
+            ProjectView, ProjectManage, ExpenseView, ExpenseManage, ExpensePost, SetupManage, ContractorView, ContractorManage, ContractorPost,
+            SalaryView, SalaryManage, SalaryPost
         };
     }
 }

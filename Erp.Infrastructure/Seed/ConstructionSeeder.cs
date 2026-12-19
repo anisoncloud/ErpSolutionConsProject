@@ -20,7 +20,8 @@ namespace Erp.Infrastructure.Seed
     /// only once the chart has its root accounts. No payable control account is added: a second one would stop Purchase
     /// from creating suppliers (see SupplierPartyService).</item>
     /// <item>an ordinary (not control) "Contractor Payable" liability account under Current Liabilities, and Construction's
-    /// settings pointing contractor bills at it and at "Contractor Charges", only while there are no settings.</item>
+    /// settings pointing contractor bills at it and at "Contractor Charges", only while there are no settings; the salary
+    /// accounts ("Site Staff Salary", "Staff Advances") are filled in while both are empty.</item>
     /// <item>the usual site expense heads (labour payment, tips, tea and snacks, ...) mapped to those accounts, only while
     /// there are no heads at all and the accounts exist.</item>
     /// </list>
@@ -52,8 +53,20 @@ namespace Erp.Infrastructure.Seed
 
         private static async Task SeedSettingsAsync(AppDbContext db)
         {
-            if (await db.Set<ConstructionSetting>().AnyAsync()) return;
             var accounts = await db.Set<Account>().Where(a => !a.IsDeleted).ToListAsync();
+            var salary = accounts.FirstOrDefault(a => !a.IsGroup && a.AccountType == AccountType.Expense && a.Name == "Site Staff Salary");
+            var advance = accounts.FirstOrDefault(a => !a.IsGroup && a.AccountType == AccountType.Asset && a.Name == StaffAdvanceAccount);
+            var existing = await db.Set<ConstructionSetting>().FirstOrDefaultAsync();
+            if (existing is not null)
+            {
+                if (existing.SalaryAccount is null && existing.StaffAdvanceAccount is null && salary is not null && advance is not null)
+                {
+                    existing.SalaryAccount = salary.Code;
+                    existing.StaffAdvanceAccount = advance.Code;
+                    await db.SaveChangesAsync();
+                }
+                return;
+            }
             var cost = accounts.FirstOrDefault(a => !a.IsGroup && a.AccountType == AccountType.Expense && a.Name == "Contractor Charges");
             var payable = accounts.FirstOrDefault(a => !a.IsGroup && a.AccountType == AccountType.Liability && a.Name == ContractorPayableAccount);
             if (payable is null)
@@ -67,7 +80,8 @@ namespace Erp.Infrastructure.Seed
             if (cost is null) { await db.SaveChangesAsync(); return; }   // the payable account is kept; settings wait for the cost account
             db.Set<ConstructionSetting>().Add(new ConstructionSetting
             {
-                ContractorCostAccount = cost.Code, ContractorPayableAccount = payable.Code, CreatedBy = "seed"
+                ContractorCostAccount = cost.Code, ContractorPayableAccount = payable.Code, SalaryAccount = salary?.Code,
+                StaffAdvanceAccount = salary is null ? null : advance?.Code, CreatedBy = "seed"
             });
             await db.SaveChangesAsync();
         }

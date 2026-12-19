@@ -13,7 +13,10 @@ namespace Erp.Modules.Construction.Data
         IEntityTypeConfiguration<Contractor>,
         IEntityTypeConfiguration<ContractorWorkOrder>,
         IEntityTypeConfiguration<ContractorTransaction>,
-        IEntityTypeConfiguration<ConstructionSetting>
+        IEntityTypeConfiguration<ConstructionSetting>,
+        IEntityTypeConfiguration<SalarySheet>,
+        IEntityTypeConfiguration<SalarySheetLine>,
+        IEntityTypeConfiguration<StaffAdvance>
     {
         public const string Schema = "con";
 
@@ -150,8 +153,70 @@ namespace Erp.Modules.Construction.Data
             b.ToTable("Setting", Schema);
             b.Property(x => x.ContractorCostAccount).HasMaxLength(50);
             b.Property(x => x.ContractorPayableAccount).HasMaxLength(50);
+            b.Property(x => x.SalaryAccount).HasMaxLength(50);
+            b.Property(x => x.StaffAdvanceAccount).HasMaxLength(50);
             b.Property(x => x.CreatedBy).HasMaxLength(256);
             b.Property(x => x.UpdatedBy).HasMaxLength(256);
+        }
+
+        public void Configure(EntityTypeBuilder<SalarySheet> b)
+        {
+            b.ToTable("SalarySheet", Schema, t => t.HasCheckConstraint("CK_SalarySheet_Month", "[Month] BETWEEN 1 AND 12"));
+            b.Property(x => x.Number).HasMaxLength(30).IsRequired();
+            b.Property(x => x.PaymentAccountCode).HasMaxLength(50).IsRequired();
+            b.Property(x => x.Notes).HasMaxLength(500);
+            b.Property(x => x.PostedBy).HasMaxLength(256);
+            b.Property(x => x.CancelReason).HasMaxLength(300);
+            b.Property(x => x.ReversalReason).HasMaxLength(300);
+            b.Property(x => x.Status).HasConversion<int>();
+            b.Property(x => x.CreatedBy).HasMaxLength(256);
+            b.Property(x => x.UpdatedBy).HasMaxLength(256);
+            b.Property(x => x.RowVersion).IsRowVersion();
+            b.Ignore(x => x.Gross);
+            b.Ignore(x => x.AdvanceDeducted);
+            b.Ignore(x => x.OtherDeducted);
+            b.Ignore(x => x.Net);
+            b.Ignore(x => x.Period);
+            b.HasIndex(x => x.Number).IsUnique();
+            // One live (draft or posted) sheet per project and month.
+            b.HasIndex(x => new { x.ProjectId, x.Year, x.Month }).IsUnique().HasFilter("[Status] IN (1, 2) AND [IsDeleted] = 0");
+            b.HasOne<Project>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Restrict);
+            b.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.SheetId).OnDelete(DeleteBehavior.Cascade);
+            b.Navigation(x => x.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
+        }
+
+        public void Configure(EntityTypeBuilder<SalarySheetLine> b)
+        {
+            b.ToTable("SalarySheetLine", Schema, t => t.HasCheckConstraint("CK_SalarySheetLine_Net", "[Net] = [Gross] - [AdvanceDeduction] - [OtherDeduction] AND [Net] >= 0"));
+            b.Property(x => x.Name).HasMaxLength(150).IsRequired();
+            b.Property(x => x.Designation).HasMaxLength(100);
+            b.Property(x => x.Remarks).HasMaxLength(200);
+            foreach (var p in new[] { nameof(SalarySheetLine.Gross), nameof(SalarySheetLine.AdvanceDeduction), nameof(SalarySheetLine.OtherDeduction), nameof(SalarySheetLine.Net) })
+                b.Property(p).HasPrecision(18, 2);
+            b.Property(x => x.CreatedBy).HasMaxLength(256);
+            b.Property(x => x.UpdatedBy).HasMaxLength(256);
+            b.HasIndex(x => x.EmployeeId);
+        }
+
+        public void Configure(EntityTypeBuilder<StaffAdvance> b)
+        {
+            b.ToTable("StaffAdvance", Schema, t => t.HasCheckConstraint("CK_StaffAdvance_Amount", "[Amount] > 0"));
+            b.Property(x => x.Number).HasMaxLength(30).IsRequired();
+            b.Property(x => x.Name).HasMaxLength(150).IsRequired();
+            b.Property(x => x.Amount).HasPrecision(18, 2);
+            b.Property(x => x.PaymentAccountCode).HasMaxLength(50).IsRequired();
+            b.Property(x => x.Reason).HasMaxLength(300);
+            b.Property(x => x.PostedBy).HasMaxLength(256);
+            b.Property(x => x.CancelReason).HasMaxLength(300);
+            b.Property(x => x.ReversalReason).HasMaxLength(300);
+            b.Property(x => x.Status).HasConversion<int>();
+            b.Property(x => x.CreatedBy).HasMaxLength(256);
+            b.Property(x => x.UpdatedBy).HasMaxLength(256);
+            b.Property(x => x.RowVersion).IsRowVersion();
+            b.HasIndex(x => x.Number).IsUnique();
+            b.HasIndex(x => x.EmployeeId);
+            b.HasIndex(x => x.ProjectId);
+            b.HasOne<Project>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Restrict);
         }
     }
 }

@@ -13,5 +13,7 @@ namespace Erp.Modules.Construction.Repositories
         IGenericRepository<ContractorWorkOrder> ContractorWorkOrders { get; }
         IGenericRepository<ContractorTransaction> ContractorTransactions { get; }
         IGenericRepository<ConstructionSetting> ConstructionSettings { get; }
+        IGenericRepository<SalarySheet> SalarySheets { get; }
+        IGenericRepository<StaffAdvance> StaffAdvances { get; }
     }
 }

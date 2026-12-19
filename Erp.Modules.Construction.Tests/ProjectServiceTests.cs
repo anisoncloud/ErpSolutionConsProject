@@ -201,6 +201,8 @@ namespace Erp.Modules.Construction.Tests
             var settings = await check.Set<Erp.Modules.Construction.Entities.ConstructionSetting>().SingleAsync();
             Assert.Equal(costs.Single(a => a.Name == "Contractor Charges").Code, settings.ContractorCostAccount);
             Assert.Equal(payable.Code, settings.ContractorPayableAccount);
+            Assert.Equal(costs.Single(a => a.Name == "Site Staff Salary").Code, settings.SalaryAccount);
+            Assert.Equal(accounts.Single(a => a.Name == ConstructionSeeder.StaffAdvanceAccount).Code, settings.StaffAdvanceAccount);
         }
 
         [Fact]

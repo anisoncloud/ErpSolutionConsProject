@@ -122,6 +122,8 @@ namespace Erp.Modules.Construction.DTOs
     {
         public string? ContractorCostAccount { get; set; }
         public string? ContractorPayableAccount { get; set; }
+        public string? SalaryAccount { get; set; }
+        public string? StaffAdvanceAccount { get; set; }
         // read side
         public IReadOnlyList<PostingAccountDto> Accounts { get; set; } = Array.Empty<PostingAccountDto>();
     }

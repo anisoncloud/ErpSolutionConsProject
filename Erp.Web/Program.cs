@@ -153,6 +153,9 @@ builder.Services.AddScoped<Erp.Core.Contracts.Construction.IProjectLookup, Erp.M
 builder.Services.AddScoped<Erp.Modules.Construction.Services.ISiteExpenseService, Erp.Modules.Construction.Services.SiteExpenseService>();
 // Contractors: work orders, bills and payments (journals to Accounting through the same gateway; accounts in Construction settings).
 builder.Services.AddScoped<Erp.Modules.Construction.Services.IContractorService, Erp.Modules.Construction.Services.ContractorService>();
+// Salary sheets and staff advances; people come from HRM through IEmployeeLookup.
+builder.Services.AddScoped<Erp.Core.Contracts.Hrm.IEmployeeLookup, Erp.Modules.HRM.Services.EmployeeLookup>();
+builder.Services.AddScoped<Erp.Modules.Construction.Services.ISalaryService, Erp.Modules.Construction.Services.SalaryService>();
 // CRM customers -> Accounting parties. Accounting only sees CRM through Erp.Core contracts; ICrmCustomerQuery is optional.
 builder.Services.AddSingleton(builder.Configuration.GetSection("Accounting").Get<Erp.Modules.Accounting.Services.AccountingOptions>()
                               ?? new Erp.Modules.Accounting.Services.AccountingOptions());

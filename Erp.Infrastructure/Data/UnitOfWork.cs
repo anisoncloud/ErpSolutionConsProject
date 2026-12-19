@@ -117,6 +117,10 @@ namespace Erp.Infrastructure.Data
         public IGenericRepository<Erp.Modules.Construction.Entities.ContractorTransaction> ContractorTransactions => _conContractorTransactions ??= new GenericRepository<Erp.Modules.Construction.Entities.ContractorTransaction>(_context);
         private IGenericRepository<Erp.Modules.Construction.Entities.ConstructionSetting>? _conConstructionSettings;
         public IGenericRepository<Erp.Modules.Construction.Entities.ConstructionSetting> ConstructionSettings => _conConstructionSettings ??= new GenericRepository<Erp.Modules.Construction.Entities.ConstructionSetting>(_context);
+        private IGenericRepository<Erp.Modules.Construction.Entities.SalarySheet>? _conSalarySheets;
+        public IGenericRepository<Erp.Modules.Construction.Entities.SalarySheet> SalarySheets => _conSalarySheets ??= new GenericRepository<Erp.Modules.Construction.Entities.SalarySheet>(_context);
+        private IGenericRepository<Erp.Modules.Construction.Entities.StaffAdvance>? _conStaffAdvances;
+        public IGenericRepository<Erp.Modules.Construction.Entities.StaffAdvance> StaffAdvances => _conStaffAdvances ??= new GenericRepository<Erp.Modules.Construction.Entities.StaffAdvance>(_context);
         private IGenericRepository<Erp.Modules.Sales.Entities.SalesSettings>? _salesSettings;
         private IGenericRepository<Erp.Modules.Sales.Entities.SalesSequence>? _salesSequences;
         public IGenericRepository<Erp.Modules.Sales.Entities.SalesSettings> SalesSettings => _salesSettings ??= new GenericRepository<Erp.Modules.Sales.Entities.SalesSettings>(_context);

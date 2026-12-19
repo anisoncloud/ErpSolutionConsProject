@@ -1,0 +1,20 @@
+@using Erp.Modules.Construction.DTOs
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "New salary sheet";
+    var o = (SalaryFormOptions)ViewBag.Options;
+    var projectId = (int?)ViewBag.ProjectId;
+    var last = DateTime.Today.AddMonths(DateTime.Today.Day < 15 ? -1 : 0);
+}
+<div class="page-header"><div><h1 class="page-title">New salary sheet</h1><p class="page-subtitle text-muted">Choose the project and the month the salary is for.</p></div></div>
+<form method="get" asp-action="Create" class="row g-3" style="max-width:40rem">
+    <div class="col-12"><label class="form-label">Project</label>
+        <select name="projectId" class="form-select" required><option value="">-- choose --</option>@foreach (var p in o.Projects) { <option value="@p.Id" selected="@(p.Id == projectId)">@p.Code - @p.Name</option> }</select></div>
+    <div class="col-md-6"><label class="form-label">Month</label>
+        <select name="month" class="form-select">@for (var m = 1; m <= 12; m++) { <option value="@m" selected="@(m == last.Month)">@(new DateTime(2000, m, 1).ToString("MMMM"))</option> }</select></div>
+    <div class="col-md-6"><label class="form-label">Year</label><input name="year" type="number" value="@last.Year" class="form-control" /></div>
+    <div class="col-12 form-actions">
+        <button class="btn btn-primary">Continue</button>
+        <a class="btn btn-outline-secondary" asp-action="Index">Cancel</a>
+    </div>
+</form>
