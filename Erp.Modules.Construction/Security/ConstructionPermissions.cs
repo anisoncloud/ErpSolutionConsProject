@@ -9,6 +9,14 @@ namespace Erp.Modules.Construction.Security
         /// <summary>Creating and editing projects (which also creates each project's site store).</summary>
         public const string ProjectManage = "CON.Project.Manage";
 
-        public static readonly IReadOnlyList<string> All = new[] { ProjectView, ProjectManage };
+        /// <summary>Site expenses: labour payments, tips, tea and water, carrying, small items.</summary>
+        public const string ExpenseView = "CON.Expense.View";
+        public const string ExpenseManage = "CON.Expense.Manage";
+        /// <summary>Posting an expense (sends its journal to Accounting) and reversing one.</summary>
+        public const string ExpensePost = "CON.Expense.Post";
+        /// <summary>The list of expense heads and the Accounting account each goes to.</summary>
+        public const string SetupManage = "CON.Setup.Manage";
+
+        public static readonly IReadOnlyList<string> All = new[] { ProjectView, ProjectManage, ExpenseView, ExpenseManage, ExpensePost, SetupManage };
     }
 }

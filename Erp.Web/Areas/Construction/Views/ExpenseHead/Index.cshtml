@@ -1,0 +1,28 @@
+@model List<Erp.Modules.Construction.DTOs.ExpenseHeadDto>
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Expense heads";
+    var canManage = (await Auth.AuthorizeAsync(User, Erp.Modules.Construction.Security.ConstructionPermissions.SetupManage)).Succeeded;
+}
+<div class="page-header"><span class="page-icon"><i class="bi bi-tags"></i></span><div><h1 class="page-title">Expense heads</h1><p class="page-subtitle text-muted">
+    The kinds of site expense and the Accounting expense account each one goes to. Several heads may share an account.
+</p></div>
+    @if (canManage) { <div class="page-actions"><a class="btn btn-primary" asp-action="Create"><i class="bi bi-plus-lg"></i> New head</a></div> }
+</div>
+<partial name="_Alerts" />
+<table class="table table-hover align-middle" style="max-width:64rem">
+    <thead><tr><th>Name</th><th>Account</th><th>Description</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var h in Model)
+    {
+        <tr class="@(h.IsActive ? "" : "row-muted")">
+            <td>@h.Name @if (!h.IsActive) { <span class="badge text-bg-light">inactive</span> }</td>
+            <td><span class="doc-no">@h.AccountCode</span> @h.AccountName @if (h.AccountName is null) { <span class="badge text-bg-warning">not a posting account</span> }</td>
+            <td class="text-muted">@h.Description</td>
+            <td class="text-end">@if (canManage) { <a class="btn btn-light border btn-icon-sm" asp-action="Edit" asp-route-id="@h.Id" title="Edit"><i class="bi bi-pencil"></i></a> }</td>
+        </tr>
+    }
+    @if (Model.Count == 0) { <tr><td colspan="4" class="empty-state"><i class="bi bi-tags"></i>No expense head yet.</td></tr> }
+    </tbody>
+</table>

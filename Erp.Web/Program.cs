@@ -149,6 +149,8 @@ builder.Services.AddScoped<Erp.Modules.Construction.Services.IConstructionUserCo
 builder.Services.AddScoped<Erp.Core.Contracts.Inventory.ISiteStoreService, Erp.Modules.PurchaseInventory.Services.SiteStoreService>();
 builder.Services.AddScoped<Erp.Modules.Construction.Services.IProjectService, Erp.Modules.Construction.Services.ProjectService>();
 builder.Services.AddScoped<Erp.Core.Contracts.Construction.IProjectLookup, Erp.Modules.Construction.Services.ProjectLookup>();
+// Site expenses post a draft journal to Accounting through IPurchaseAccountingGateway (project code as cost center).
+builder.Services.AddScoped<Erp.Modules.Construction.Services.ISiteExpenseService, Erp.Modules.Construction.Services.SiteExpenseService>();
 // CRM customers -> Accounting parties. Accounting only sees CRM through Erp.Core contracts; ICrmCustomerQuery is optional.
 builder.Services.AddSingleton(builder.Configuration.GetSection("Accounting").Get<Erp.Modules.Accounting.Services.AccountingOptions>()
                               ?? new Erp.Modules.Accounting.Services.AccountingOptions());

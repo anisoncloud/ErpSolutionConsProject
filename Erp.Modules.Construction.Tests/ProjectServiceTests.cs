@@ -189,6 +189,12 @@ namespace Erp.Modules.Construction.Tests
             Assert.Equal("5-1-1", costs[0].Code);
             Assert.Single(accounts, a => a.Name == ConstructionSeeder.StaffAdvanceAccount && a.AccountType == AccountType.Asset);
             Assert.DoesNotContain(accounts, a => a.IsControlAccount);
+
+            var heads = await check.Set<Erp.Modules.Construction.Entities.ExpenseHead>().ToListAsync();
+            Assert.Equal(ConstructionSeeder.ExpenseHeads.Length, heads.Count);   // the second run added none
+            var labour = heads.Single(h => h.Name == "Labour payment");
+            Assert.Equal(costs.Single(a => a.Name == "Labour Wages").Code, labour.AccountCode);
+            Assert.Equal(heads.Single(h => h.Name == "Tea and snacks").AccountCode, heads.Single(h => h.Name == "Drinking water").AccountCode);
         }
 
         [Fact]
@@ -212,6 +218,7 @@ namespace Erp.Modules.Construction.Tests
             await SeedAsync();
             using var check = Db();
             Assert.False(await check.Set<Account>().AnyAsync());
+            Assert.False(await check.Set<Erp.Modules.Construction.Entities.ExpenseHead>().AnyAsync());
         }
     }
 }

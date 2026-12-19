@@ -2,6 +2,7 @@ using Erp.Infrastructure.Data;
 using Erp.Modules.Accounting.Entities;
 using Erp.Modules.Accounting.Enums;
 using Erp.Modules.Accounting.Services;
+using Erp.Modules.Construction.Entities;
 using Erp.Modules.PurchaseInventory.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,6 +19,8 @@ namespace Erp.Infrastructure.Seed
     /// <item>a "Project Costs" expense group with one account per kind of site cost, and a "Staff Advances" asset account,
     /// only once the chart has its root accounts. No payable control account is added: a second one would stop Purchase
     /// from creating suppliers (see SupplierPartyService).</item>
+    /// <item>the usual site expense heads (labour payment, tips, tea and snacks, ...) mapped to those accounts, only while
+    /// there are no heads at all and the accounts exist.</item>
     /// </list>
     /// </summary>
     public static class ConstructionSeeder
@@ -39,6 +42,32 @@ namespace Erp.Infrastructure.Seed
             await SeedUnitsAsync(db);
             await SeedCatalogAsync(db);
             await SeedAccountsAsync(db);
+            await SeedExpenseHeadsAsync(db);
+        }
+
+        /// <summary>Head name, the "Project Costs" account it goes to, description.</summary>
+        public static readonly (string Head, string Account, string Description)[] ExpenseHeads =
+        {
+            ("Labour payment", "Labour Wages", "Daily or weekly payment to labourers or the labour sardar"),
+            ("Labour tips / bakshish", "Labour Tips and Bakshish", "Tips and bakshish to labourers"),
+            ("Tea and snacks", "Site Food and Water", "Tea, biscuits and snacks on site"),
+            ("Drinking water", "Site Food and Water", "Water jars and bottles"),
+            ("Transport and carrying", "Transport and Carrying", "Van, rickshaw, truck hire, loading and unloading"),
+            ("Electricity and utilities", "Site Utilities", "Site electricity, water connection, generator fuel"),
+            ("Small items and tools", "Miscellaneous Site Expenses", "Small items not kept in stock"),
+            ("Miscellaneous", "Miscellaneous Site Expenses", "Anything else")
+        };
+
+        private static async Task SeedExpenseHeadsAsync(AppDbContext db)
+        {
+            if (await db.Set<ExpenseHead>().AnyAsync()) return;
+            var group = await db.Set<Account>().FirstOrDefaultAsync(a => !a.IsDeleted && a.IsGroup && a.Name == ProjectCostGroup);
+            if (group is null) return;
+            var accounts = await db.Set<Account>().Where(a => !a.IsDeleted && a.ParentId == group.Id).ToDictionaryAsync(a => a.Name, a => a.Code);
+            foreach (var (head, account, description) in ExpenseHeads)
+                if (accounts.TryGetValue(account, out var code))
+                    db.Set<ExpenseHead>().Add(ExpenseHead.Create(head, code, description, "seed"));
+            await db.SaveChangesAsync();
         }
 
         private static async Task SeedUnitsAsync(AppDbContext db)

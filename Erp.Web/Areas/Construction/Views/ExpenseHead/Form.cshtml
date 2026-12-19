@@ -1,0 +1,34 @@
+@model Erp.Modules.Construction.DTOs.ExpenseHeadDto
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = Model.Id == 0 ? "New expense head" : "Edit " + Model.Name;
+    var accounts = (IReadOnlyList<Erp.Core.Contracts.Accounting.PostingAccountDto>)ViewBag.Accounts;
+}
+<div class="page-header"><div><h1 class="page-title">@ViewData["Title"]</h1></div></div>
+<form method="post" asp-action="Save" class="row g-3" style="max-width:48rem">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <div class="col-md-6"><label class="form-label">Name</label><input name="Name" value="@Model.Name" class="form-control" maxlength="100" required /></div>
+    <div class="col-md-6">
+        <label class="form-label">Expense account</label>
+        @if (accounts.Count > 0)
+        {
+            <select name="AccountCode" class="form-select">
+                <option value="">-- choose --</option>
+                @foreach (var a in accounts) { <option value="@a.Code" selected="@(string.Equals(a.Code, Model.AccountCode, StringComparison.OrdinalIgnoreCase))">@a.Code - @a.Name</option> }
+                @if (!string.IsNullOrEmpty(Model.AccountCode) && !accounts.Any(a => string.Equals(a.Code, Model.AccountCode, StringComparison.OrdinalIgnoreCase))) { <option value="@Model.AccountCode" selected>@Model.AccountCode (not a posting account)</option> }
+            </select>
+        }
+        else { <input name="AccountCode" value="@Model.AccountCode" class="form-control" maxlength="50" /> }
+    </div>
+    <div class="col-12"><label class="form-label">Description</label><input name="Description" value="@Model.Description" class="form-control" maxlength="300" /></div>
+    <div class="col-12 form-check ms-1">
+        <input type="checkbox" name="IsActive" value="true" class="form-check-input" id="active" checked="@Model.IsActive" />
+        <input type="hidden" name="IsActive" value="false" />@* after the box: the first value wins *@
+        <label class="form-check-label" for="active">In use</label>
+    </div>
+    <div class="col-12 form-actions">
+        <button class="btn btn-primary"><i class="bi bi-check2"></i> Save</button>
+        <a class="btn btn-outline-secondary" asp-action="Index">Cancel</a>
+    </div>
+</form>

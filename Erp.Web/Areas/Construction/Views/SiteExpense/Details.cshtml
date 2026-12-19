@@ -1,0 +1,82 @@
+@model Erp.Modules.Construction.DTOs.SiteExpenseDetailsDto
+@using Erp.Modules.Construction.Enums
+@using Erp.Modules.Construction.Security
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = Model.Number;
+    var canManage = (await Auth.AuthorizeAsync(User, ConstructionPermissions.ExpenseManage)).Succeeded;
+    var canPost = (await Auth.AuthorizeAsync(User, ConstructionPermissions.ExpensePost)).Succeeded;
+    var s = Model.Status;
+    var draft = s == SiteExpenseStatus.Draft;
+    var badge = s switch { SiteExpenseStatus.Draft => "secondary", SiteExpenseStatus.Posted => "success", _ => "dark" };
+}
+<div class="d-flex align-items-center mb-2 doc-head">
+    <h5 class="mb-0">Site expense @Model.Number <span class="badge text-bg-@badge">@s</span></h5>
+    <div class="ms-auto d-flex gap-2">
+        <a class="btn btn-outline-secondary btn-sm d-print-none" asp-action="Index">Back</a>
+        <button class="btn btn-outline-primary btn-sm d-print-none" onclick="window.print()">Print</button>
+        @if (canManage && draft) { <a class="btn btn-outline-secondary btn-sm d-print-none" asp-action="Edit" asp-route-id="@Model.Id"><i class="bi bi-pencil"></i> Edit</a> }
+        @if (canPost && draft)
+        {
+            <form asp-action="Post" method="post" class="d-inline d-print-none" onsubmit="return confirm('Post this expense? Its journal goes to Accounting.')"><input type="hidden" name="id" value="@Model.Id" /><button class="btn btn-success btn-sm"><i class="bi bi-check2-all"></i> Post</button></form>
+        }
+    </div>
+</div>
+<partial name="_Alerts" />
+
+<dl class="row" style="max-width:56rem">
+    <dt class="col-sm-3">Date</dt><dd class="col-sm-9">@Model.ExpenseDate.ToString("dd MMM yyyy")</dd>
+    <dt class="col-sm-3">Project</dt><dd class="col-sm-9"><a asp-controller="Project" asp-action="Details" asp-route-id="@Model.ProjectId">@Model.ProjectLabel</a></dd>
+    <dt class="col-sm-3">Paid from</dt><dd class="col-sm-9">@Model.PaymentAccountCode @(Model.PaymentAccountName is null ? "" : "- " + Model.PaymentAccountName)</dd>
+    @if (Model.Notes != null) { <dt class="col-sm-3">Notes</dt><dd class="col-sm-9">@Model.Notes</dd> }
+    <dt class="col-sm-3">Prepared by</dt><dd class="col-sm-9">@Model.CreatedBy</dd>
+    @if (Model.PostedBy != null) { <dt class="col-sm-3">Posted by</dt><dd class="col-sm-9">@Model.PostedBy (@Model.PostedAt?.ToLocalTime().ToString("dd MMM yyyy"))</dd> }
+    @if (s == SiteExpenseStatus.Cancelled) { <dt class="col-sm-3">Cancelled because</dt><dd class="col-sm-9">@Model.CancelReason</dd> }
+    @if (s == SiteExpenseStatus.Reversed) { <dt class="col-sm-3">Reversed because</dt><dd class="col-sm-9">@Model.ReversalReason</dd> }
+    @if (s is SiteExpenseStatus.Posted or SiteExpenseStatus.Reversed)
+    {
+        <dt class="col-sm-3">Accounting</dt>
+        <dd class="col-sm-9">
+            @if (Model.VoucherId is int vid) { <a asp-area="Accounting" asp-controller="Voucher" asp-action="Details" asp-route-id="@vid">@(Model.VoucherNo ?? "Draft voucher")</a> <span class="badge text-bg-light border">@Model.VoucherStatus</span> }
+            else if (!Model.AccountingConnected) { <span class="text-muted">Accounting is not connected.</span> }
+            else
+            {
+                <span class="text-muted">No voucher in Accounting.</span>
+                @if (canPost && s == SiteExpenseStatus.Posted)
+                {
+                    <form asp-action="Send" method="post" class="d-inline d-print-none"><input type="hidden" name="id" value="@Model.Id" /><button class="btn btn-link btn-sm p-0 align-baseline">Send again</button></form>
+                }
+            }
+        </dd>
+    }
+</dl>
+
+<table class="table table-sm align-middle" style="max-width:72rem">
+    <thead><tr><th>Head</th><th>Paid to</th><th>Description</th><th class="text-end">Qty</th><th class="text-end">Amount</th></tr></thead>
+    <tbody>
+    @foreach (var l in Model.Lines)
+    {
+        <tr><td>@l.HeadName</td><td>@l.PaidTo</td><td>@l.Description</td><td class="text-end">@l.Quantity?.ToString("0.##") @l.Unit</td><td class="text-end">@l.Amount.ToString("N2")</td></tr>
+    }
+    </tbody>
+    <tfoot><tr class="fw-semibold"><td colspan="4" class="text-end">Total</td><td class="text-end">@Model.Total.ToString("N2")</td></tr></tfoot>
+</table>
+
+@if (canManage && draft)
+{
+    <form asp-action="Cancel" method="post" class="d-flex gap-2 mt-3 d-print-none" style="max-width:36rem" onsubmit="return confirm('Cancel this expense?')">
+        <input type="hidden" name="id" value="@Model.Id" />
+        <input name="reason" class="form-control form-control-sm" placeholder="Reason for cancelling" />
+        <button class="btn btn-outline-danger btn-sm text-nowrap">Cancel expense</button>
+    </form>
+}
+@if (canPost && s == SiteExpenseStatus.Posted)
+{
+    <form asp-action="Reverse" method="post" class="d-flex gap-2 mt-3 d-print-none" style="max-width:36rem" onsubmit="return confirm('Reverse this expense?')">
+        <input type="hidden" name="id" value="@Model.Id" />
+        <input name="reason" class="form-control form-control-sm" placeholder="Why it is being reversed" />
+        <button class="btn btn-outline-danger btn-sm text-nowrap">Reverse expense</button>
+    </form>
+    <div class="form-text d-print-none">Reverse its voucher in Accounting first (or delete it while it is a draft).</div>
+}

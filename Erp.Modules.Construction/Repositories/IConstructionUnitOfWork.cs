@@ -6,5 +6,8 @@ namespace Erp.Modules.Construction.Repositories
     public interface IConstructionUnitOfWork : IUnitOfWork
     {
         IGenericRepository<Project> Projects { get; }
+        IGenericRepository<ExpenseHead> ExpenseHeads { get; }
+        IGenericRepository<SiteExpense> SiteExpenses { get; }
+        IGenericRepository<ConstructionSequence> ConstructionSequences { get; }
     }
 }

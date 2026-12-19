@@ -22,7 +22,7 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 | 1 | Skeleton, project master with site store, seed (units, materials, project cost accounts) | Done (migration `AddConstructionProjects` applied 2026-12-19; seeder not yet run against the database; screens not tried in a browser) |
 | 2 | Direct purchase (with or without a supplier, truck count/CFT), in Purchase & Inventory | Done (migration `AddDirectPurchase` applied 2026-12-19; screens not tried in a browser) |
 | 3 | Material issue to a project (project and work area on stock issues), project cost center on vouchers | Done (migration `AddProjectToStockIssues` applied 2026-12-19; screens not tried in a browser) |
-| 4 | Site expenses: labour payment, tips, snacks, water, misc; posting settings | Not started |
+| 4 | Site expenses: labour payment, tips, snacks, water, misc; posting settings (as expense heads) | Done (migration `AddSiteExpenses` applied 2026-12-19; screens not tried in a browser) |
 | 5 | Contractors: work orders, running bills, payments | Not started |
 | 6 | Monthly salary sheet, staff advances | Not started |
 | 7 | Reports and project dashboard (purchase summary with rates, consumption, balance, supplier dues, cost vs budget) | Not started |
@@ -32,7 +32,9 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 - Direct purchases (slice 2): paying a supplier at the moment of a credit purchase is not on the purchase itself; record the
   payment as a payment voucher in Accounting. No product price
   history or supplier last-price is updated from direct purchases; the rates are read from the purchase lines (slice 7 reports).
-- Posting settings (which account each kind of site cost goes to) arrive with slice 4, when the first document posts.
+- Site expenses: posting needs the Accounting permission `Accounting.Voucher.Create` as well (the journal is created as the
+  user who posts). Only paid-at-once expenses: there is no "payable to the labour sardar" or advance to labour yet. An expense's
+  journal is not changed if its heads' accounts change after it was sent. No attachment (photo of the memo) on an expense.
 - `IEmployeeLookup` (HRM employees for the salary sheet) arrives with slice 6.
 - The seeder adds a "Project Costs" expense group and a "Staff Advances" asset account to the chart, but **no "Contractor
   Payable" account**: a second payable control account would stop Purchase from creating suppliers (SupplierPartyService
@@ -45,6 +47,30 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 - Tests run on the EF in-memory database: no transactions, unique indexes or row versions, and searches are case-sensitive there.
 
 ## Change log (newest first)
+
+### 2026-12-19 (slice 4: site expenses)
+- **Expense heads** (`con.ExpenseHead`): name, Accounting expense account, description, in use. This is the "posting
+  settings" of the plan: each kind of site cost says which account it goes to; several heads may share one. The seeder adds
+  eight heads (labour payment, labour tips / bakshish, tea and snacks, drinking water, transport and carrying, electricity and
+  utilities, small items and tools, miscellaneous) mapped to the "Project Costs" accounts, only while there are no heads.
+  Screen: Construction > Setup > Expense heads (permission `CON.Setup.Manage` to change).
+- **Site expense** (`con.SiteExpense` + lines, numbered `EXP-2026-0001` from `con.Sequence`): date, project (required; closed
+  projects refused for new ones), paid-from cash or bank account, notes; lines with head, paid to (e.g. the labour sardar),
+  description, optional quantity and unit (12 labour, 3 trips), amount. Draft → Posted, Cancelled (draft, with reason) or
+  Reversed (with reason, only once Accounting holds no live voucher for it).
+- Posting sends a draft journal to Accounting at once through `IPurchaseAccountingGateway.CreateDraftJournalAsync`
+  (source `Construction`, key `EXP:{id}`): one debit per expense account with the project code as cost center, credit the
+  cash or bank account. A refusal by Accounting undoes the posting. Without Accounting the expense posts and "Send again"
+  sends it later (idempotent by key). Details show the voucher and its status.
+- Permissions `CON.Expense.View/Manage/Post`, `CON.Setup.Manage`. Screens: Site expenses (filters: project, status, dates,
+  text; posted total), form with five blank rows and a live total, details with post / cancel / reverse / send again. The
+  project page links to its expenses and "New expense".
+- Files: `Entities/SiteExpense.cs` (ExpenseHead, SiteExpense, SiteExpenseLine, ConstructionSequence), `DTOs/SiteExpenseDtos.cs`,
+  `Services/SiteExpenseService.cs`, configuration, UoW, `ConstructionSeeder.SeedExpenseHeadsAsync`, Program.cs,
+  `Areas/Construction/Controllers/{SiteExpense,ExpenseHead}Controller.cs` and views, sidebar.
+- Migration `AddSiteExpenses` (tables `con.ExpenseHead`, `con.SiteExpense`, `con.SiteExpenseLine`, `con.Sequence`), applied to the local database 2026-12-19.
+- Tests: `SiteExpenseServiceTests` (9, with a fake Accounting gateway) and expense heads in the seeder test. 23 Construction
+  tests pass; all suites pass. No Purchase & Inventory or Accounting code changed.
 
 ### 2026-12-19 (slice 3: material issues to projects, cost centers)
 - Stock issues carry a project and a work area ("3rd floor slab"). A project's issue comes from its site store, an issue from a

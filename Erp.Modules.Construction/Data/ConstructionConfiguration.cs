@@ -4,7 +4,12 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Erp.Modules.Construction.Data
 {
-    public class ConstructionConfiguration : IEntityTypeConfiguration<Project>
+    public class ConstructionConfiguration :
+        IEntityTypeConfiguration<Project>,
+        IEntityTypeConfiguration<ExpenseHead>,
+        IEntityTypeConfiguration<SiteExpense>,
+        IEntityTypeConfiguration<SiteExpenseLine>,
+        IEntityTypeConfiguration<ConstructionSequence>
     {
         public const string Schema = "con";
 
@@ -24,6 +29,60 @@ namespace Erp.Modules.Construction.Data
             b.Ignore(x => x.IsOpen);
             b.HasIndex(x => x.Code).IsUnique().HasFilter("[IsDeleted] = 0");
             b.HasIndex(x => x.WarehouseId).IsUnique().HasFilter("[WarehouseId] IS NOT NULL AND [IsDeleted] = 0");
+        }
+
+        public void Configure(EntityTypeBuilder<ExpenseHead> b)
+        {
+            b.ToTable("ExpenseHead", Schema);
+            b.Property(x => x.Name).HasMaxLength(100).IsRequired();
+            b.Property(x => x.AccountCode).HasMaxLength(50).IsRequired();
+            b.Property(x => x.Description).HasMaxLength(300);
+            b.Property(x => x.CreatedBy).HasMaxLength(256);
+            b.Property(x => x.UpdatedBy).HasMaxLength(256);
+            b.HasIndex(x => x.Name).IsUnique().HasFilter("[IsDeleted] = 0");
+        }
+
+        public void Configure(EntityTypeBuilder<SiteExpense> b)
+        {
+            b.ToTable("SiteExpense", Schema);
+            b.Property(x => x.Number).HasMaxLength(30).IsRequired();
+            b.Property(x => x.PaymentAccountCode).HasMaxLength(50).IsRequired();
+            b.Property(x => x.Notes).HasMaxLength(500);
+            b.Property(x => x.PostedBy).HasMaxLength(256);
+            b.Property(x => x.CancelReason).HasMaxLength(300);
+            b.Property(x => x.ReversalReason).HasMaxLength(300);
+            b.Property(x => x.CreatedBy).HasMaxLength(256);
+            b.Property(x => x.UpdatedBy).HasMaxLength(256);
+            b.Property(x => x.Status).HasConversion<int>();
+            b.Property(x => x.RowVersion).IsRowVersion();
+            b.Ignore(x => x.Total);
+            b.HasIndex(x => x.Number).IsUnique();
+            b.HasIndex(x => new { x.ProjectId, x.ExpenseDate });
+            b.HasIndex(x => x.Status);
+            b.HasOne<Project>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Restrict);
+            b.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.ExpenseId).OnDelete(DeleteBehavior.Cascade);
+            b.Navigation(x => x.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
+        }
+
+        public void Configure(EntityTypeBuilder<SiteExpenseLine> b)
+        {
+            b.ToTable("SiteExpenseLine", Schema, t => t.HasCheckConstraint("CK_SiteExpenseLine_Amount", "[Amount] > 0"));
+            b.Property(x => x.PaidTo).HasMaxLength(150);
+            b.Property(x => x.Description).HasMaxLength(300);
+            b.Property(x => x.Unit).HasMaxLength(20);
+            b.Property(x => x.Quantity).HasPrecision(18, 2);
+            b.Property(x => x.Amount).HasPrecision(18, 2);
+            b.Property(x => x.CreatedBy).HasMaxLength(256);
+            b.Property(x => x.UpdatedBy).HasMaxLength(256);
+            b.HasIndex(x => x.ExpenseHeadId);
+            b.HasOne<ExpenseHead>().WithMany().HasForeignKey(x => x.ExpenseHeadId).OnDelete(DeleteBehavior.Restrict);
+        }
+
+        public void Configure(EntityTypeBuilder<ConstructionSequence> b)
+        {
+            b.ToTable("Sequence", Schema);
+            b.Property(x => x.Key).HasMaxLength(20).IsRequired();
+            b.HasIndex(x => new { x.Key, x.Year }).IsUnique();
         }
     }
 }

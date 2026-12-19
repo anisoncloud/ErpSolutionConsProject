@@ -1,0 +1,61 @@
+@model List<Erp.Modules.Construction.DTOs.SiteExpenseListItemDto>
+@using Erp.Modules.Construction.DTOs
+@using Erp.Modules.Construction.Enums
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Site expenses";
+    var canManage = (await Auth.AuthorizeAsync(User, Erp.Modules.Construction.Security.ConstructionPermissions.ExpenseManage)).Succeeded;
+    var o = (SiteExpenseFormOptions)ViewBag.Options;
+    var projectId = (int?)ViewBag.ProjectId;
+    var status = (SiteExpenseStatus?)ViewBag.Status;
+    var live = Model.Where(e => e.Status == SiteExpenseStatus.Posted).Sum(e => e.Total);
+}
+<div class="page-header"><span class="page-icon"><i class="bi bi-cash-coin"></i></span><div><h1 class="page-title">Site expenses</h1><p class="page-subtitle text-muted">
+    Money paid on site: labour payments, tips, tea and water, carrying, small items not kept in stock. Posting sends the journal to Accounting.
+</p></div>
+    @if (canManage) { <div class="page-actions"><a class="btn btn-primary" asp-action="Create" asp-route-projectId="@projectId"><i class="bi bi-plus-lg"></i> New expense</a></div> }
+</div>
+<partial name="_Alerts" />
+<form method="get" class="filter-bar">
+    <div class="input-icon grow"><i class="bi bi-search"></i><input name="term" value="@ViewBag.Term" class="form-control" placeholder="Number, paid to, description" /></div>
+    <div class="col-md-2">
+        <select name="projectId" class="form-select">
+            <option value="">All projects</option>
+            @foreach (var p in o.Projects) { <option value="@p.Id" selected="@(p.Id == projectId)">@p.Code</option> }
+        </select>
+    </div>
+    <div class="col-md-2">
+        <select name="status" class="form-select">
+            <option value="">Every status</option>
+            @foreach (var s in Enum.GetValues<SiteExpenseStatus>()) { <option value="@s" selected="@(status == s)">@s</option> }
+        </select>
+    </div>
+    <div class="col-auto"><input type="date" name="from" value="@(((DateTime?)ViewBag.From)?.ToString("yyyy-MM-dd"))" class="form-control" title="From" /></div>
+    <div class="col-auto"><input type="date" name="to" value="@(((DateTime?)ViewBag.To)?.ToString("yyyy-MM-dd"))" class="form-control" title="To" /></div>
+    <div class="col-auto"><button class="btn btn-outline-secondary">Search</button></div>
+</form>
+<table class="table table-hover align-middle">
+    <thead><tr><th>Number</th><th>Date</th><th>Project</th><th>Heads</th><th class="text-end">Amount</th><th>Status</th></tr></thead>
+    <tbody>
+    @foreach (var e in Model)
+    {
+        <tr class="@(e.Status is SiteExpenseStatus.Cancelled or SiteExpenseStatus.Reversed ? "row-muted" : "")">
+            <td class="doc-no"><a asp-action="Details" asp-route-id="@e.Id">@e.Number</a></td>
+            <td class="muted-date">@e.ExpenseDate.ToString("dd MMM yyyy")</td>
+            <td>@e.ProjectLabel</td>
+            <td>@e.Heads</td>
+            <td class="text-end">@e.Total.ToString("N2")</td>
+            <td><span class="badge @Badge(e.Status)">@e.Status</span></td>
+        </tr>
+    }
+    @if (Model.Count == 0) { <tr><td colspan="6" class="empty-state"><i class="bi bi-cash-coin"></i>No site expense found.</td></tr> }
+    </tbody>
+    @if (live != 0) { <tfoot><tr class="fw-semibold"><td colspan="4" class="text-end">Posted total</td><td class="text-end">@live.ToString("N2")</td><td></td></tr></tfoot> }
+</table>
+@functions {
+    public static string Badge(SiteExpenseStatus s) => s switch
+    {
+        SiteExpenseStatus.Draft => "text-bg-secondary", SiteExpenseStatus.Posted => "text-bg-success", _ => "text-bg-dark"
+    };
+}

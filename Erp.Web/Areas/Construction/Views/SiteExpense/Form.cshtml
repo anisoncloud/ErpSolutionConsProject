@@ -1,0 +1,94 @@
+@model Erp.Modules.Construction.DTOs.SiteExpenseEditDto
+@using Erp.Modules.Construction.DTOs
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    var isEdit = Model.Id != 0;
+    ViewData["Title"] = isEdit ? "Edit expense " + Model.Number : "New site expense";
+    var o = (SiteExpenseFormOptions)ViewBag.Options;
+    var canPost = (await Auth.AuthorizeAsync(User, Erp.Modules.Construction.Security.ConstructionPermissions.ExpensePost)).Succeeded;
+}
+<div class="page-header"><div><h1 class="page-title">@ViewData["Title"]</h1><p class="page-subtitle text-muted">
+    One expense can hold several payments of the same day: e.g. labour payment, tips and tea. Materials kept in stock are bought with a direct purchase instead.
+</p></div></div>
+<form method="post" asp-action="@(isEdit ? "Edit" : "Create")" asp-route-id="@(isEdit ? Model.Id : null)" class="row g-3" style="max-width:72rem" id="expForm">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <input type="hidden" name="Number" value="@Model.Number" />
+    <div class="col-md-3"><label class="form-label">Date</label><input name="ExpenseDate" type="date" value="@Model.ExpenseDate.ToString("yyyy-MM-dd")" class="form-control" /></div>
+    <div class="col-md-5">
+        <label class="form-label">Project</label>
+        <select name="ProjectId" class="form-select">
+            <option value="0">-- choose --</option>
+            @foreach (var p in o.Projects) { <option value="@p.Id" selected="@(p.Id == Model.ProjectId)">@p.Code - @p.Name</option> }
+        </select>
+    </div>
+    <div class="col-md-4">
+        <label class="form-label">Paid from</label>
+        @if (o.CashAccounts.Count > 0)
+        {
+            <select name="PaymentAccountCode" class="form-select">
+                <option value="">-- choose --</option>
+                @foreach (var a in o.CashAccounts) { <option value="@a.Code" selected="@(string.Equals(a.Code, Model.PaymentAccountCode, StringComparison.OrdinalIgnoreCase))">@a.Code - @a.Name</option> }
+            </select>
+        }
+        else
+        {
+            <input name="PaymentAccountCode" value="@Model.PaymentAccountCode" class="form-control" placeholder="Cash account code" />
+            <div class="form-text">Accounting has no account marked as cash or bank yet.</div>
+        }
+    </div>
+    <div class="col-12"><label class="form-label">Notes</label><input name="Notes" value="@Model.Notes" class="form-control" maxlength="500" /></div>
+
+    <div class="col-12">
+        <div class="section-title"><i class="bi bi-cash-coin"></i> Payments</div>
+        <table class="table table-sm align-middle" id="lines">
+            <thead><tr>
+                <th style="width:14rem">Head</th><th style="width:12rem">Paid to</th><th>Description</th>
+                <th style="width:6rem">Qty</th><th style="width:6rem">Unit</th><th style="width:9rem" class="text-end">Amount</th>
+            </tr></thead>
+            <tbody>
+            @for (var i = 0; i < Model.Lines.Count; i++)
+            {
+                var line = Model.Lines[i];
+                <tr>
+                    <td>
+                        <select name="Lines[@i].ExpenseHeadId" class="form-select form-select-sm head">
+                            <option value="0">-- none --</option>
+                            @foreach (var h in o.Heads) { <option value="@h.Id" selected="@(h.Id == line.ExpenseHeadId)">@h.Name</option> }
+                            @if (line.ExpenseHeadId != 0 && o.Heads.All(h => h.Id != line.ExpenseHeadId)) { <option value="@line.ExpenseHeadId" selected>Head #@line.ExpenseHeadId (not in use)</option> }
+                        </select>
+                    </td>
+                    <td><input name="Lines[@i].PaidTo" value="@line.PaidTo" class="form-control form-control-sm" maxlength="150" placeholder="e.g. sardar Karim" /></td>
+                    <td><input name="Lines[@i].Description" value="@line.Description" class="form-control form-control-sm" maxlength="300" /></td>
+                    <td><input name="Lines[@i].Quantity" value="@line.Quantity?.ToString("0.##")" class="form-control form-control-sm" /></td>
+                    <td><input name="Lines[@i].Unit" value="@line.Unit" class="form-control form-control-sm" maxlength="20" placeholder="labour, trip" /></td>
+                    <td><input name="Lines[@i].Amount" value="@(line.Amount == 0 ? "" : line.Amount.ToString("0.##"))" class="form-control form-control-sm text-end amount" /></td>
+                </tr>
+            }
+            </tbody>
+            <tfoot><tr class="fw-semibold"><td colspan="5" class="text-end">Total</td><td class="text-end" id="total"></td></tr></tfoot>
+        </table>
+        <div class="form-text">Quantity and unit are optional (e.g. 12 labour, 3 trips). Leave unused rows on "none"; save to get more rows.</div>
+    </div>
+    <div class="col-12 form-actions">
+        <button class="btn btn-primary" name="post" value="false"><i class="bi bi-check2"></i> Save draft</button>
+        @if (canPost) { <button class="btn btn-success" name="post" value="true" onclick="return confirm('Save and post this expense? Its journal goes to Accounting.')"><i class="bi bi-check2-all"></i> Save and post</button> }
+        <a class="btn btn-outline-secondary" asp-action="@(isEdit ? "Details" : "Index")" asp-route-id="@(isEdit ? Model.Id : null)">Cancel</a>
+    </div>
+</form>
+@section Scripts {
+<script>
+(function () {
+    const form = document.getElementById('expForm');
+    const num = v => { const n = parseFloat((v || '').replace(/,/g, '')); return isNaN(n) ? 0 : n; };
+    function totals() {
+        let total = 0;
+        form.querySelectorAll('#lines tbody tr').forEach(tr => { if (tr.querySelector('.head').value !== '0') total += num(tr.querySelector('.amount').value); });
+        document.getElementById('total').textContent = total.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    form.addEventListener('input', totals);
+    form.addEventListener('change', totals);
+    totals();
+})();
+</script>
+}

@@ -27,7 +27,9 @@
         }),
         new NavModule("Construction", "Construction", "bi-buildings", Prefixes: new[] { "CON." }, Links: new[]
         {
-            new NavLink("Projects", "Project", "Index", "bi-buildings")
+            new NavLink("Projects", "Project", "Index", "bi-buildings"),
+            new NavLink("Site expenses", "SiteExpense", "Index", "bi-cash-coin"),
+            new NavLink("Expense heads", "ExpenseHead", "Index", "bi-tags", Heading: "Setup")
         }),
         new NavModule("PurchaseInventory", "Purchase & Inventory", "bi-box-seam", Prefixes: new[] { "PI." }, Links: new[]
         {
