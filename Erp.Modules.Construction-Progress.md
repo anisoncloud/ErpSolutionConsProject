@@ -72,7 +72,7 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
   both reports agree. `ProjectCostDto.TotalSpent` = materials bought + not stocked + site expenses + contractor bills + salaries.
 - Project page: "Total spent" line and a "total spent" link. User guide updated.
 - Test `Spending_counts_materials_when_bought_and_adds_every_section` (47 Construction tests pass). No migration. Not
-  committed yet. Not tried in a browser.
+  tried in a browser. Commit `40d8187` (branch `construction-module`).
 - Bills entered directly in Accounting under the project's cost center are not included (Construction documents only).
 
 ### 2026-12-20 (fix: site expense "The value '' is invalid")
