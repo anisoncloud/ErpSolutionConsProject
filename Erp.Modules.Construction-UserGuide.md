@@ -73,6 +73,10 @@ All of them can be filtered by project and dates, and printed.
 - **Project cost:** every project's materials used, items bought that are not stocked, site expenses, contractor bills and
   salaries, the total against the budget, what is still in the store and what is owed to contractors. The project's own
   page shows the same as "Cost so far".
+- **Project spending:** everything spent on one project, with materials counted when **bought** (used or still in the
+  store): each material bought, items not stocked, site expenses by head (labour payment, internet bill, ...), contractor
+  bills by contractor and salaries by month, with the **total spent** against the budget. The project's page shows it as
+  "Total spent". A bill entered directly in Accounting is not included.
 - **Cost by month:** each kind of cost per month, with site expenses split by head.
 - **Material purchases:** per material, how much was bought (with trucks), for how much, and the average, lowest and
   highest rate, from suppliers and from shops. Tick "Show every line" to see each purchase.

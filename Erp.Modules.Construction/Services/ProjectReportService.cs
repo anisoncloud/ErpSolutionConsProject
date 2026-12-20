@@ -21,6 +21,8 @@ namespace Erp.Modules.Construction.Services
         /// <summary>The project's site store: opening, received, issued, other, closing.</summary>
         Task<IReadOnlyList<MaterialBalanceRow>> MaterialBalanceAsync(int projectId, DateTime from, DateTime to);
         Task<CostByMonthReport> CostsByMonthAsync(int? projectId, DateTime from, DateTime to);
+        /// <summary>Everything spent on one project, materials counted when bought; null when there is no such project.</summary>
+        Task<ProjectSpendingReport?> SpendingAsync(int projectId, DateTime? from, DateTime? to);
     }
 
     public class ProjectReportService : IProjectReportService
@@ -156,6 +158,41 @@ namespace Erp.Modules.Construction.Services
                     Salaries = sheets.Where(s => s.ProjectId == p.Id).Sum(s => s.Gross - s.OtherDeducted)
                 };
             }).ToList();
+        }
+
+        public async Task<ProjectSpendingReport?> SpendingAsync(int projectId, DateTime? from, DateTime? to)
+        {
+            var cost = await ProjectCostAsync(projectId, from, to);
+            if (cost is null) return null;
+            var start = from?.Date ?? DateTime.MinValue;
+            var end = to?.Date ?? DateTime.MaxValue.Date;
+
+            // Same filters as CostsAsync, so the sections add up to its totals.
+            var workOrders = await _uow.ContractorWorkOrders.Query().AsNoTracking().Where(w => !w.IsDeleted && w.ProjectId == projectId)
+                .ToDictionaryAsync(w => w.Id, w => w.ContractorId);
+            var woIds = workOrders.Keys.ToList();
+            var bills = await _uow.ContractorTransactions.Query().AsNoTracking()
+                .Where(t => !t.IsDeleted && t.Status == ContractorTransactionStatus.Posted && t.Kind == ContractorTransactionKind.Bill
+                            && woIds.Contains(t.WorkOrderId) && t.TransactionDate >= start && t.TransactionDate <= end)
+                .Select(t => new { t.WorkOrderId, t.Amount }).ToListAsync();
+            var contractorIds = workOrders.Values.Distinct().ToList();
+            var contractors = await _uow.Contractors.Query().AsNoTracking().Where(c => contractorIds.Contains(c.Id))
+                .ToDictionaryAsync(c => c.Id, c => c.Code + " - " + c.Name);
+
+            var sheets = await _uow.SalarySheets.Query().AsNoTracking().Include(s => s.Lines)
+                .Where(s => !s.IsDeleted && s.Status == SalarySheetStatus.Posted && s.ProjectId == projectId).ToListAsync();
+            sheets = sheets.Where(s => new DateTime(s.Year, s.Month, 1) >= new DateTime(start.Year, start.Month, 1) && new DateTime(s.Year, s.Month, 1) <= end).ToList();
+
+            return new ProjectSpendingReport
+            {
+                Cost = cost,
+                Materials = (await MaterialPurchasesAsync(projectId, from, to)).Summary,
+                ContractorBills = bills.GroupBy(b => workOrders[b.WorkOrderId])
+                    .Select(g => new CostLine { Name = contractors.GetValueOrDefault(g.Key) ?? "?", Amount = g.Sum(b => b.Amount) })
+                    .OrderByDescending(c => c.Amount).ToList(),
+                Salaries = sheets.GroupBy(s => new DateTime(s.Year, s.Month, 1)).OrderBy(g => g.Key)
+                    .Select(g => new CostLine { Name = g.Key.ToString("MMMM yyyy"), Amount = g.Sum(s => s.Gross - s.OtherDeducted) }).ToList()
+            };
         }
 
         public async Task<CostByMonthReport> CostsByMonthAsync(int? projectId, DateTime from, DateTime to)

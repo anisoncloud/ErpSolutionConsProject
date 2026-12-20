@@ -25,14 +25,16 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 | 4 | Site expenses: labour payment, tips, snacks, water, misc; posting settings (as expense heads) | Done (migration `AddSiteExpenses` applied 2026-12-19; screens not tried in a browser) |
 | 5 | Contractors: work orders, running bills, payments | Done (migration `AddContractors` applied 2026-12-19; screens not tried in a browser) |
 | 6 | Monthly salary sheet, staff advances | Done (migration `AddSalarySheets` applied 2026-12-19; screens not tried in a browser) |
-| 7 | Reports and project dashboard (purchase summary with rates, consumption, balance, supplier dues, cost vs budget) | Done (no migration; screens not tried in a browser) |
-| 8 | Tests and documentation | Done: 46 Construction tests incl. an end-to-end test on real Accounting; standard roles; user guide `Erp.Modules.Construction-UserGuide.md` |
+| 7 | Reports and project dashboard (purchase summary with rates, consumption, balance, supplier dues, cost vs budget; project spending added 2026-12-21) | Done (no migration; screens not tried in a browser) |
+| 8 | Tests and documentation | Done: 47 Construction tests incl. an end-to-end test on real Accounting; standard roles; user guide `Erp.Modules.Construction-UserGuide.md` |
 
 ## Known gaps
 - Reports (slice 7): supplier dues are not per project (suppliers are Accounting parties; the reports link to Accounting's
   supplier aging). Goods receipts count for a project only when received into its site store. Cost is by document date;
   salaries by the month they are for. A product bought in two units would show mixed quantities (one stock unit per product
   is assumed). The material purchase report reads lines in memory: fine for a site's volume, not tuned for very large data.
+  Project spending covers Construction and P&I documents only, not bills entered directly in Accounting with the project's
+  cost center.
   No export to Excel or PDF (the pages print).
 - Direct purchases (slice 2): paying a supplier at the moment of a credit purchase is not on the purchase itself; record the
   payment as a payment voucher in Accounting. No product price
@@ -60,6 +62,18 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 - Tests run on the EF in-memory database: no transactions, unique indexes or row versions, and searches are case-sensitive there.
 
 ## Change log (newest first)
+
+### 2026-12-21 (Project spending report)
+- New report **Construction > Reports > Project spending** (`ReportController.Spending`, `Views/Report/Spending.cshtml`,
+  tab added in `_Nav`): everything spent on one project with materials counted when bought: each material bought
+  (stocked), items not stocked, site expenses by head, contractor bills by contractor, salaries by month, total spent
+  against the budget, plus materials still in the store, owed to contractors and the cost (materials when used) for comparison.
+- `IProjectReportService.SpendingAsync` returns the new `ProjectSpendingReport`; its totals come from `ProjectCostAsync`, so
+  both reports agree. `ProjectCostDto.TotalSpent` = materials bought + not stocked + site expenses + contractor bills + salaries.
+- Project page: "Total spent" line and a "total spent" link. User guide updated.
+- Test `Spending_counts_materials_when_bought_and_adds_every_section` (47 Construction tests pass). No migration. Not
+  committed yet. Not tried in a browser.
+- Bills entered directly in Accounting under the project's cost center are not included (Construction documents only).
 
 ### 2026-12-20 (fix: site expense "The value '' is invalid")
 - `SiteExpenseController`: saving failed whenever a Payments row was left empty, because its empty Amount box could not

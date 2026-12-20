@@ -33,6 +33,14 @@ namespace Erp.Web.Areas.Construction.Controllers
             return View(await _reports.ProjectCostsAsync(from, to));
         }
 
+        /// <summary>Everything spent on one project, materials counted when bought.</summary>
+        [HttpGet]
+        public async Task<IActionResult> Spending(int? projectId, DateTime? from, DateTime? to)
+        {
+            await Filters(projectId, from, to);
+            return View(projectId is int p ? await _reports.SpendingAsync(p, from, to) : null);
+        }
+
         [HttpGet]
         public async Task<IActionResult> Purchases(int? projectId, DateTime? from, DateTime? to, string? term, bool detail = false)
         {

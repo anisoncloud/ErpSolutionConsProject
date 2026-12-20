@@ -108,6 +108,30 @@ namespace Erp.Modules.Construction.Tests
         }
 
         [Fact]
+        public async Task Spending_counts_materials_when_bought_and_adds_every_section()
+        {
+            await PostedCostsAsync();
+            var report = (await Reports().SpendingAsync(_p1, null, null))!;
+            var c = report.Cost;
+            Assert.Equal(new[] { ("CEM", true), ("SAND", true), ("BULB", false) },
+                report.Materials.OrderBy(m => !m.IsStocked).ThenBy(m => m.ProductCode).Select(m => (m.ProductCode, m.IsStocked)));
+            Assert.Equal(c.MaterialsBought, report.Materials.Where(m => m.IsStocked).Sum(m => m.Amount));
+            Assert.Equal(c.NotStocked, report.Materials.Where(m => !m.IsStocked).Sum(m => m.Amount));
+            var bill = Assert.Single(report.ContractorBills);
+            Assert.EndsWith("Karim", bill.Name);
+            Assert.Equal(100_000m, bill.Amount);
+            Assert.Equal((LastMonth.ToString("MMMM yyyy"), 11_600m), (Assert.Single(report.Salaries).Name, report.Salaries[0].Amount));
+            // 127,500 bought + 1,200 not stocked + 6,500 expenses + 100,000 contractor + 11,600 salaries
+            Assert.Equal(246_800m, c.TotalSpent);
+
+            var thisMonth = (await Reports().SpendingAsync(_p1, ThisMonth, Today))!;
+            Assert.Equal((500m, 100_000m, 0m), (thisMonth.Cost.SiteExpenses, thisMonth.Cost.ContractorBills, thisMonth.Cost.Salaries));
+            Assert.Empty(thisMonth.Salaries);
+            Assert.Equal(25_500m + 54_000m + 1_200m + 500m + 100_000m, thisMonth.Cost.TotalSpent);
+            Assert.Null(await Reports().SpendingAsync(9999, null, null));
+        }
+
+        [Fact]
         public async Task The_purchase_summary_gives_quantities_and_rates()
         {
             var report = await Reports().MaterialPurchasesAsync(_p1, null, null);

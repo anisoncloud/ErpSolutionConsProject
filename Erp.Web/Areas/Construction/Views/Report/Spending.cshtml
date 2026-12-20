@@ -1,0 +1,97 @@
+@model Erp.Modules.Construction.DTOs.ProjectSpendingReport?
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Project spending";
+    ViewData["ProjectRequired"] = true;
+    var from = (DateTime?)ViewBag.From;
+    var to = (DateTime?)ViewBag.To;
+    var c = Model?.Cost;
+    var stocked = Model?.Materials.Where(m => m.IsStocked).ToList() ?? new();
+    var notStocked = Model?.Materials.Where(m => !m.IsStocked).ToList() ?? new();
+}
+<div class="page-header"><span class="page-icon"><i class="bi bi-wallet2"></i></span><div><h1 class="page-title">Project spending</h1><p class="page-subtitle text-muted">
+    Everything spent on a project: all materials bought (used or still in the site store, from suppliers and from shops),
+    items not stocked, site expenses by head, contractor bills and salaries. Posted entries only.
+</p></div></div>
+<partial name="_Nav" />
+<partial name="_Filter" view-data="ViewData" />
+@if (ViewBag.ProjectId == null) { <div class="alert alert-light border">Choose a project.</div> }
+else if (Model is null || c is null) { <div class="alert alert-light border">Project not found.</div> }
+else
+{
+    <h2 class="h5 mb-3">@c.Code - @c.Name
+        <small class="text-muted fw-normal">@(from is null && to is null ? "since the start" : $"{from?.ToString("dd MMM yyyy") ?? "start"} to {to?.ToString("dd MMM yyyy") ?? "today"}")</small>
+    </h2>
+    <div class="row g-4" style="max-width:80rem">
+        <div class="col-lg-8">
+            <table class="table table-sm align-middle">
+                <thead><tr><th>What</th><th class="text-end">Quantity</th><th class="text-end" style="width:10rem">Amount</th></tr></thead>
+
+                <tbody>
+                    <tr class="table-light fw-semibold"><td colspan="2">Materials bought
+                        <a class="small fw-normal ms-2 d-print-none" asp-action="Purchases" asp-route-projectId="@c.ProjectId" asp-route-from="@from?.ToString("yyyy-MM-dd")" asp-route-to="@to?.ToString("yyyy-MM-dd")" asp-route-detail="true">every purchase</a></td>
+                        <td class="text-end">@c.MaterialsBought.ToString("N2")</td></tr>
+                    @foreach (var m in stocked)
+                    {
+                        <tr><td class="ps-4">@m.ProductCode - @m.ProductName</td><td class="text-end">@m.Quantity.ToString("N2") @m.Unit</td><td class="text-end">@m.Amount.ToString("N2")</td></tr>
+                    }
+                    @if (stocked.Count == 0) { <tr class="text-muted"><td class="ps-4" colspan="3">None.</td></tr> }
+                </tbody>
+
+                <tbody>
+                    <tr class="table-light fw-semibold"><td colspan="2">Items bought, not stocked</td><td class="text-end">@c.NotStocked.ToString("N2")</td></tr>
+                    @foreach (var m in notStocked)
+                    {
+                        <tr><td class="ps-4">@m.ProductCode - @m.ProductName</td><td class="text-end">@m.Quantity.ToString("N2") @m.Unit</td><td class="text-end">@m.Amount.ToString("N2")</td></tr>
+                    }
+                    @if (notStocked.Count == 0) { <tr class="text-muted"><td class="ps-4" colspan="3">None.</td></tr> }
+                </tbody>
+
+                <tbody>
+                    <tr class="table-light fw-semibold"><td colspan="2">Site expenses
+                        <a class="small fw-normal ms-2 d-print-none" asp-controller="SiteExpense" asp-action="Index" asp-route-projectId="@c.ProjectId" asp-route-status="Posted" asp-route-from="@from?.ToString("yyyy-MM-dd")" asp-route-to="@to?.ToString("yyyy-MM-dd")">every expense</a></td>
+                        <td class="text-end">@c.SiteExpenses.ToString("N2")</td></tr>
+                    @foreach (var h in c.ExpensesByHead) { <tr><td class="ps-4" colspan="2">@h.Name</td><td class="text-end">@h.Amount.ToString("N2")</td></tr> }
+                    @if (c.ExpensesByHead.Count == 0) { <tr class="text-muted"><td class="ps-4" colspan="3">None.</td></tr> }
+                </tbody>
+
+                <tbody>
+                    <tr class="table-light fw-semibold"><td colspan="2">Contractor bills</td><td class="text-end">@c.ContractorBills.ToString("N2")</td></tr>
+                    @foreach (var b in Model.ContractorBills) { <tr><td class="ps-4" colspan="2">@b.Name</td><td class="text-end">@b.Amount.ToString("N2")</td></tr> }
+                    @if (Model.ContractorBills.Count == 0) { <tr class="text-muted"><td class="ps-4" colspan="3">None.</td></tr> }
+                </tbody>
+
+                <tbody>
+                    <tr class="table-light fw-semibold"><td colspan="2">Salaries</td><td class="text-end">@c.Salaries.ToString("N2")</td></tr>
+                    @foreach (var s in Model.Salaries) { <tr><td class="ps-4" colspan="2">@s.Name</td><td class="text-end">@s.Amount.ToString("N2")</td></tr> }
+                    @if (Model.Salaries.Count == 0) { <tr class="text-muted"><td class="ps-4" colspan="3">None.</td></tr> }
+                </tbody>
+
+                <tfoot><tr class="fw-bold fs-5"><td colspan="2">Total spent</td><td class="text-end">@c.TotalSpent.ToString("N2")</td></tr></tfoot>
+            </table>
+        </div>
+
+        <div class="col-lg-4">
+            <table class="table table-sm align-middle">
+                <tbody>
+                    <tr class="fw-semibold"><td>Total spent</td><td class="text-end">@c.TotalSpent.ToString("N2")</td></tr>
+                    @if (c.Budget > 0)
+                    {
+                        var left = c.Budget - c.TotalSpent;
+                        var used = Math.Round(c.TotalSpent * 100 / c.Budget, 1, MidpointRounding.AwayFromZero);
+                        <tr><td>Budget</td><td class="text-end">@c.Budget.ToString("N2")</td></tr>
+                        <tr class="@(left < 0 ? "text-danger fw-semibold" : "")"><td>Budget used / left</td><td class="text-end">@used.ToString("0.#")% / @left.ToString("N2")</td></tr>
+                        <tr><td colspan="2"><div class="progress" style="height:.5rem"><div class="progress-bar @(used > 100 ? "bg-danger" : "")" style="width:@(Math.Min(used, 100).ToString(System.Globalization.CultureInfo.InvariantCulture))%"></div></div></td></tr>
+                    }
+                    <tr><td>Materials still in the site store</td><td class="text-end">@c.MaterialsInStore.ToString("N2")</td></tr>
+                    <tr><td>@(c.OwedToContractors < 0 ? "Advance with contractors" : "Owed to contractors")</td><td class="text-end">@Math.Abs(c.OwedToContractors).ToString("N2")</td></tr>
+                    <tr class="text-muted"><td>Cost (materials counted when used)</td><td class="text-end">@c.Total.ToString("N2")</td></tr>
+                </tbody>
+            </table>
+            <p class="small text-muted">
+                Spent counts materials when they are bought; <a asp-action="Index">project cost</a> counts them when they are used.
+                A bill entered directly in Accounting is not included: enter site costs under Construction &gt; Site expenses.
+            </p>
+        </div>
+    </div>
+}
