@@ -50,6 +50,13 @@ Same working rules as Accounting: update this file after every step (what was do
 
 ## Change log (newest first)
 
+### 2026-12-20 (direct purchase form: add/remove product rows)
+- `Views/DirectPurchase/Form.cshtml`: "What was bought" starts with one row instead of 4 fixed blank rows; each row ends
+  with + (add a row below) and − (remove it; on the last row it clears it). Row names are renumbered after each change.
+- `DirectPurchaseController`: `FillForm` adds a blank row only when there are no lines (`BlankRows` removed). New
+  `IgnoreBlankLineErrors` fixes "The value '' is invalid": rows left on "none" are ignored, an empty Rate means 0, an
+  empty Quantity is reported by the service; non-numeric text still fails. No migration. Not committed yet.
+
 ### 2026-12-19 (for Construction slice 7: reports)
 - New read-only `Services/ProjectMaterialReport.cs` implementing `IProjectMaterialReport` (Erp.Core): purchase lines of
   construction projects (posted direct purchases tagged with them or into their stores, posted goods receipts into their

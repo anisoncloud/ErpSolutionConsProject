@@ -5,6 +5,7 @@ using Erp.Modules.PurchaseInventory.Security;
 using Erp.Modules.PurchaseInventory.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace Erp.Web.Areas.PurchaseInventory.Controllers
 {
@@ -12,7 +13,6 @@ namespace Erp.Web.Areas.PurchaseInventory.Controllers
     [Authorize(Policy = PurchaseInventoryPermissions.DirectPurchaseView)]
     public class DirectPurchaseController : Controller
     {
-        private const int BlankRows = 4;
         private readonly IDirectPurchaseService _purchases;
         public DirectPurchaseController(IDirectPurchaseService purchases) => _purchases = purchases;
 
@@ -60,6 +60,7 @@ namespace Erp.Web.Areas.PurchaseInventory.Controllers
 
         private async Task<IActionResult> Save(DirectPurchaseEditDto dto, bool post)
         {
+            IgnoreBlankLineErrors(dto);
             int id;
             try
             {
@@ -89,11 +90,33 @@ namespace Erp.Web.Areas.PurchaseInventory.Controllers
             return RedirectToAction(nameof(Details), new { id });
         }
 
+        // Rows left on "none" are skipped, so their boxes do not matter. On a product row an empty
+        // Rate means 0 and an empty Quantity is reported by the service ("must be greater than zero").
+        // Text that is not a number still fails, so it is never saved as zero by mistake.
+        private void IgnoreBlankLineErrors(DirectPurchaseEditDto dto)
+        {
+            var lines = dto.Lines ?? new();
+            for (var i = 0; i < lines.Count; i++)
+            {
+                var prefix = $"Lines[{i}].";
+                foreach (var key in ModelState.Keys.Where(k => k.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).ToList())
+                {
+                    var entry = ModelState[key]!;
+                    if (lines[i].ProductId == 0 || string.IsNullOrWhiteSpace(entry.AttemptedValue))
+                    {
+                        entry.Errors.Clear();
+                        entry.ValidationState = ModelValidationState.Valid;
+                    }
+                }
+            }
+        }
+
         private async Task FillForm(DirectPurchaseEditDto dto)
         {
             ViewBag.Options = await _purchases.GetFormOptionsAsync();
             dto.Lines = (dto.Lines ?? new()).Where(l => l.ProductId != 0).ToList();
-            for (var i = 0; i < BlankRows; i++) dto.Lines.Add(new DirectPurchaseLineEditDto());
+            // One entry row to start; the form adds/removes rows on the page.
+            if (dto.Lines.Count == 0) dto.Lines.Add(new DirectPurchaseLineEditDto());
         }
 
         [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = PurchaseInventoryPermissions.DirectPurchasePost)]

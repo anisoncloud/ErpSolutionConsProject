@@ -78,7 +78,7 @@
         <table class="table table-sm align-middle" id="lines">
             <thead><tr>
                 <th>Product</th><th style="width:8rem">Quantity</th><th style="width:4rem"></th><th style="width:8rem">Rate</th>
-                <th style="width:6rem">Trucks</th><th style="width:8rem">Vehicle no.</th><th style="width:8rem">Challan no.</th><th style="width:9rem" class="text-end">Amount</th>
+                <th style="width:6rem">Trucks</th><th style="width:8rem">Vehicle no.</th><th style="width:8rem">Challan no.</th><th style="width:9rem" class="text-end">Amount</th><th style="width:5.5rem"></th>
             </tr></thead>
             <tbody>
             @for (var i = 0; i < Model.Lines.Count; i++)
@@ -98,14 +98,18 @@
                     <td><input name="Lines[@i].VehicleNo" value="@line.VehicleNo" class="form-control form-control-sm" maxlength="30" /></td>
                     <td><input name="Lines[@i].ChallanNo" value="@line.ChallanNo" class="form-control form-control-sm" maxlength="50" /></td>
                     <td class="text-end amount"></td>
+                    <td class="text-nowrap text-end">
+                        <button type="button" class="btn btn-sm btn-outline-success add-row" title="Add a row below"><i class="bi bi-plus-lg"></i></button>
+                        <button type="button" class="btn btn-sm btn-outline-danger remove-row" title="Remove this row"><i class="bi bi-dash-lg"></i></button>
+                    </td>
                 </tr>
             }
             </tbody>
-            <tfoot><tr class="fw-semibold"><td colspan="7" class="text-end">Total</td><td class="text-end" id="total"></td></tr></tfoot>
+            <tfoot><tr class="fw-semibold"><td colspan="7" class="text-end">Total</td><td class="text-end" id="total"></td><td></td></tr></tfoot>
         </table>
         <div class="form-text">
             Enter the quantity in the product's unit: sand and stone in CFT (write the number of trucks beside it), cement in bags, rod in tons, bricks in pieces.
-            The same product may be on several lines at different rates. Leave unused rows on "none"; save to get more rows.
+            The same product may be on several lines at different rates. Use <i class="bi bi-plus-lg"></i> to add a row and <i class="bi bi-dash-lg"></i> to remove one; rows left on "none" are ignored.
         </div>
     </div>
     <div class="col-12 form-actions">
@@ -142,6 +146,34 @@
         });
         document.getElementById('total').textContent = fmt(total);
     }
+    const tbody = form.querySelector('#lines tbody');
+    // Keep Lines[0..n-1] contiguous so model binding picks up every row.
+    function renumber() {
+        tbody.querySelectorAll('tr').forEach((tr, i) =>
+            tr.querySelectorAll('[name^="Lines["]').forEach(el =>
+                el.name = el.name.replace(/^Lines\[\d+\]/, 'Lines[' + i + ']')));
+    }
+    function clearRow(tr) {
+        tr.querySelectorAll('input').forEach(el => el.value = '');
+        tr.querySelector('.product').value = '0';
+    }
+    tbody.addEventListener('click', e => {
+        const add = e.target.closest('.add-row'), remove = e.target.closest('.remove-row');
+        if (!add && !remove) return;
+        const tr = e.target.closest('tr');
+        if (add) {
+            const copy = tr.cloneNode(true);
+            clearRow(copy);
+            tr.after(copy);
+            copy.querySelector('.product').focus();
+        } else if (tbody.rows.length > 1) {
+            tr.remove();
+        } else {
+            clearRow(tr);
+        }
+        renumber();
+        totals();
+    });
     if (project) project.addEventListener('change', () => {
         const s = project.selectedOptions[0]?.dataset.store;
         store.value = s || '0';
