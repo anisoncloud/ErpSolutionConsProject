@@ -99,7 +99,8 @@ Built against `Erp.Modules.Sales-Development-Prompt.md` (read-only spec). After 
 - Sales `OrderController` and `QuotationController` call the shared `ModelState.IgnoreEmptyLineBoxes()`
   (`Erp.Web/Models/LineFormModelState.cs`, added for the Construction and P&I line forms). Empty line boxes no longer add
   "The value '' is invalid" beside a real error; saving was never blocked by them. Empty means 0 (an empty quantity gets
-  "Every quantity must be greater than zero"); non-numeric text still fails. No migration. Not committed yet.
+  "Every quantity must be greater than zero"); non-numeric text still fails. No migration.
+- Commit `70cbc34` (branch `construction-module`).
 
 ### 2026-12-07 (UI refresh: Sales pages, branch `ui-refresh`)
 - The look changed, nothing else: no behaviour, routes, form field names or element ids changed, and there is no migration.

@@ -57,7 +57,8 @@ Same working rules as Accounting: update this file after every step (what was do
 - Used by the Adjustment and Issue controllers (saving was blocked by any empty row) and the Requisition, RFQ and
   Purchase Order controllers (not blocked, but the extra errors showed beside a real one). `DirectPurchaseController`
   now uses it instead of its own `IgnoreBlankLineErrors`; non-numeric text on an unused row now fails too. No
-  migration. Not committed yet.
+  migration.
+- Commit `70cbc34` (branch `construction-module`).
 
 ### 2026-12-20 (direct purchase form: add/remove product rows)
 - `Views/DirectPurchase/Form.cshtml`: "What was bought" starts with one row instead of 4 fixed blank rows; each row ends

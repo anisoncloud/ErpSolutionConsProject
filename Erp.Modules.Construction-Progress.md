@@ -67,7 +67,8 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
   which clears binding errors for empty `Lines[...]` boxes so empty means 0: rows with no head and no amount are skipped
   by the service, and a head with no amount gets "Every amount must be greater than zero". Non-numeric text still fails.
 - `SalarySheetController` uses the same helper (an empty gross on a named row gets "<name>: enter the salary").
-- The same helper is used by the P&I and Sales line forms (see their progress logs). No migration. Not committed yet.
+- The same helper is used by the P&I and Sales line forms (see their progress logs). No migration.
+- Commit `70cbc34` (branch `construction-module`).
 
 ### 2026-12-19 (seeded the local database)
 - Started `Erp.Web` (http://localhost:5042) on the migrated local database; the start-up seeders ran, Construction's
