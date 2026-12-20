@@ -55,7 +55,8 @@ Same working rules as Accounting: update this file after every step (what was do
   with + (add a row below) and − (remove it; on the last row it clears it). Row names are renumbered after each change.
 - `DirectPurchaseController`: `FillForm` adds a blank row only when there are no lines (`BlankRows` removed). New
   `IgnoreBlankLineErrors` fixes "The value '' is invalid": rows left on "none" are ignored, an empty Rate means 0, an
-  empty Quantity is reported by the service; non-numeric text still fails. No migration. Not committed yet.
+  empty Quantity is reported by the service; non-numeric text still fails. No migration.
+- Commit `29b455b` (branch `construction-module`).
 
 ### 2026-12-19 (for Construction slice 7: reports)
 - New read-only `Services/ProjectMaterialReport.cs` implementing `IProjectMaterialReport` (Erp.Core): purchase lines of
