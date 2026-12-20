@@ -13,7 +13,6 @@ namespace Erp.Web.Areas.Construction.Controllers
     [Authorize(Policy = ConstructionPermissions.ExpenseView)]
     public class SiteExpenseController : Controller
     {
-        private const int BlankRows = 5;
         private readonly ISiteExpenseService _expenses;
         public SiteExpenseController(ISiteExpenseService expenses) => _expenses = expenses;
 
@@ -94,7 +93,8 @@ namespace Erp.Web.Areas.Construction.Controllers
         {
             ViewBag.Options = await _expenses.FormOptionsAsync(dto.ProjectId == 0 ? null : dto.ProjectId);
             dto.Lines = (dto.Lines ?? new()).Where(l => l.ExpenseHeadId != 0 || l.Amount != 0).ToList();
-            for (var i = 0; i < BlankRows; i++) dto.Lines.Add(new SiteExpenseLineEditDto());
+            // One entry row to start; the form adds/removes rows on the page.
+            if (dto.Lines.Count == 0) dto.Lines.Add(new SiteExpenseLineEditDto());
         }
 
         [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = ConstructionPermissions.ExpensePost)]

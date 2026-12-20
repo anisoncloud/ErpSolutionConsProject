@@ -44,7 +44,7 @@
         <table class="table table-sm align-middle" id="lines">
             <thead><tr>
                 <th style="width:14rem">Head</th><th style="width:12rem">Paid to</th><th>Description</th>
-                <th style="width:6rem">Qty</th><th style="width:6rem">Unit</th><th style="width:9rem" class="text-end">Amount</th>
+                <th style="width:6rem">Qty</th><th style="width:6rem">Unit</th><th style="width:9rem" class="text-end">Amount</th><th style="width:5.5rem"></th>
             </tr></thead>
             <tbody>
             @for (var i = 0; i < Model.Lines.Count; i++)
@@ -63,12 +63,16 @@
                     <td><input name="Lines[@i].Quantity" value="@line.Quantity?.ToString("0.##")" class="form-control form-control-sm" /></td>
                     <td><input name="Lines[@i].Unit" value="@line.Unit" class="form-control form-control-sm" maxlength="20" placeholder="labour, trip" /></td>
                     <td><input name="Lines[@i].Amount" value="@(line.Amount == 0 ? "" : line.Amount.ToString("0.##"))" class="form-control form-control-sm text-end amount" /></td>
+                    <td class="text-nowrap text-end">
+                        <button type="button" class="btn btn-sm btn-outline-success add-row" title="Add a row below"><i class="bi bi-plus-lg"></i></button>
+                        <button type="button" class="btn btn-sm btn-outline-danger remove-row" title="Remove this row"><i class="bi bi-dash-lg"></i></button>
+                    </td>
                 </tr>
             }
             </tbody>
-            <tfoot><tr class="fw-semibold"><td colspan="5" class="text-end">Total</td><td class="text-end" id="total"></td></tr></tfoot>
+            <tfoot><tr class="fw-semibold"><td colspan="5" class="text-end">Total</td><td class="text-end" id="total"></td><td></td></tr></tfoot>
         </table>
-        <div class="form-text">Quantity and unit are optional (e.g. 12 labour, 3 trips). Leave unused rows on "none"; save to get more rows.</div>
+        <div class="form-text">Quantity and unit are optional (e.g. 12 labour, 3 trips). Use <i class="bi bi-plus-lg"></i> to add a row and <i class="bi bi-dash-lg"></i> to remove one; rows left on "none" with no amount are ignored.</div>
     </div>
     <div class="col-12 form-actions">
         <button class="btn btn-primary" name="post" value="false"><i class="bi bi-check2"></i> Save draft</button>
@@ -86,6 +90,34 @@
         form.querySelectorAll('#lines tbody tr').forEach(tr => { if (tr.querySelector('.head').value !== '0') total += num(tr.querySelector('.amount').value); });
         document.getElementById('total').textContent = total.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
+    const tbody = form.querySelector('#lines tbody');
+    // Keep Lines[0..n-1] contiguous so model binding picks up every row.
+    function renumber() {
+        tbody.querySelectorAll('tr').forEach((tr, i) =>
+            tr.querySelectorAll('[name^="Lines["]').forEach(el =>
+                el.name = el.name.replace(/^Lines\[\d+\]/, 'Lines[' + i + ']')));
+    }
+    function clearRow(tr) {
+        tr.querySelectorAll('input').forEach(el => el.value = '');
+        tr.querySelector('.head').value = '0';
+    }
+    tbody.addEventListener('click', e => {
+        const add = e.target.closest('.add-row'), remove = e.target.closest('.remove-row');
+        if (!add && !remove) return;
+        const tr = e.target.closest('tr');
+        if (add) {
+            const copy = tr.cloneNode(true);
+            clearRow(copy);
+            tr.after(copy);
+            copy.querySelector('.head').focus();
+        } else if (tbody.rows.length > 1) {
+            tr.remove();
+        } else {
+            clearRow(tr);
+        }
+        renumber();
+        totals();
+    });
     form.addEventListener('input', totals);
     form.addEventListener('change', totals);
     totals();

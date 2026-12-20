@@ -63,6 +63,12 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 
 ## Change log (newest first)
 
+### 2026-12-21 (site expense form: add/remove payment rows)
+- `Views/SiteExpense/Form.cshtml`: Payments starts with one row instead of 5 fixed blank rows; each row ends with +
+  (add a row below) and − (remove it; on the last row it clears it). Row names are renumbered after each change.
+- `SiteExpenseController.FillForm` adds a blank row only when there are no lines (`BlankRows` removed). No migration.
+  Not committed yet. Not tried in a browser.
+
 ### 2026-12-21 (Project spending report)
 - New report **Construction > Reports > Project spending** (`ReportController.Spending`, `Views/Report/Spending.cshtml`,
   tab added in `_Nav`): everything spent on one project with materials counted when bought: each material bought
