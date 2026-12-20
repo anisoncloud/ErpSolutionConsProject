@@ -5,6 +5,7 @@ using Erp.Modules.PurchaseInventory.Security;
 using Erp.Modules.PurchaseInventory.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Erp.Web.Models;
 
 namespace Erp.Web.Areas.PurchaseInventory.Controllers
 {
@@ -66,6 +67,7 @@ namespace Erp.Web.Areas.PurchaseInventory.Controllers
 
         private async Task<IActionResult> Save(IssueEditDto dto)
         {
+            ModelState.IgnoreEmptyLineBoxes();
             try
             {
                 // A box that did not parse would otherwise be saved as zero.

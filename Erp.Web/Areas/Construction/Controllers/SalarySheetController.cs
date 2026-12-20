@@ -5,6 +5,7 @@ using Erp.Modules.Construction.Security;
 using Erp.Modules.Construction.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Erp.Web.Models;
 
 namespace Erp.Web.Areas.Construction.Controllers
 {
@@ -62,6 +63,7 @@ namespace Erp.Web.Areas.Construction.Controllers
         [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = ConstructionPermissions.SalaryManage)]
         public async Task<IActionResult> Save(SalarySheetEditDto dto, bool post = false)
         {
+            ModelState.IgnoreEmptyLineBoxes();
             int id;
             try
             {

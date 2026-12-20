@@ -5,6 +5,7 @@ using Erp.Modules.PurchaseInventory.Security;
 using Erp.Modules.PurchaseInventory.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Erp.Web.Models;
 
 namespace Erp.Web.Areas.PurchaseInventory.Controllers
 {
@@ -64,6 +65,7 @@ namespace Erp.Web.Areas.PurchaseInventory.Controllers
 
         private async Task<IActionResult> Save(AdjustmentEditDto dto)
         {
+            ModelState.IgnoreEmptyLineBoxes();
             try
             {
                 if (!ModelState.IsValid) throw new PiDomainException("Check the quantities, costs and date.");

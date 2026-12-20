@@ -5,6 +5,7 @@ using Erp.Modules.Construction.Security;
 using Erp.Modules.Construction.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Erp.Web.Models;
 
 namespace Erp.Web.Areas.Construction.Controllers
 {
@@ -62,6 +63,7 @@ namespace Erp.Web.Areas.Construction.Controllers
 
         private async Task<IActionResult> Save(SiteExpenseEditDto dto, bool post)
         {
+            ModelState.IgnoreEmptyLineBoxes();
             int id;
             try
             {

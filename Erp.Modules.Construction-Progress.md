@@ -61,6 +61,14 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 
 ## Change log (newest first)
 
+### 2026-12-20 (fix: site expense "The value '' is invalid")
+- `SiteExpenseController`: saving failed whenever a Payments row was left empty, because its empty Amount box could not
+  be read as a number. Fixed with the shared `Erp.Web/Models/LineFormModelState.cs` (`ModelState.IgnoreEmptyLineBoxes()`),
+  which clears binding errors for empty `Lines[...]` boxes so empty means 0: rows with no head and no amount are skipped
+  by the service, and a head with no amount gets "Every amount must be greater than zero". Non-numeric text still fails.
+- `SalarySheetController` uses the same helper (an empty gross on a named row gets "<name>: enter the salary").
+- The same helper is used by the P&I and Sales line forms (see their progress logs). No migration. Not committed yet.
+
 ### 2026-12-19 (seeded the local database)
 - Started `Erp.Web` (http://localhost:5042) on the migrated local database; the start-up seeders ran, Construction's
   included (units, materials, Project Costs accounts, expense heads, settings, and the Site Engineer and Project Manager

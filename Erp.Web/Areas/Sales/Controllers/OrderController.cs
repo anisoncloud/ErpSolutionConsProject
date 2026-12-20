@@ -4,6 +4,7 @@ using Erp.Modules.Sales.Security;
 using Erp.Modules.Sales.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Erp.Web.Models;
 
 namespace Erp.Web.Areas.Sales.Controllers
 {
@@ -74,6 +75,7 @@ namespace Erp.Web.Areas.Sales.Controllers
 
         private async Task<IActionResult> Save(SalesOrderEditDto dto)
         {
+            ModelState.IgnoreEmptyLineBoxes();
             try
             {
                 var id = await _orders.SaveAsync(dto);

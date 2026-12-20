@@ -5,7 +5,7 @@ using Erp.Modules.PurchaseInventory.Security;
 using Erp.Modules.PurchaseInventory.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Erp.Web.Models;
 
 namespace Erp.Web.Areas.PurchaseInventory.Controllers
 {
@@ -60,7 +60,7 @@ namespace Erp.Web.Areas.PurchaseInventory.Controllers
 
         private async Task<IActionResult> Save(DirectPurchaseEditDto dto, bool post)
         {
-            IgnoreBlankLineErrors(dto);
+            ModelState.IgnoreEmptyLineBoxes();
             int id;
             try
             {
@@ -88,27 +88,6 @@ namespace Erp.Web.Areas.PurchaseInventory.Controllers
             }
             catch (PiDomainException ex) { TempData["Error"] = "Saved as a draft, but not posted: " + ex.Message; }
             return RedirectToAction(nameof(Details), new { id });
-        }
-
-        // Rows left on "none" are skipped, so their boxes do not matter. On a product row an empty
-        // Rate means 0 and an empty Quantity is reported by the service ("must be greater than zero").
-        // Text that is not a number still fails, so it is never saved as zero by mistake.
-        private void IgnoreBlankLineErrors(DirectPurchaseEditDto dto)
-        {
-            var lines = dto.Lines ?? new();
-            for (var i = 0; i < lines.Count; i++)
-            {
-                var prefix = $"Lines[{i}].";
-                foreach (var key in ModelState.Keys.Where(k => k.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).ToList())
-                {
-                    var entry = ModelState[key]!;
-                    if (lines[i].ProductId == 0 || string.IsNullOrWhiteSpace(entry.AttemptedValue))
-                    {
-                        entry.Errors.Clear();
-                        entry.ValidationState = ModelValidationState.Valid;
-                    }
-                }
-            }
         }
 
         private async Task FillForm(DirectPurchaseEditDto dto)

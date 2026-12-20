@@ -5,6 +5,7 @@ using Erp.Modules.PurchaseInventory.Security;
 using Erp.Modules.PurchaseInventory.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Erp.Web.Models;
 
 namespace Erp.Web.Areas.PurchaseInventory.Controllers
 {
@@ -65,6 +66,7 @@ namespace Erp.Web.Areas.PurchaseInventory.Controllers
 
         private async Task<IActionResult> Save(RequisitionEditDto dto)
         {
+            ModelState.IgnoreEmptyLineBoxes();
             try
             {
                 var id = await _purchasing.SaveRequisitionAsync(dto);

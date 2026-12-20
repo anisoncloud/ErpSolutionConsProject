@@ -50,6 +50,15 @@ Same working rules as Accounting: update this file after every step (what was do
 
 ## Change log (newest first)
 
+### 2026-12-20 (fix: "The value '' is invalid" on line forms)
+- New shared `Erp.Web/Models/LineFormModelState.cs`: `ModelState.IgnoreEmptyLineBoxes()` clears binding errors for
+  empty `Lines[...]` boxes, so an empty number box means 0 and the service's own checks report what is missing
+  (quantities must be greater than zero, PO prices greater than zero). Non-numeric text still fails.
+- Used by the Adjustment and Issue controllers (saving was blocked by any empty row) and the Requisition, RFQ and
+  Purchase Order controllers (not blocked, but the extra errors showed beside a real one). `DirectPurchaseController`
+  now uses it instead of its own `IgnoreBlankLineErrors`; non-numeric text on an unused row now fails too. No
+  migration. Not committed yet.
+
 ### 2026-12-20 (direct purchase form: add/remove product rows)
 - `Views/DirectPurchase/Form.cshtml`: "What was bought" starts with one row instead of 4 fixed blank rows; each row ends
   with + (add a row below) and − (remove it; on the last row it clears it). Row names are renumbered after each change.
