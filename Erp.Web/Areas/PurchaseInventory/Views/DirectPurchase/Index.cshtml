@@ -1,0 +1,63 @@
+@model List<Erp.Modules.PurchaseInventory.DTOs.DirectPurchaseListItemDto>
+@using Erp.Modules.PurchaseInventory.DTOs
+@using Erp.Modules.PurchaseInventory.Enums
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Direct purchases";
+    var canManage = (await Auth.AuthorizeAsync(User, Erp.Modules.PurchaseInventory.Security.PurchaseInventoryPermissions.DirectPurchaseManage)).Succeeded;
+    var status = (DirectPurchaseStatus?)ViewBag.Status;
+    var o = (DirectPurchaseFormOptions)ViewBag.Options;
+    var projectId = (int?)ViewBag.ProjectId;
+}
+<div class="page-header">
+    <span class="page-icon"><i class="bi bi-truck"></i></span>
+    <div><h1 class="page-title">Direct purchases</h1><p class="page-subtitle text-muted">Goods bought and received at once: site buying from suppliers, and cash purchases from shops.</p></div>
+    <div class="page-actions">@if (canManage) { <a class="btn btn-primary" asp-action="Create" asp-route-projectId="@projectId"><i class="bi bi-plus-lg"></i> New purchase</a> }</div>
+</div>
+<partial name="_Alerts" />
+<form method="get" class="filter-bar">
+    <div class="input-icon grow"><i class="bi bi-search"></i><input name="term" value="@ViewBag.Term" class="form-control" placeholder="Number, bill no., supplier or shop" /></div>
+    @if (o.Projects.Count > 0)
+    {
+        <div class="col-md-2">
+            <select name="projectId" class="form-select">
+                <option value="">All projects</option>
+                @foreach (var p in o.Projects) { <option value="@p.Id" selected="@(p.Id == projectId)">@p.Code</option> }
+            </select>
+        </div>
+    }
+    <div class="col-md-2"><input type="date" name="from" value="@(((DateTime?)ViewBag.From)?.ToString("yyyy-MM-dd"))" class="form-control" title="From" /></div>
+    <div class="col-md-2"><input type="date" name="to" value="@(((DateTime?)ViewBag.To)?.ToString("yyyy-MM-dd"))" class="form-control" title="To" /></div>
+    <div class="col-md-2">
+        <select name="status" class="form-select">
+            <option value="">All statuses</option>
+            @foreach (var s in Enum.GetValues<DirectPurchaseStatus>()) { <option value="@s" selected="@(status == s)">@s</option> }
+        </select>
+    </div>
+    <div class="col-auto"><button class="btn btn-outline-secondary">Search</button></div>
+</form>
+<table class="table table-hover align-middle">
+    <thead><tr><th>Number</th><th>Date</th><th>Project</th><th>Store</th><th>Bought from</th><th>Bill no.</th><th>Payment</th><th class="text-end">Total</th><th>Status</th></tr></thead>
+    <tbody>
+    @foreach (var p in Model)
+    {
+        <tr>
+            <td><a class="doc-no" asp-action="Details" asp-route-id="@p.Id">@p.Number</a></td>
+            <td class="muted-date">@p.PurchaseDate.ToString("dd MMM yyyy")</td>
+            <td>@p.ProjectLabel</td>
+            <td>@p.WarehouseName</td>
+            <td>@p.SellerName @if (!p.HasSupplier) { <span class="text-muted small">(shop)</span> }</td>
+            <td>@p.BillNo</td>
+            <td>@(p.Payment == DirectPurchasePayment.Credit ? "Credit" : "Paid")</td>
+            <td class="text-end">@p.Total.ToString("N2")</td>
+            <td><span class="badge text-bg-@(p.Status switch { DirectPurchaseStatus.Draft => "secondary", DirectPurchaseStatus.Posted => "success", _ => "dark" })">@p.Status</span></td>
+        </tr>
+    }
+    @if (Model.Count == 0) { <tr><td colspan="9" class="empty-state"><i class="bi bi-truck"></i>No purchases found.</td></tr> }
+    </tbody>
+    @if (Model.Count > 0)
+    {
+        <tfoot><tr class="fw-semibold"><td colspan="7" class="text-end">Total (posted)</td><td class="text-end">@Model.Where(p => p.Status == DirectPurchaseStatus.Posted).Sum(p => p.Total).ToString("N2")</td><td></td></tr></tfoot>
+    }
+</table>

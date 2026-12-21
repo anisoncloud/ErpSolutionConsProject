@@ -1,10 +1,11 @@
-﻿using Erp.Core.Security;
+using Erp.Core.Security;
 using Erp.Modules.Accounting.Security;
 using Erp.Modules.PurchaseInventory.Security;
 using Erp.Modules.Sales.Security;
 using A = Erp.Modules.Accounting.Security.AccountingPermissions;
 using PI = Erp.Modules.PurchaseInventory.Security.PurchaseInventoryPermissions;
 using S = Erp.Modules.Sales.Security.SalesPermissions;
+using C = Erp.Modules.Construction.Security.ConstructionPermissions;
 
 namespace Erp.Infrastructure.Security
 {
@@ -28,11 +29,18 @@ namespace Erp.Infrastructure.Security
 
         private static readonly string[] Storekeeper =
             { PI.ProductView, PI.PoView, PI.ReceiptView, PI.ReceiptManage, PI.ReceiptInspect, PI.StockView,
-              PI.IssueView, PI.IssueManage, PI.AdjustmentView, PI.AdjustmentManage, S.OrderView, S.DeliveryPost };
+              PI.IssueView, PI.IssueManage, PI.AdjustmentView, PI.AdjustmentManage, PI.DirectPurchaseView, PI.DirectPurchaseManage,
+              S.OrderView, S.DeliveryPost };
 
         private static readonly string[] SalesExecutive =
             { S.CustomerView, S.CustomerManage, S.QuotationManage, S.OrderView, S.OrderManage, S.InvoiceManage, S.ReceiptManage,
               PI.ProductView, PI.StockView };
+
+        // Construction: the site engineer enters, the project manager posts. Posting creates draft journals, which needs
+        // Accounting's Voucher.Create.
+        private static readonly string[] SiteEngineer =
+            { C.ProjectView, C.ExpenseView, C.ExpenseManage, C.ContractorView, C.ContractorManage, C.SalaryView, C.SalaryManage,
+              PI.ProductView, PI.StockView, PI.IssueView, PI.IssueManage, PI.DirectPurchaseView, PI.DirectPurchaseManage };
 
         private static readonly string[] Cashier = { S.PosSell, S.PosSessionManage, S.PosCustomerCreate };
 
@@ -49,13 +57,17 @@ namespace Erp.Infrastructure.Security
                 ProcurementOfficer.Concat(new[] { PI.PrApprove, PI.PoApprove, PI.RfqAward, PI.InvoiceApproveMismatch }).ToList()),
             new StandardRole("Storekeeper", "Warehouse staff: records and inspects goods received, prepares issues and adjustments, delivers sales orders.", Storekeeper),
             new StandardRole("InventoryManager", "Stock control: posts receipts and issues, approves adjustments, keeps the product directory, warehouses and sale prices.",
-                Storekeeper.Concat(new[] { PI.ReceiptPost, PI.IssuePost, PI.AdjustmentApprove, PI.ProductManage, PI.WarehouseManage }).ToList()),
+                Storekeeper.Concat(new[] { PI.ReceiptPost, PI.IssuePost, PI.AdjustmentApprove, PI.ProductManage, PI.WarehouseManage, PI.DirectPurchasePost }).ToList()),
             new StandardRole("Sales Executive", "Sales staff: customers, quotations, orders, invoices (draft) and customer receipts.", SalesExecutive),
             new StandardRole("Sales Manager", "Head of sales: approves orders, posts invoices, returns, discounts above the limit, customer prices.",
                 SalesExecutive.Concat(new[] { S.OrderApprove, S.InvoicePost, S.ReturnManage, S.Discount, S.PriceManage, S.VatOverride, S.ReportView }).ToList()),
             new StandardRole("Cashier", "POS staff: opens and closes their session, sells, adds a walk-in customer. No returns, no discount above the limit.", Cashier),
             new StandardRole("POS Supervisor", "Shift lead: everything a cashier does, plus returns, discounts above the limit and the POS sales and session reports.",
                 Cashier.Concat(new[] { S.PosReturn, S.PosDiscount, S.OrderView, S.ReportView }).ToList()),
+            new StandardRole("Site Engineer", "Construction site staff: enters site expenses, contractor bills and payments, salary sheets and advances, material issues and site purchases (drafts).", SiteEngineer),
+            new StandardRole("Project Manager", "Head of construction: projects, construction setup, posts site expenses, contractor entries, salaries, material issues and site purchases.",
+                SiteEngineer.Concat(new[] { C.ProjectManage, C.SetupManage, C.ExpensePost, C.ContractorPost, C.SalaryPost, PI.IssuePost, PI.DirectPurchasePost,
+                    PI.WarehouseManage, A.VoucherCreate }).ToList()),
             new StandardRole("Auditor", "Read-only: sees every module's lists and reports and the security log; changes nothing.",
                 PermissionCatalog.All.Select(p => p.Name).Where(p => p.EndsWith(".View", StringComparison.Ordinal)).ToList()),
             // HRM has no permissions yet: these roles are checked by name in HRM.

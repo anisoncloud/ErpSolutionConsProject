@@ -42,6 +42,12 @@ namespace Erp.Modules.PurchaseInventory.Security
         public const string AdjustmentManage = "PI.Adjustment.Manage";
         public const string AdjustmentApprove = "PI.Adjustment.Approve";
 
+        /// <summary>Goods bought and received in one step (site buying, cash purchases).</summary>
+        public const string DirectPurchaseView = "PI.DirectPurchase.View";
+        public const string DirectPurchaseManage = "PI.DirectPurchase.Manage";
+        /// <summary>Posting a direct purchase into stock, and reversing one.</summary>
+        public const string DirectPurchasePost = "PI.DirectPurchase.Post";
+
         public const string InvoiceView = "PI.Invoice.View";
         public const string InvoiceManage = "PI.Invoice.Manage";
         public const string InvoiceApproveMismatch = "PI.Invoice.ApproveMismatch";
@@ -54,6 +60,7 @@ namespace Erp.Modules.PurchaseInventory.Security
             PrView, PrManage, PrApprove, PoView, PoManage, PoApprove, SelfApprove,
             WarehouseManage, ReceiptView, ReceiptManage, ReceiptInspect, ReceiptPost, StockView,
             IssueView, IssueManage, IssuePost, AdjustmentView, AdjustmentManage, AdjustmentApprove,
+            DirectPurchaseView, DirectPurchaseManage, DirectPurchasePost,
             InvoiceView, InvoiceManage, InvoiceApproveMismatch, PostingManage
         };
 

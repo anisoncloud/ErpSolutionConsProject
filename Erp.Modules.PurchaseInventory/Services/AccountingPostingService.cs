@@ -1,4 +1,5 @@
 using Erp.Core.Contracts.Accounting;
+using Erp.Core.Contracts.Construction;
 using Erp.Modules.PurchaseInventory.DTOs;
 using Erp.Modules.PurchaseInventory.Entities;
 using Erp.Modules.PurchaseInventory.Enums;
@@ -30,12 +31,17 @@ namespace Erp.Modules.PurchaseInventory.Services
         private readonly IPurchaseInventoryUnitOfWork _uow;
         private readonly IPurchaseInventoryUserContext _user;
         private readonly IPurchaseAccountingGateway? _accounting;
+        private readonly ISupplierPartyService? _supplierParties;
+        private readonly IProjectLookup? _projects;
 
-        public AccountingPostingService(IPurchaseInventoryUnitOfWork uow, IPurchaseInventoryUserContext user, IPurchaseAccountingGateway? accounting = null)
+        public AccountingPostingService(IPurchaseInventoryUnitOfWork uow, IPurchaseInventoryUserContext user, IPurchaseAccountingGateway? accounting = null,
+            ISupplierPartyService? supplierParties = null, IProjectLookup? projects = null)
         {
             _uow = uow;
             _user = user;
             _accounting = accounting;
+            _supplierParties = supplierParties;
+            _projects = projects;
         }
 
         public bool Available => _accounting is not null;
@@ -88,8 +94,13 @@ namespace Erp.Modules.PurchaseInventory.Services
             await _uow.SaveChangesAsync();
         }
 
-        /// <summary>One event: how to describe it and, given the settings, its journal lines.</summary>
-        private record Event(StockPostingDto Row, Func<PostingSettings, List<SystemVoucherLine>> Lines);
+        /// <summary>
+        /// One event: how to describe it and, given the settings, its journal lines; or, for a purchase on credit, the debit lines
+        /// of a purchase voucher against <see cref="SupplierId"/>. <see cref="OnlyIfSent"/>: listed only once it has a voucher
+        /// (a document reversed before it was sent needs none).
+        /// </summary>
+        private record Event(StockPostingDto Row, Func<PostingSettings, List<SystemVoucherLine>> Lines,
+            Func<PostingSettings, List<PurchaseVoucherLine>>? Purchase = null, int? SupplierId = null, bool OnlyIfSent = false);
 
         private async Task<List<Event>> EventsAsync()
         {
@@ -102,6 +113,11 @@ namespace Erp.Modules.PurchaseInventory.Services
                     Key = key, Description = description, DocumentNumber = number, Controller = controller, DocumentId = id, Date = date, Amount = amount
                 }, lines));
             }
+
+            // The project code is the cost center: by the document's project, else by its site store.
+            var (byProject, byStore) = await ProjectStores.CodesAsync(_projects);
+            string? CostCenter(int? projectId, int warehouseId) =>
+                projectId is int pid && byProject.TryGetValue(pid, out var code) ? code : byStore.GetValueOrDefault(warehouseId);
 
             // ---- goods receipts
             var receipts = await _uow.GoodsReceipts.Query().AsNoTracking().Include(r => r.Lines)
@@ -118,14 +134,15 @@ namespace Erp.Modules.PurchaseInventory.Services
                 var stocked = received.Select(m => m.ProductId).ToHashSet();
                 var other = r.Lines.Where(l => l.AcceptedQuantity > 0 && !stocked.Contains(l.ProductId))
                     .Sum(l => Math.Round(l.AcceptedQuantity * l.UnitCost, 2, MidpointRounding.AwayFromZero));
+                var receiptCc = CostCenter(null, r.WarehouseId);
                 Add($"GRN:{r.Id}", "Goods received", r.Number, "Receipt", r.Id, r.ReceiptDate, stock + other,
-                    s => PostingBuilder.Receipt(s, stock, other));
+                    s => PostingBuilder.Receipt(s, stock, other, receiptCc));
                 if (r.Status != GoodsReceiptStatus.Reversed) continue;
                 var reversal = moves.Where(m => m.ReferenceId == r.Id && m.Type == StockMovementType.ReceiptReversal).ToList();
                 var removed = -reversal.Sum(m => m.Value);
                 var date = reversal.Count > 0 ? reversal[0].Date : r.UpdatedAt.ToLocalTime().Date;
                 Add($"GRN-REV:{r.Id}", "Goods receipt reversed", r.Number, "Receipt", r.Id, date, stock + other,
-                    s => PostingBuilder.ReceiptReversal(s, stock, removed, other));
+                    s => PostingBuilder.ReceiptReversal(s, stock, removed, other, receiptCc));
             }
 
             // ---- issues
@@ -135,9 +152,55 @@ namespace Erp.Modules.PurchaseInventory.Services
             foreach (var i in issues)
             {
                 var value = i.Lines.Sum(l => l.Value);
-                Add($"ISS:{i.Id}", "Stock issued", i.Number, "Issue", i.Id, i.IssueDate, value, s => PostingBuilder.Issue(s, value));
+                var issueCc = CostCenter(i.ProjectId, i.WarehouseId);
+                Add($"ISS:{i.Id}", "Stock issued", i.Number, "Issue", i.Id, i.IssueDate, value, s => PostingBuilder.Issue(s, value, issueCc));
                 if (i.Status == StockIssueStatus.Reversed)
-                    Add($"ISS-REV:{i.Id}", "Stock issue reversed", i.Number, "Issue", i.Id, i.UpdatedAt.ToLocalTime().Date, value, s => PostingBuilder.Issue(s, -value));
+                    Add($"ISS-REV:{i.Id}", "Stock issue reversed", i.Number, "Issue", i.Id, i.UpdatedAt.ToLocalTime().Date, value, s => PostingBuilder.Issue(s, -value, issueCc));
+            }
+
+            // ---- direct purchases
+            var purchases = await _uow.DirectPurchases.Query().AsNoTracking().Include(p => p.Lines)
+                .Where(p => !p.IsDeleted && (p.Status == DirectPurchaseStatus.Posted || p.Status == DirectPurchaseStatus.Reversed))
+                .OrderByDescending(p => p.Id).Take(MaxDocuments).ToListAsync();
+            var purchaseIds = purchases.Select(p => p.Id).ToList();
+            var purchaseMoves = await _uow.StockMovements.Query().AsNoTracking()
+                .Where(m => purchaseIds.Contains(m.ReferenceId)
+                            && (m.Type == StockMovementType.DirectPurchase || m.Type == StockMovementType.DirectPurchaseReversal))
+                .ToListAsync();
+            foreach (var p in purchases)
+            {
+                var received = purchaseMoves.Where(m => m.ReferenceId == p.Id && m.Type == StockMovementType.DirectPurchase).ToList();
+                var stock = received.Sum(m => m.Value);
+                var stocked = received.Select(m => m.ProductId).ToHashSet();
+                var other = p.Lines.Where(l => !stocked.Contains(l.ProductId)).Sum(l => l.Amount);
+                var reversed = p.Status == DirectPurchaseStatus.Reversed;
+                var purchaseCc = CostCenter(p.ProjectId, p.WarehouseId);
+                var row = new StockPostingDto
+                {
+                    Key = DirectPurchaseService.Key(p.Id), DocumentNumber = p.Number, Controller = "DirectPurchase", DocumentId = p.Id,
+                    Date = p.PurchaseDate, Amount = stock + other
+                };
+                if (row.Amount != 0)
+                {
+                    if (p.Payment == DirectPurchasePayment.Credit && p.SupplierId is int supplierId)
+                    {
+                        row.Description = "Direct purchase on credit";
+                        events.Add(new Event(row, _ => new List<SystemVoucherLine>(), s => PostingBuilder.DirectPurchaseCredit(s, stock, other, purchaseCc), supplierId, reversed));
+                    }
+                    else
+                    {
+                        row.Description = "Cash purchase";
+                        var cash = p.CashAccountCode ?? "";
+                        events.Add(new Event(row, s => PostingBuilder.DirectPurchaseCash(s, stock, other, cash, purchaseCc), OnlyIfSent: reversed));
+                    }
+                }
+                if (!reversed) continue;
+                var reversal = purchaseMoves.Where(m => m.ReferenceId == p.Id && m.Type == StockMovementType.DirectPurchaseReversal).ToList();
+                var removed = -reversal.Sum(m => m.Value);
+                if (removed != stock)
+                    Add($"DP-DIFF:{p.Id}", "Direct purchase reversed (stock value difference)", p.Number, "DirectPurchase", p.Id,
+                        reversal.Count > 0 ? reversal[0].Date : p.UpdatedAt.ToLocalTime().Date, Math.Abs(stock - removed),
+                        s => PostingBuilder.DirectPurchaseReversalDifference(s, stock, removed));
             }
 
             // ---- adjustments
@@ -173,7 +236,8 @@ namespace Erp.Modules.PurchaseInventory.Services
         }
 
         public async Task<List<StockPostingDto>> ListAsync(bool onlyNotSent) =>
-            (await WithStatusAsync()).Select(e => e.Row).Where(r => !onlyNotSent || r.VoucherId is null).ToList();
+            (await WithStatusAsync()).Where(e => !(e.OnlyIfSent && e.Row.VoucherId is null)).Select(e => e.Row)
+                .Where(r => !onlyNotSent || r.VoucherId is null).ToList();
 
         private async Task<PostingSettings> RequireSettingsAsync()
         {
@@ -187,8 +251,19 @@ namespace Erp.Modules.PurchaseInventory.Services
         {
             try
             {
-                await Gateway.CreateDraftJournalAsync(new SystemVoucherRequest(Module, e.Row.Key, e.Row.Date, e.Row.DocumentNumber,
-                    $"{e.Row.Description} {e.Row.DocumentNumber}", e.Lines(settings)));
+                if (e.Purchase is not null && e.SupplierId is int supplierId)
+                {
+                    // A prospect bought from on credit becomes a supplier (and an Accounting party) now.
+                    var partyId = await _uow.ExecuteInTransactionAsync(() => SupplierPromotion.EnsureAsync(_uow, _supplierParties, supplierId, _user.UserName))
+                                  ?? throw new PiDomainException($"{e.Row.DocumentNumber}: the supplier is not known to Accounting yet.");
+                    var terms = await _uow.Suppliers.Query().AsNoTracking().Where(s => s.Id == supplierId).Select(s => s.PaymentTermsDays).FirstOrDefaultAsync();
+                    var bill = await _uow.DirectPurchases.Query().AsNoTracking().Where(p => p.Id == e.Row.DocumentId).Select(p => p.BillNo).FirstOrDefaultAsync();
+                    await Gateway.CreateDraftPurchaseAsync(new PurchaseVoucherRequest(Module, e.Row.Key, partyId, e.Row.Date, e.Row.Date.AddDays(terms),
+                        bill ?? e.Row.DocumentNumber, $"{e.Row.Description} {e.Row.DocumentNumber}", e.Purchase(settings), null, null));
+                }
+                else
+                    await Gateway.CreateDraftJournalAsync(new SystemVoucherRequest(Module, e.Row.Key, e.Row.Date, e.Row.DocumentNumber,
+                        $"{e.Row.Description} {e.Row.DocumentNumber}", e.Lines(settings)));
             }
             catch (AccountingRejectedException ex) { throw new PiDomainException($"{e.Row.DocumentNumber}: {ex.Message}"); }
         }
@@ -197,7 +272,7 @@ namespace Erp.Modules.PurchaseInventory.Services
         {
             RequireManage();
             var settings = await RequireSettingsAsync();
-            var e = (await EventsAsync()).FirstOrDefault(x => x.Row.Key == key) ?? throw new PiDomainException("That entry was not found.");
+            var e = (await EventsAsync()).FirstOrDefault(x => x.Row.Key == key && !x.OnlyIfSent) ?? throw new PiDomainException("That entry was not found.");
             await SendAsync(e, settings);
         }
 
@@ -206,7 +281,7 @@ namespace Erp.Modules.PurchaseInventory.Services
             RequireManage();
             var settings = await RequireSettingsAsync();
             var sent = 0;
-            foreach (var e in (await WithStatusAsync()).Where(x => x.Row.VoucherId is null))
+            foreach (var e in (await WithStatusAsync()).Where(x => x.Row.VoucherId is null && !x.OnlyIfSent))
             {
                 try { await SendAsync(e, settings); }
                 catch (PiDomainException ex) { throw new PiDomainException($"{sent} sent, then stopped. {ex.Message}"); }

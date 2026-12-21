@@ -5,6 +5,7 @@ using Erp.Modules.PurchaseInventory.Security;
 using Erp.Modules.PurchaseInventory.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Erp.Web.Models;
 
 namespace Erp.Web.Areas.PurchaseInventory.Controllers
 {
@@ -25,11 +26,13 @@ namespace Erp.Web.Areas.PurchaseInventory.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> Index(StockIssueStatus? status, string? term)
+        public async Task<IActionResult> Index(StockIssueStatus? status, string? term, int? projectId)
         {
             ViewBag.Status = status;
             ViewBag.Term = term;
-            return View(await _documents.ListIssuesAsync(status, term));
+            ViewBag.ProjectId = projectId;
+            ViewBag.Projects = await _documents.ListProjectsAsync();
+            return View(await _documents.ListIssuesAsync(status, term, projectId));
         }
 
         [HttpGet]
@@ -40,9 +43,9 @@ namespace Erp.Web.Areas.PurchaseInventory.Controllers
         }
 
         [HttpGet, Authorize(Policy = PurchaseInventoryPermissions.IssueManage)]
-        public async Task<IActionResult> Create()
+        public async Task<IActionResult> Create(int? projectId)
         {
-            var dto = new IssueEditDto();
+            var dto = new IssueEditDto { ProjectId = projectId };
             await FillForm(dto);
             return View("Form", dto);
         }
@@ -64,6 +67,7 @@ namespace Erp.Web.Areas.PurchaseInventory.Controllers
 
         private async Task<IActionResult> Save(IssueEditDto dto)
         {
+            ModelState.IgnoreEmptyLineBoxes();
             try
             {
                 // A box that did not parse would otherwise be saved as zero.
@@ -83,6 +87,7 @@ namespace Erp.Web.Areas.PurchaseInventory.Controllers
         private async Task FillForm(IssueEditDto dto)
         {
             ViewBag.Warehouses = await _inventory.ListWarehousesAsync(activeOnly: true);
+            ViewBag.Projects = await _documents.ListProjectsAsync();
             ViewBag.Products = (await _catalog.ListProductsAsync(null, null, activeOnly: true)).Where(p => p.IsStocked).ToList();
             dto.Lines = (dto.Lines ?? new()).Where(l => l.ProductId != 0).ToList();
             for (var i = 0; i < BlankRows; i++) dto.Lines.Add(new IssueLineEditDto());

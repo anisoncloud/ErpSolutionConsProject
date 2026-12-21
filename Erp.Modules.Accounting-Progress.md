@@ -43,6 +43,28 @@ The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The so
 
 ## Change log (newest first)
 
+### 2026-12-19 (for Construction slice 5: contractors)
+- No Accounting code changed. `ConstructionSeeder` adds an ordinary (not control) "Contractor Payable" liability account
+  under Current Liabilities; contractor bills and payments arrive as draft journals (source `Construction`, key `CTR:{id}`)
+  through `IPurchaseAccountingGateway`, with the project code as cost center on the contractor charges line.
+- Commit `eaedb5d` (branch `construction-module`).
+
+### 2026-12-19 (for Purchase & Inventory: cost centers on purchase vouchers)
+- `PurchaseVoucherLine` (Erp.Core contract) has an optional `CostCenter`; `PurchaseAccountingGateway.CreateDraftPurchaseAsync`
+  copies it to the voucher line. Construction projects' codes arrive this way and on system journals. No Accounting migration.
+- Commit `cbf8448` (branch `construction-module`).
+
+### 2026-12-19 (for Purchase & Inventory direct purchases)
+- `IPurchaseAccountingGateway.ListCashAccountsAsync` (Erp.Core contract) and its implementation in `PurchaseAccountingGateway`:
+  the active cash and bank accounts, for purchases paid at once. Direct purchases are sent as a journal crediting that account
+  (cash) or a purchase voucher to the supplier (credit), through the existing gateway methods. No Accounting migration.
+- Commit `d8a59a5` (branch `construction-module`).
+
+### 2026-12-19 (for the Construction module: project cost accounts)
+- No Accounting code changed. `Erp.Infrastructure/Seed/ConstructionSeeder.cs` adds to an existing chart, once and only when the root accounts exist: an expense group "Project Costs" with nine posting accounts (material consumed, labour wages, labour tips, contractor charges, site staff salary, site food and water, transport, site utilities, miscellaneous) and a "Staff Advances" asset account under Current Assets (or the asset root). Codes come from `AccountCodePolicy.SuggestNext`. No control account is added, so supplier creation still finds a single payable control account.
+- Construction projects will use their code as the voucher line cost center. See `Erp.Modules.Construction-Progress.md`.
+- Commit `168a745` (branch `construction-module`).
+
 ### 2026-12-10 (seeder: Accountant no longer re-granted, branch `user-management`)
 - `AccountingSeeder` no longer grants the Accountant role its permissions on every start, because that undid changes made on the new role screen (Administration > Roles). Standard roles, Accountant included, are now seeded once by `IdentitySeeder` from `Erp.Infrastructure/Security/StandardRoles.cs`: when the role is created, or when it has no permission at all. Existing databases keep the claims the Accountant role already has.
 - The new standard Accountant prepares vouchers (view, create, edit, bank reconcile, supplier invoices) but cannot approve, post, reverse, close periods or change setup. Approving and posting belong to the new **Finance Manager** role.

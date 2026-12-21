@@ -20,7 +20,8 @@ using System.Text;
 
 namespace Erp.Infrastructure.Data
 {
-    public class UnitOfWork : IHrmUnitOfWork, ITpmUnitOfWork, ICrmUnitOfWork, IAccountingUnitOfWork, IPurchaseInventoryUnitOfWork, ISalesUnitOfWork, IDisposable
+    public class UnitOfWork : IHrmUnitOfWork, ITpmUnitOfWork, ICrmUnitOfWork, IAccountingUnitOfWork, IPurchaseInventoryUnitOfWork, ISalesUnitOfWork,
+        Erp.Modules.Construction.Repositories.IConstructionUnitOfWork, IDisposable
     {
         private readonly AppDbContext _context;
         private IDbContextTransaction? _transaction;
@@ -97,6 +98,29 @@ namespace Erp.Infrastructure.Data
         public IGenericRepository<Erp.Modules.PurchaseInventory.Entities.Supplier> Suppliers => _piSuppliers ??= new GenericRepository<Erp.Modules.PurchaseInventory.Entities.Supplier>(_context);
         private IGenericRepository<Erp.Modules.PurchaseInventory.Entities.PostingSettings>? _piSettings;
         public IGenericRepository<Erp.Modules.PurchaseInventory.Entities.PostingSettings> PostingSettings => _piSettings ??= new GenericRepository<Erp.Modules.PurchaseInventory.Entities.PostingSettings>(_context);
+        private IGenericRepository<Erp.Modules.PurchaseInventory.Entities.DirectPurchase>? _piDirectPurchases;
+        public IGenericRepository<Erp.Modules.PurchaseInventory.Entities.DirectPurchase> DirectPurchases => _piDirectPurchases ??= new GenericRepository<Erp.Modules.PurchaseInventory.Entities.DirectPurchase>(_context);
+        // ---- Construction ----
+        private IGenericRepository<Erp.Modules.Construction.Entities.Project>? _conProjects;
+        public IGenericRepository<Erp.Modules.Construction.Entities.Project> Projects => _conProjects ??= new GenericRepository<Erp.Modules.Construction.Entities.Project>(_context);
+        private IGenericRepository<Erp.Modules.Construction.Entities.ExpenseHead>? _conHeads;
+        public IGenericRepository<Erp.Modules.Construction.Entities.ExpenseHead> ExpenseHeads => _conHeads ??= new GenericRepository<Erp.Modules.Construction.Entities.ExpenseHead>(_context);
+        private IGenericRepository<Erp.Modules.Construction.Entities.SiteExpense>? _conExpenses;
+        public IGenericRepository<Erp.Modules.Construction.Entities.SiteExpense> SiteExpenses => _conExpenses ??= new GenericRepository<Erp.Modules.Construction.Entities.SiteExpense>(_context);
+        private IGenericRepository<Erp.Modules.Construction.Entities.ConstructionSequence>? _conSequences;
+        public IGenericRepository<Erp.Modules.Construction.Entities.ConstructionSequence> ConstructionSequences => _conSequences ??= new GenericRepository<Erp.Modules.Construction.Entities.ConstructionSequence>(_context);
+        private IGenericRepository<Erp.Modules.Construction.Entities.Contractor>? _conContractors;
+        public IGenericRepository<Erp.Modules.Construction.Entities.Contractor> Contractors => _conContractors ??= new GenericRepository<Erp.Modules.Construction.Entities.Contractor>(_context);
+        private IGenericRepository<Erp.Modules.Construction.Entities.ContractorWorkOrder>? _conContractorWorkOrders;
+        public IGenericRepository<Erp.Modules.Construction.Entities.ContractorWorkOrder> ContractorWorkOrders => _conContractorWorkOrders ??= new GenericRepository<Erp.Modules.Construction.Entities.ContractorWorkOrder>(_context);
+        private IGenericRepository<Erp.Modules.Construction.Entities.ContractorTransaction>? _conContractorTransactions;
+        public IGenericRepository<Erp.Modules.Construction.Entities.ContractorTransaction> ContractorTransactions => _conContractorTransactions ??= new GenericRepository<Erp.Modules.Construction.Entities.ContractorTransaction>(_context);
+        private IGenericRepository<Erp.Modules.Construction.Entities.ConstructionSetting>? _conConstructionSettings;
+        public IGenericRepository<Erp.Modules.Construction.Entities.ConstructionSetting> ConstructionSettings => _conConstructionSettings ??= new GenericRepository<Erp.Modules.Construction.Entities.ConstructionSetting>(_context);
+        private IGenericRepository<Erp.Modules.Construction.Entities.SalarySheet>? _conSalarySheets;
+        public IGenericRepository<Erp.Modules.Construction.Entities.SalarySheet> SalarySheets => _conSalarySheets ??= new GenericRepository<Erp.Modules.Construction.Entities.SalarySheet>(_context);
+        private IGenericRepository<Erp.Modules.Construction.Entities.StaffAdvance>? _conStaffAdvances;
+        public IGenericRepository<Erp.Modules.Construction.Entities.StaffAdvance> StaffAdvances => _conStaffAdvances ??= new GenericRepository<Erp.Modules.Construction.Entities.StaffAdvance>(_context);
         private IGenericRepository<Erp.Modules.Sales.Entities.SalesSettings>? _salesSettings;
         private IGenericRepository<Erp.Modules.Sales.Entities.SalesSequence>? _salesSequences;
         public IGenericRepository<Erp.Modules.Sales.Entities.SalesSettings> SalesSettings => _salesSettings ??= new GenericRepository<Erp.Modules.Sales.Entities.SalesSettings>(_context);

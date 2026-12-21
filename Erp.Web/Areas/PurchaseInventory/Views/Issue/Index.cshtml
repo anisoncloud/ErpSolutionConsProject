@@ -6,15 +6,27 @@
     ViewData["Title"] = "Stock issues";
     var canManage = (await Auth.AuthorizeAsync(User, Erp.Modules.PurchaseInventory.Security.PurchaseInventoryPermissions.IssueManage)).Succeeded;
     var status = (StockIssueStatus?)ViewBag.Status;
+    var projects = (IReadOnlyList<Erp.Core.Contracts.Construction.ProjectLookupDto>)ViewBag.Projects;
+    var projectId = (int?)ViewBag.ProjectId;
+    var withProjects = projects.Count > 0 || Model.Any(i => i.ProjectLabel != null);
 }
 <div class="page-header">
     <span class="page-icon"><i class="bi bi-box-arrow-up"></i></span>
     <div><h1 class="page-title">Stock issues</h1></div>
-    <div class="page-actions">@if (canManage) { <a class="btn btn-primary" asp-action="Create"><i class="bi bi-plus-lg"></i> New issue</a> }</div>
+    <div class="page-actions">@if (canManage) { <a class="btn btn-primary" asp-action="Create" asp-route-projectId="@projectId"><i class="bi bi-plus-lg"></i> New issue</a> }</div>
 </div>
 <partial name="_Alerts" />
 <form method="get" class="filter-bar">
-    <div class="input-icon grow"><i class="bi bi-search"></i><input name="term" value="@ViewBag.Term" class="form-control" placeholder="Number or issued to" /></div>
+    <div class="input-icon grow"><i class="bi bi-search"></i><input name="term" value="@ViewBag.Term" class="form-control" placeholder="Number, issued to or work area" /></div>
+    @if (projects.Count > 0)
+    {
+        <div class="col-md-2">
+            <select name="projectId" class="form-select">
+                <option value="">All projects</option>
+                @foreach (var p in projects) { <option value="@p.Id" selected="@(p.Id == projectId)">@p.Code</option> }
+            </select>
+        </div>
+    }
     <div class="col-md-3">
         <select name="status" class="form-select">
             <option value="">All statuses</option>
@@ -24,18 +36,19 @@
     <div class="col-auto"><button class="btn btn-outline-secondary">Search</button></div>
 </form>
 <table class="table table-hover align-middle">
-    <thead><tr><th>Number</th><th>Date</th><th>Warehouse</th><th>Issued to</th><th>Status</th></tr></thead>
+    <thead><tr><th>Number</th><th>Date</th>@if (withProjects) { <th>Project</th><th>Work area</th> }<th>Warehouse</th><th>Issued to</th><th>Status</th></tr></thead>
     <tbody>
     @foreach (var i in Model)
     {
         <tr>
             <td><a class="doc-no" asp-action="Details" asp-route-id="@i.Id">@i.Number</a></td>
             <td class="muted-date">@i.IssueDate.ToString("dd MMM yyyy")</td>
+            @if (withProjects) { <td>@i.ProjectLabel</td><td>@i.WorkArea</td> }
             <td>@i.WarehouseName</td>
             <td>@i.IssuedTo</td>
             <td><span class="badge text-bg-@(i.Status switch { StockIssueStatus.Draft => "secondary", StockIssueStatus.Posted => "success", _ => "dark" })">@i.Status</span></td>
         </tr>
     }
-    @if (Model.Count == 0) { <tr><td colspan="5" class="empty-state"><i class="bi bi-box-arrow-up"></i>No issues found.</td></tr> }
+    @if (Model.Count == 0) { <tr><td colspan="@(withProjects ? 7 : 5)" class="empty-state"><i class="bi bi-box-arrow-up"></i>No issues found.</td></tr> }
     </tbody>
 </table>

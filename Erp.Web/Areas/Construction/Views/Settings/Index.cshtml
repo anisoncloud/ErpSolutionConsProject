@@ -1,0 +1,32 @@
+@model Erp.Modules.Construction.DTOs.ConstructionSettingsDto
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Construction settings";
+}
+<div class="page-header"><span class="page-icon"><i class="bi bi-gear"></i></span><div><h1 class="page-title">Construction settings</h1><p class="page-subtitle text-muted">
+    The Accounting accounts used by contractor bills and payments, salary sheets and staff advances. Site expenses take their account from each expense head.
+</p></div></div>
+<partial name="_Alerts" />
+<form method="post" class="row g-3" style="max-width:48rem">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    @foreach (var (name, label, value, help) in new[] {
+        ("ContractorCostAccount", "Contractor charges (expense)", Model.ContractorCostAccount, "Debited by a contractor bill, with the project code as cost center."),
+        ("ContractorPayableAccount", "Contractor payable (liability)", Model.ContractorPayableAccount, "Credited by a bill, debited by a payment. An ordinary account, not a control account."),
+        ("SalaryAccount", "Site staff salary (expense)", Model.SalaryAccount, "Debited by a salary sheet (salary less other cuts), with the project code as cost center."),
+        ("StaffAdvanceAccount", "Staff advances (asset)", Model.StaffAdvanceAccount, "Debited by a staff advance, credited by the advance cut on a salary sheet.") })
+    {
+        <div class="col-12">
+            <label class="form-label">@label</label>
+            @if (Model.Accounts.Count > 0)
+            {
+                <select name="@name" class="form-select"><option value="">-- not set --</option>
+                    @foreach (var a in Model.Accounts) { <option value="@a.Code" selected="@(string.Equals(a.Code, value, StringComparison.OrdinalIgnoreCase))">@a.Code - @a.Name</option> }
+                    @if (!string.IsNullOrEmpty(value) && !Model.Accounts.Any(a => string.Equals(a.Code, value, StringComparison.OrdinalIgnoreCase))) { <option value="@value" selected>@value (not a posting account)</option> }
+                </select>
+            }
+            else { <input name="@name" value="@value" class="form-control" maxlength="50" /> }
+            <div class="form-text">@help</div>
+        </div>
+    }
+    <div class="col-12 form-actions"><button class="btn btn-primary"><i class="bi bi-check2"></i> Save</button></div>
+</form>

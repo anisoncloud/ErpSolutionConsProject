@@ -33,6 +33,12 @@ namespace Erp.Modules.Accounting.Services
         public async Task<IReadOnlyList<PostingAccountDto>> ListPostingAccountsAsync() =>
             (await OrdinaryAccountsAsync()).Select(a => new PostingAccountDto(a.Code, a.Name)).ToList();
 
+        public async Task<IReadOnlyList<PostingAccountDto>> ListCashAccountsAsync() =>
+            (await _uow.Accounts.ListAsync(_user.CompanyId))
+                .Where(a => a.CanReceivePostings && (a.IsCashAccount || a.IsBankAccount))
+                .OrderBy(a => a.Code, StringComparer.Ordinal)
+                .Select(a => new PostingAccountDto(a.Code, a.Name)).ToList();
+
         public async Task<IReadOnlyList<PurchaseTaxCodeDto>> ListPurchaseTaxCodesAsync()
         {
             var company = _user.CompanyId;
@@ -68,7 +74,7 @@ namespace Erp.Modules.Accounting.Services
                     {
                         AccountId = accounts.TryGetValue(l.AccountCode, out var a) ? a.Id
                             : throw new AccountingDomainException($"No account with code '{l.AccountCode}' can be posted to."),
-                        Amount = l.Amount, Narration = l.Narration, TaxCodeId = request.VatCodeId
+                        Amount = l.Amount, Narration = l.Narration, CostCenter = l.CostCenter, TaxCodeId = request.VatCodeId
                     }).ToList()
                 };
 

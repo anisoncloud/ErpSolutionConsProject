@@ -1,3 +1,4 @@
+using Erp.Core.Contracts.Construction;
 using Erp.Modules.PurchaseInventory.DTOs;
 using Erp.Modules.PurchaseInventory.Entities;
 using Erp.Modules.PurchaseInventory.Enums;
@@ -10,7 +11,9 @@ namespace Erp.Modules.PurchaseInventory.Services
     /// <summary>Stock issues and stock adjustments.</summary>
     public interface IStockDocumentService
     {
-        Task<List<IssueListItemDto>> ListIssuesAsync(StockIssueStatus? status, string? term);
+        Task<List<IssueListItemDto>> ListIssuesAsync(StockIssueStatus? status, string? term, int? projectId = null);
+        /// <summary>Open construction projects for the issue form (empty without Construction).</summary>
+        Task<IReadOnlyList<ProjectLookupDto>> ListProjectsAsync();
         Task<IssueDetailsDto?> GetIssueAsync(int id);
         Task<IssueEditDto?> GetIssueForEditAsync(int id);
         Task<int> SaveIssueAsync(IssueEditDto dto);
@@ -33,12 +36,20 @@ namespace Erp.Modules.PurchaseInventory.Services
     {
         private readonly IPurchaseInventoryUnitOfWork _uow;
         private readonly IPurchaseInventoryUserContext _user;
+        private readonly IProjectLookup? _projects;
 
-        public StockDocumentService(IPurchaseInventoryUnitOfWork uow, IPurchaseInventoryUserContext user)
+        public StockDocumentService(IPurchaseInventoryUnitOfWork uow, IPurchaseInventoryUserContext user, IProjectLookup? projects = null)
         {
             _uow = uow;
             _user = user;
+            _projects = projects;
         }
+
+        public async Task<IReadOnlyList<ProjectLookupDto>> ListProjectsAsync() =>
+            _projects is null ? Array.Empty<ProjectLookupDto>() : await _projects.ListAsync(openOnly: true);
+
+        private async Task<Dictionary<int, string>> ProjectLabelsAsync() =>
+            _projects is null ? new() : (await _projects.ListAsync(openOnly: false)).ToDictionary(p => p.Id, p => $"{p.Code} - {p.Name}");
 
         private void Require(string permission)
         {
@@ -96,21 +107,24 @@ namespace Erp.Modules.PurchaseInventory.Services
             await _uow.StockIssues.Query().Include(i => i.Lines).FirstOrDefaultAsync(i => i.Id == id && !i.IsDeleted)
             ?? throw new PiDomainException("The stock issue was not found.");
 
-        public async Task<List<IssueListItemDto>> ListIssuesAsync(StockIssueStatus? status, string? term)
+        public async Task<List<IssueListItemDto>> ListIssuesAsync(StockIssueStatus? status, string? term, int? projectId = null)
         {
             var q = _uow.StockIssues.Query().AsNoTracking().Where(i => !i.IsDeleted);
             if (status is StockIssueStatus s) q = q.Where(i => i.Status == s);
+            if (projectId is int pid) q = q.Where(i => i.ProjectId == pid);
             if (!string.IsNullOrWhiteSpace(term))
             {
                 var t = term.Trim();
-                q = q.Where(i => i.Number.Contains(t) || i.IssuedTo.Contains(t));
+                q = q.Where(i => i.Number.Contains(t) || i.IssuedTo.Contains(t) || (i.WorkArea != null && i.WorkArea.Contains(t)));
             }
             var rows = await q.OrderByDescending(i => i.Id).Take(500).ToListAsync();
             var names = await WarehouseNamesAsync();
+            var projects = await ProjectLabelsAsync();
             return rows.Select(i => new IssueListItemDto
             {
                 Id = i.Id, Number = i.Number, IssueDate = i.IssueDate, IssuedTo = i.IssuedTo, Status = i.Status,
-                WarehouseName = names.GetValueOrDefault(i.WarehouseId) ?? "?"
+                WarehouseName = names.GetValueOrDefault(i.WarehouseId) ?? "?", WorkArea = i.WorkArea,
+                ProjectLabel = i.ProjectId is int p ? projects.GetValueOrDefault(p) ?? $"Project #{p}" : null
             }).ToList();
         }
 
@@ -119,8 +133,11 @@ namespace Erp.Modules.PurchaseInventory.Services
             var i = await _uow.StockIssues.Query().AsNoTracking().Include(x => x.Lines).FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted);
             if (i is null) return null;
             var names = await WarehouseNamesAsync();
+            var projects = await ProjectLabelsAsync();
             return new IssueDetailsDto
             {
+                ProjectId = i.ProjectId, WorkArea = i.WorkArea,
+                ProjectLabel = i.ProjectId is int p ? projects.GetValueOrDefault(p) ?? $"Project #{p}" : null,
                 Id = i.Id, Number = i.Number, WarehouseName = names.GetValueOrDefault(i.WarehouseId) ?? "?", IssueDate = i.IssueDate,
                 IssuedTo = i.IssuedTo, Purpose = i.Purpose, Status = i.Status, CreatedBy = i.CreatedBy, PostedBy = i.PostedBy,
                 PostedAt = i.PostedAt, CancelReason = i.CancelReason, ReversalReason = i.ReversalReason,
@@ -136,6 +153,7 @@ namespace Erp.Modules.PurchaseInventory.Services
             return new IssueEditDto
             {
                 Id = i.Id, Number = i.Number, WarehouseId = i.WarehouseId, IssueDate = i.IssueDate, IssuedTo = i.IssuedTo, Purpose = i.Purpose,
+                ProjectId = i.ProjectId, WorkArea = i.WorkArea,
                 Lines = i.Lines.OrderBy(l => l.Id).Select(l => new IssueLineEditDto { ProductId = l.ProductId, Quantity = l.Quantity }).ToList()
             };
         }
@@ -146,7 +164,10 @@ namespace Erp.Modules.PurchaseInventory.Services
             var today = DateTime.Today;
             var by = _user.UserName;
             var lines = dto.Lines.Where(l => l.ProductId != 0).Select(l => new IssueLineInput(l.ProductId, l.Quantity)).ToList();
-            await CheckWarehouseAsync(dto.WarehouseId);
+            var keeping = dto.ProjectId is int pid && dto.Id != 0 && await _uow.StockIssues.ExistsAsync(i => i.Id == dto.Id && i.ProjectId == pid);
+            var (warehouseId, projectId, project) = await ProjectStores.ResolveAsync(_uow, _projects, dto.WarehouseId, dto.ProjectId, keeping, "issues");
+            // On a site, the goods go to the project itself unless a person or team is named.
+            var issuedTo = string.IsNullOrWhiteSpace(dto.IssuedTo) && project is not null ? $"Project {project.Code}" : dto.IssuedTo;
             await CheckProductsAsync(lines.Select(l => l.ProductId).ToList());
 
             return await InTransactionAsync(async () =>
@@ -155,13 +176,13 @@ namespace Erp.Modules.PurchaseInventory.Services
                 if (dto.Id == 0)
                 {
                     var number = await DocumentNumbers.NextAsync(_uow, "ISS", "ISS", today, by);
-                    issue = StockIssue.Create(number, dto.WarehouseId, dto.IssueDate, dto.IssuedTo, dto.Purpose, today, by);
+                    issue = StockIssue.Create(number, warehouseId, dto.IssueDate, issuedTo, dto.Purpose, today, by, projectId, dto.WorkArea);
                     await _uow.StockIssues.AddAsync(issue);
                 }
                 else
                 {
                     issue = await LoadIssueAsync(dto.Id);
-                    issue.SetHeader(dto.WarehouseId, dto.IssueDate, dto.IssuedTo, dto.Purpose, today, by);
+                    issue.SetHeader(warehouseId, dto.IssueDate, issuedTo, dto.Purpose, today, by, projectId, dto.WorkArea);
                 }
                 issue.SetLines(lines, by);
                 await _uow.SaveChangesAsync();   // the new id exists only after the insert

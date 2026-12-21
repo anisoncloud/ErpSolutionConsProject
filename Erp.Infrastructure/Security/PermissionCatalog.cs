@@ -1,6 +1,7 @@
 ﻿using System.Text.RegularExpressions;
 using Erp.Core.Security;
 using Erp.Modules.Accounting.Security;
+using Erp.Modules.Construction.Security;
 using Erp.Modules.PurchaseInventory.Security;
 using Erp.Modules.Sales.Security;
 
@@ -68,6 +69,7 @@ namespace Erp.Infrastructure.Security
             Add("Purchase & Inventory", PurchaseInventoryPermissions.All);
             Add("Sales", SalesPermissions.All.Where(p => !p.StartsWith("POS.", StringComparison.Ordinal)));
             Add("POS", SalesPermissions.All.Where(p => p.StartsWith("POS.", StringComparison.Ordinal)));
+            Add("Construction", ConstructionPermissions.All);
             Add("Administration", AdminPermissions.All);
             return list;
         }

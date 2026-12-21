@@ -22,6 +22,12 @@ Same working rules as Accounting: update this file after every step (what was do
 | 8 | Supplier directory: prospects with contacts, supplier on first approved PO | Done (migration applied, confirmed 2026-12-06; directory data not checked; screens not tried in a browser) |
 
 ## Known gaps
+- Direct purchases: a supplier paid at the moment of a credit purchase is paid with a payment voucher in Accounting (no payment
+  on the purchase). A posted purchase is reversed here only while Accounting holds no live voucher for it (none, deleted, or
+  reversed there). No price history or supplier last-price update from direct purchases.
+- Cost centers: only from construction projects (the project code). Vouchers already sent keep what they had; an adjustment
+  on a site store carries no cost center. Goods receipts have no project of their own (it comes from the site store).
+  The "save and post" button is two steps: if posting is refused the draft stays.
 - Supplier directory: no name matching against hand-made Accounting suppliers (import them first, or a second party is created); no duplicate-name warning; contacts are replaced as a whole on save (2 spare rows on the form); no supplier documents/attachments, rating or approval of new suppliers; a supplier is never turned back into a prospect.
 - Service tests run on the EF in-memory database, so transactions (rollback), row-version concurrency, unique indexes and SQL translation are not tested; that needs a SQL Server fixture. Controllers, views and the seeder have no tests.
 - No audit trail on catalog changes (only CreatedBy/UpdatedBy); Accounting's audit service is not shared.
@@ -43,6 +49,79 @@ Same working rules as Accounting: update this file after every step (what was do
 - Self-approval: the person who prepared a requisition or order cannot approve it unless their role holds `PI.Approval.Self`, which no role gets by default (so a single Admin cannot approve their own documents; add a second user, or grant it on purpose).
 
 ## Change log (newest first)
+
+### 2026-12-20 (fix: "The value '' is invalid" on line forms)
+- New shared `Erp.Web/Models/LineFormModelState.cs`: `ModelState.IgnoreEmptyLineBoxes()` clears binding errors for
+  empty `Lines[...]` boxes, so an empty number box means 0 and the service's own checks report what is missing
+  (quantities must be greater than zero, PO prices greater than zero). Non-numeric text still fails.
+- Used by the Adjustment and Issue controllers (saving was blocked by any empty row) and the Requisition, RFQ and
+  Purchase Order controllers (not blocked, but the extra errors showed beside a real one). `DirectPurchaseController`
+  now uses it instead of its own `IgnoreBlankLineErrors`; non-numeric text on an unused row now fails too. No
+  migration.
+- Commit `70cbc34` (branch `construction-module`).
+
+### 2026-12-20 (direct purchase form: add/remove product rows)
+- `Views/DirectPurchase/Form.cshtml`: "What was bought" starts with one row instead of 4 fixed blank rows; each row ends
+  with + (add a row below) and − (remove it; on the last row it clears it). Row names are renumbered after each change.
+- `DirectPurchaseController`: `FillForm` adds a blank row only when there are no lines (`BlankRows` removed). New
+  `IgnoreBlankLineErrors` fixes "The value '' is invalid": rows left on "none" are ignored, an empty Rate means 0, an
+  empty Quantity is reported by the service; non-numeric text still fails. No migration.
+- Commit `29b455b` (branch `construction-module`).
+
+### 2026-12-19 (for Construction slice 7: reports)
+- New read-only `Services/ProjectMaterialReport.cs` implementing `IProjectMaterialReport` (Erp.Core): purchase lines of
+  construction projects (posted direct purchases tagged with them or into their stores, posted goods receipts into their
+  stores), their posted issue lines, and a store's opening / received / issued / other / closing from the movement ledger.
+  Registered in Program.cs. Tests: `ProjectMaterialReportTests` (2). No migration.
+- Commit `7027f7d` (branch `construction-module`).
+
+### 2026-12-19 (for Construction slice 3: project issues and cost centers)
+- `StockIssue` gets `ProjectId` (soft link) and `WorkArea` (100); `Create`/`SetHeader` take them as optional arguments.
+  `StockDocumentService` takes an optional `IProjectLookup`: save resolves the project and store together (new shared helper
+  `Services/ProjectStores.cs`, also used by direct purchases), defaults "issued to" to `Project <code>`, lists by project
+  (`ListIssuesAsync(status, term, projectId)`), shows project and work area, and offers `ListProjectsAsync` for the form.
+- Posting: `PostingBuilder` keeps lines apart per cost center and puts the project code on consumption and non-stock lines
+  only; `AccountingPostingService` takes an optional `IProjectLookup` and finds the code by the document's project, else by its
+  site store (issues, direct purchases, goods receipts). `PurchaseVoucherLine` (Erp.Core) gets an optional `CostCenter`, passed
+  through by Accounting's `PurchaseAccountingGateway`.
+- Issue screens: project dropdown (choosing it selects its store), work area, "issued to" optional on a project; list column
+  and filter. Migration `AddProjectToStockIssues` (with a data step filling the project of earlier site-store issues),
+  applied to the local database 2026-12-19.
+- Tests: `ProjectIssueTests` (4) and a cost center test in `AccountingIntegrationTests`; shared `FakeProjects`. 137 PI tests
+  pass; all suites pass.
+- Commit `cbf8448` (branch `construction-module`).
+
+### 2026-12-19 (for Construction slice 2: direct purchases)
+- New document **direct purchase** (`Entities/DirectPurchase.cs`, `Data/DirectPurchaseConfiguration.cs`, tables
+  `pi.DirectPurchase` / `pi.DirectPurchaseLine`, numbers `DP-yyyy-nnnn`): goods bought and received in one step, no requisition,
+  RFQ or order. Supplier from the directory (credit or cash) or a free-text seller (cash only); cash purchases name the cash or
+  bank account paid from. Lines: product, quantity (stock unit), rate, truck count, vehicle no., challan no.; a product may
+  repeat. Optional project (Construction, through `IProjectLookup`); the store defaults to the project's site store and a site
+  store's purchases always carry its project.
+- `Services/DirectPurchaseService.cs` (`IDirectPurchaseService`): list (status, text, project, dates), details (with the
+  Accounting voucher), form options, save, post (one stock movement per line, type `DirectPurchase`, shortfall correction like
+  a receipt), cancel, reverse (type `DirectPurchaseReversal`; refused while goods have been issued or while Accounting holds a
+  live voucher). New movement types 10 and 11 in `Enums/PiEnums.cs`; the stock card names and links them; Sales' fallback cost
+  also uses the latest direct purchase.
+- Accounting (`AccountingPostingService`, `PostingBuilder`): key `DP:{id}`. Cash: journal Dr Inventory (stocked) and the
+  non-stock account, Cr the cash/bank account. Credit: purchase voucher to the supplier's party (promoted from prospect when
+  sent; due date from the supplier's payment terms; reference = bill no.). A purchase reversed before it was sent is not
+  listed; after a reversal, any difference between the stock value received and removed is sent as `DP-DIFF:{id}`
+  (Inventory against the price-variance account). New gateway method `IPurchaseAccountingGateway.ListCashAccountsAsync`.
+- Permissions `PI.DirectPurchase.View`, `.Manage`, `.Post` (Admin; Storekeeper gets view/manage and InventoryManager post when
+  those roles are first created).
+- Web: `DirectPurchaseController`, views Index (filters, total), Form (project to store, seller or shop, cash account, live
+  amounts, save or save-and-post), Details (voucher link, cancel, reverse); sidebar "Direct purchases" under Buying.
+- Migration `AddDirectPurchase`, applied to the local database 2026-12-19.
+- Tests: `DirectPurchaseTests` (8: stock per line and rate, edit/cancel, seller and payment rules, line checks, permissions,
+  reversal blocked by issued goods, project/site store rules, list filters) and 3 in `AccountingIntegrationTests` (cash
+  journal, credit purchase voucher with supplier promotion, reversed-before-sent). 132 PI tests pass; all suites pass.
+- Commit `d8a59a5` (branch `construction-module`).
+
+### 2026-12-19 (for Construction slice 1: site stores)
+- New `Services/SiteStoreService.cs`, implementing `Erp.Core/Contracts/Inventory/ISiteStoreService`: the Construction module creates each project's warehouse (`SITE-<project code>`, sales may not go below zero) or reuses an existing one with that code, and keeps its name and address in step with the project. It runs inside the caller's transaction and does not check `PI.Warehouse.Manage` (Construction checks `CON.Project.Manage`). No migration in this module. See `Erp.Modules.Construction-Progress.md`.
+- The Construction seeder adds units (BAG, CFT, SFT, RFT, TRUCK, TON, COIL), a "Construction materials" category tree and 20 materials to this module's catalog, once.
+- Commit `168a745` (branch `construction-module`).
 
 ### 2026-12-07 (UI refresh: Purchase & Inventory pages, branch `ui-refresh`)
 - The look changed, nothing else: no behaviour, routes or form field names changed, and there is no migration.

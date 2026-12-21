@@ -43,3 +43,6 @@ The Accounting module is built against `Erp.Modules.Accounting-Development-Promp
 
 ## Sales module progress log
 The Sales module (including POS) is built against `Erp.Modules.Sales-Development-Prompt.md` (read-only spec). After **every** step of Sales work (a slice, a feature, a migration, a fix, tests), update `Erp.Modules.Sales-Progress.md` in the same turn: add a dated entry at the top of the change log (what was done, files/migration names, commit hash once committed) and adjust the status table and known gaps. Do not edit the spec file.
+
+## Construction module progress log
+The Construction module (projects/sites, site stores, materials per project, site expenses, contractors, salary sheet) has no spec file; its agreed plan and decisions are at the top of `Erp.Modules.Construction-Progress.md`. After **every** step of Construction work, update that file in the same turn: add a dated entry at the top of the change log (what was done, files/migration names, commit hash once committed) and adjust the status table and known gaps. Construction work that changes Purchase & Inventory or Accounting is also recorded in their progress logs.

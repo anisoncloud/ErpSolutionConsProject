@@ -1,0 +1,94 @@
+@model Erp.Modules.Construction.DTOs.ProjectFormDto
+@using Erp.Modules.Construction.Enums
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = Model.Name;
+    var canManage = (await Auth.AuthorizeAsync(User, Erp.Modules.Construction.Security.ConstructionPermissions.ProjectManage)).Succeeded;
+    var statusText = Model.Status == ProjectStatus.OnHold ? "On hold" : Model.Status.ToString();
+}
+<div class="page-header doc-header"><div><h1 class="page-title d-flex align-items-center gap-2 flex-wrap">
+    @Model.Code - @Model.Name
+    <span class="badge text-bg-light border">@statusText</span>
+    @if (!Model.IsActive) { <span class="badge text-bg-light">inactive</span> }
+</h1></div>
+    @if (canManage) { <div class="page-actions"><a class="btn btn-outline-secondary" asp-action="Edit" asp-route-id="@Model.Id"><i class="bi bi-pencil"></i> Edit</a></div> }
+</div>
+<partial name="_Alerts" />
+<dl class="row" style="max-width:56rem">
+    <dt class="col-sm-3">Client / owner</dt><dd class="col-sm-9">@Model.ClientName</dd>
+    <dt class="col-sm-3">Site address</dt><dd class="col-sm-9">@Model.Address</dd>
+    <dt class="col-sm-3">Start / expected end</dt><dd class="col-sm-9">@Model.StartDate?.ToString("dd MMM yyyy") @(Model.ExpectedEndDate is null ? "" : " - " + Model.ExpectedEndDate.Value.ToString("dd MMM yyyy"))</dd>
+    <dt class="col-sm-3">Budget</dt><dd class="col-sm-9">@(Model.Budget == 0 ? "Not set" : Model.Budget.ToString("N2") + " BDT")</dd>
+    <dt class="col-sm-3">Cost center</dt><dd class="col-sm-9"><code>@Model.Code</code> on every voucher line of this project</dd>
+    <dt class="col-sm-3">Site store</dt>
+    <dd class="col-sm-9">
+        @if (Model.WarehouseId is int w)
+        {
+            <span>@Erp.Modules.Construction.Entities.Project.StorePrefix@Model.Code</span>
+            <a class="ms-2" asp-area="PurchaseInventory" asp-controller="Stock" asp-action="Index" asp-route-warehouseId="@w">Stock in the store</a>
+        }
+        else { <span class="text-muted">None</span> }
+    </dd>
+    <dt class="col-sm-3">Notes</dt><dd class="col-sm-9">@Model.Notes</dd>
+</dl>
+<div class="d-flex gap-2 flex-wrap mb-3">
+    <a class="btn btn-outline-secondary btn-sm" asp-area="PurchaseInventory" asp-controller="DirectPurchase" asp-action="Index" asp-route-projectId="@Model.Id"><i class="bi bi-truck"></i> Purchases</a>
+    @if (Model.IsActive && Model.Status != ProjectStatus.Completed)
+    {
+        <a class="btn btn-outline-primary btn-sm" asp-area="PurchaseInventory" asp-controller="DirectPurchase" asp-action="Create" asp-route-projectId="@Model.Id"><i class="bi bi-plus-lg"></i> New purchase</a>
+    }
+    <a class="btn btn-outline-secondary btn-sm" asp-area="PurchaseInventory" asp-controller="Issue" asp-action="Index" asp-route-projectId="@Model.Id"><i class="bi bi-box-arrow-up"></i> Material issues</a>
+    <a class="btn btn-outline-secondary btn-sm" asp-controller="SiteExpense" asp-action="Index" asp-route-projectId="@Model.Id"><i class="bi bi-cash-coin"></i> Site expenses</a>
+    <a class="btn btn-outline-secondary btn-sm" asp-controller="WorkOrder" asp-action="Index" asp-route-projectId="@Model.Id"><i class="bi bi-hammer"></i> Work orders</a>
+    <a class="btn btn-outline-secondary btn-sm" asp-controller="SalarySheet" asp-action="Index" asp-route-projectId="@Model.Id"><i class="bi bi-people"></i> Salary sheets</a>
+    @if (Model.IsActive && Model.Status != ProjectStatus.Completed)
+    {
+        <a class="btn btn-outline-primary btn-sm" asp-area="PurchaseInventory" asp-controller="Issue" asp-action="Create" asp-route-projectId="@Model.Id"><i class="bi bi-plus-lg"></i> Issue material</a>
+        <a class="btn btn-outline-primary btn-sm" asp-controller="SiteExpense" asp-action="Create" asp-route-projectId="@Model.Id"><i class="bi bi-plus-lg"></i> New expense</a>
+        <a class="btn btn-outline-primary btn-sm" asp-controller="WorkOrder" asp-action="Create" asp-route-projectId="@Model.Id"><i class="bi bi-plus-lg"></i> New work order</a>
+        <a class="btn btn-outline-primary btn-sm" asp-controller="SalarySheet" asp-action="Create" asp-route-projectId="@Model.Id"><i class="bi bi-plus-lg"></i> New salary sheet</a>
+    }
+</div>
+@if (ViewBag.Cost is Erp.Modules.Construction.DTOs.ProjectCostDto cost)
+{
+    <div class="section-title mt-4"><i class="bi bi-graph-up"></i> Cost so far
+        <a class="small ms-2" asp-controller="Report" asp-action="Spending" asp-route-projectId="@Model.Id">total spent</a>
+        <a class="small ms-2" asp-controller="Report" asp-action="Monthly" asp-route-projectId="@Model.Id">by month</a>
+        <a class="small ms-2" asp-controller="Report" asp-action="Purchases" asp-route-projectId="@Model.Id">materials bought</a>
+        <a class="small ms-2" asp-controller="Report" asp-action="Consumption" asp-route-projectId="@Model.Id">materials used</a>
+        <a class="small ms-2" asp-controller="Report" asp-action="Balance" asp-route-projectId="@Model.Id">site store balance</a>
+    </div>
+    <div class="row g-3" style="max-width:72rem">
+        <div class="col-md-6">
+            <table class="table table-sm align-middle">
+                <tbody>
+                    <tr><td>Materials used</td><td class="text-end">@cost.MaterialConsumed.ToString("N2")</td></tr>
+                    <tr><td>Bought, not stocked</td><td class="text-end">@cost.NotStocked.ToString("N2")</td></tr>
+                    <tr><td>Site expenses</td><td class="text-end">@cost.SiteExpenses.ToString("N2")</td></tr>
+                    @foreach (var h in cost.ExpensesByHead) { <tr class="text-muted small"><td class="ps-4">@h.Name</td><td class="text-end">@h.Amount.ToString("N2")</td></tr> }
+                    <tr><td>Contractor bills</td><td class="text-end">@cost.ContractorBills.ToString("N2")</td></tr>
+                    <tr><td>Salaries</td><td class="text-end">@cost.Salaries.ToString("N2")</td></tr>
+                </tbody>
+                <tfoot><tr class="fw-semibold"><td>Total cost</td><td class="text-end">@cost.Total.ToString("N2")</td></tr></tfoot>
+            </table>
+        </div>
+        <div class="col-md-6">
+            <table class="table table-sm align-middle">
+                <tbody>
+                    @if (cost.Budget > 0)
+                    {
+                        <tr><td>Budget</td><td class="text-end">@cost.Budget.ToString("N2")</td></tr>
+                        <tr class="@(cost.BudgetLeft < 0 ? "text-danger fw-semibold" : "")"><td>Budget used / left</td><td class="text-end">@cost.BudgetUsedPercent?.ToString("0.#")% / @cost.BudgetLeft?.ToString("N2")</td></tr>
+                        <tr><td colspan="2"><div class="progress" style="height:.5rem"><div class="progress-bar @(cost.BudgetUsedPercent > 100 ? "bg-danger" : "")" style="width:@(Math.Min(cost.BudgetUsedPercent ?? 0, 100).ToString(System.Globalization.CultureInfo.InvariantCulture))%"></div></div></td></tr>
+                    }
+                    <tr class="fw-semibold"><td>Total spent <span class="small text-muted fw-normal">(materials when bought)</span></td>
+                        <td class="text-end"><a asp-controller="Report" asp-action="Spending" asp-route-projectId="@Model.Id">@cost.TotalSpent.ToString("N2")</a></td></tr>
+                    <tr><td>Stocked materials bought</td><td class="text-end">@cost.MaterialsBought.ToString("N2")</td></tr>
+                    <tr><td>Materials in the site store now</td><td class="text-end">@cost.MaterialsInStore.ToString("N2")</td></tr>
+                    <tr><td>@(cost.OwedToContractors < 0 ? "Advance with contractors" : "Owed to contractors")</td><td class="text-end">@Math.Abs(cost.OwedToContractors).ToString("N2")</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

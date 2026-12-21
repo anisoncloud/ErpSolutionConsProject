@@ -1,0 +1,22 @@
+@model List<Erp.Modules.Construction.DTOs.ContractorTransactionDto>
+@using Erp.Modules.Construction.Enums
+<table class="table table-hover align-middle">
+    <thead><tr><th>Number</th><th>Date</th><th>Kind</th><th>Contractor</th><th>Work order</th><th>Project</th><th>Reference</th><th class="text-end">Amount</th><th>Status</th></tr></thead>
+    <tbody>
+    @foreach (var t in Model)
+    {
+        <tr class="@(t.Status is ContractorTransactionStatus.Cancelled or ContractorTransactionStatus.Reversed ? "row-muted" : "")">
+            <td class="doc-no"><a asp-controller="ContractorEntry" asp-action="Details" asp-route-id="@t.Id">@t.Number</a></td>
+            <td class="muted-date">@t.TransactionDate.ToString("dd MMM yyyy")</td>
+            <td>@(t.Kind == ContractorTransactionKind.Bill ? "Bill" : "Payment")</td>
+            <td>@t.ContractorName</td>
+            <td><a asp-controller="WorkOrder" asp-action="Details" asp-route-id="@t.WorkOrderId">@t.WorkOrderNumber</a> <span class="text-muted small">@t.WorkOrderDescription</span></td>
+            <td>@t.ProjectLabel</td>
+            <td>@t.Reference</td>
+            <td class="text-end">@t.Amount.ToString("N2")</td>
+            <td><span class="badge @(t.Status switch { ContractorTransactionStatus.Draft => "text-bg-secondary", ContractorTransactionStatus.Posted => "text-bg-success", _ => "text-bg-dark" })">@t.Status</span></td>
+        </tr>
+    }
+    @if (Model.Count == 0) { <tr><td colspan="9" class="empty-state">No bill or payment.</td></tr> }
+    </tbody>
+</table>

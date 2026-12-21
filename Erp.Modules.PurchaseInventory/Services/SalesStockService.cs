@@ -73,7 +73,7 @@ namespace Erp.Modules.PurchaseInventory.Services
         private async Task<decimal> LastPurchaseCostAsync(Product product)
         {
             var last = await _uow.StockMovements.Query().AsNoTracking()
-                .Where(m => m.ProductId == product.Id && m.Type == StockMovementType.Receipt)
+                .Where(m => m.ProductId == product.Id && (m.Type == StockMovementType.Receipt || m.Type == StockMovementType.DirectPurchase))
                 .OrderByDescending(m => m.Date).ThenByDescending(m => m.Id).Select(m => (decimal?)m.UnitCost).FirstOrDefaultAsync();
             return last ?? product.PurchasePrice;
         }

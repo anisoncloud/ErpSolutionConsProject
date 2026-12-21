@@ -1,0 +1,44 @@
+@model List<Erp.Modules.Construction.DTOs.ContractorDto>
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Contractors";
+    var canManage = (await Auth.AuthorizeAsync(User, Erp.Modules.Construction.Security.ConstructionPermissions.ContractorManage)).Succeeded;
+}
+<div class="page-header"><span class="page-icon"><i class="bi bi-person-badge"></i></span><div><h1 class="page-title">Contractors</h1><p class="page-subtitle text-muted">
+    Contractors and labour sardars. <b>Balance</b> is what is still owed to them from posted bills and payments; a negative balance is an advance.
+</p></div>
+    @if (canManage) { <div class="page-actions"><a class="btn btn-primary" asp-action="Create"><i class="bi bi-plus-lg"></i> New contractor</a></div> }
+</div>
+<partial name="_Alerts" />
+<form method="get" class="filter-bar">
+    <div class="input-icon grow"><i class="bi bi-search"></i><input name="term" value="@ViewBag.Term" class="form-control" placeholder="Code, name, trade or phone" /></div>
+    <div class="col-auto form-check pt-2 ms-2">
+        <input type="checkbox" name="inactive" value="true" class="form-check-input" id="inactive" checked="@((bool)ViewBag.Inactive)" />
+        <label class="form-check-label" for="inactive">Show inactive</label>
+    </div>
+    <div class="col-auto"><button class="btn btn-outline-secondary">Search</button></div>
+</form>
+<table class="table table-hover align-middle">
+    <thead><tr><th>Code</th><th>Name</th><th>Trade</th><th>Phone</th><th class="text-end">Open work</th><th class="text-end">Billed</th><th class="text-end">Paid</th><th class="text-end">Balance</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var c in Model)
+    {
+        <tr class="@(c.IsActive ? "" : "row-muted")">
+            <td class="doc-no">@c.Code</td>
+            <td><a asp-action="Details" asp-route-id="@c.Id">@c.Name</a> @if (!c.IsActive) { <span class="badge text-bg-light">inactive</span> }</td>
+            <td>@c.Trade</td><td>@c.Phone</td>
+            <td class="text-end">@(c.OpenWorkOrders == 0 ? "" : c.OpenWorkOrders.ToString())</td>
+            <td class="text-end">@c.Billed.ToString("N2")</td>
+            <td class="text-end">@c.Paid.ToString("N2")</td>
+            <td class="text-end fw-semibold @(c.Balance < 0 ? "text-warning" : "")">@c.Balance.ToString("N2")</td>
+            <td class="text-end">@if (canManage) { <a class="btn btn-light border btn-icon-sm" asp-action="Edit" asp-route-id="@c.Id" title="Edit"><i class="bi bi-pencil"></i></a> }</td>
+        </tr>
+    }
+    @if (Model.Count == 0) { <tr><td colspan="9" class="empty-state"><i class="bi bi-person-badge"></i>No contractor yet.</td></tr> }
+    </tbody>
+    @if (Model.Count > 1)
+    {
+        <tfoot><tr class="fw-semibold"><td colspan="5" class="text-end">Total</td><td class="text-end">@Model.Sum(c => c.Billed).ToString("N2")</td><td class="text-end">@Model.Sum(c => c.Paid).ToString("N2")</td><td class="text-end">@Model.Sum(c => c.Balance).ToString("N2")</td><td></td></tr></tfoot>
+    }
+</table>

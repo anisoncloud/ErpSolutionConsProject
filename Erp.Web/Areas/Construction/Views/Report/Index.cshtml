@@ -1,0 +1,45 @@
+@model List<Erp.Modules.Construction.DTOs.ProjectCostDto>
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Project cost";
+    ViewData["WithProject"] = false;
+}
+<div class="page-header"><span class="page-icon"><i class="bi bi-graph-up"></i></span><div><h1 class="page-title">Construction reports</h1><p class="page-subtitle text-muted">
+    Cost = materials used (issued at average cost) + items bought that are not stocked + site expenses + contractor bills + salaries, posted only.
+    Materials still in the site store are not a cost yet. Supplier dues are in Accounting: <a asp-area="Accounting" asp-controller="Party" asp-action="Aging" asp-route-kind="Supplier">supplier aging</a>.
+</p></div></div>
+<partial name="_Nav" />
+<partial name="_Filter" view-data="ViewData" />
+<table class="table table-hover align-middle">
+    <thead><tr><th>Project</th><th class="text-end">Materials used</th><th class="text-end">Not stocked</th><th class="text-end">Site expenses</th><th class="text-end">Contractors</th><th class="text-end">Salaries</th><th class="text-end">Total cost</th><th class="text-end">Budget</th><th class="text-end">Used</th><th class="text-end">In store</th><th class="text-end">Owed to contractors</th></tr></thead>
+    <tbody>
+    @foreach (var c in Model)
+    {
+        <tr class="@(c.IsActive ? "" : "row-muted")">
+            <td><a asp-controller="Project" asp-action="Details" asp-route-id="@c.ProjectId">@c.Code</a> @c.Name</td>
+            <td class="text-end">@c.MaterialConsumed.ToString("N0")</td>
+            <td class="text-end">@c.NotStocked.ToString("N0")</td>
+            <td class="text-end">@c.SiteExpenses.ToString("N0")</td>
+            <td class="text-end">@c.ContractorBills.ToString("N0")</td>
+            <td class="text-end">@c.Salaries.ToString("N0")</td>
+            <td class="text-end fw-semibold">@c.Total.ToString("N0")</td>
+            <td class="text-end">@(c.Budget == 0 ? "" : c.Budget.ToString("N0"))</td>
+            <td class="text-end @(c.BudgetUsedPercent > 100 ? "text-danger fw-semibold" : "")">@(c.BudgetUsedPercent is decimal u ? u.ToString("0.#") + "%" : "")</td>
+            <td class="text-end">@c.MaterialsInStore.ToString("N0")</td>
+            <td class="text-end">@c.OwedToContractors.ToString("N0")</td>
+        </tr>
+    }
+    @if (Model.Count == 0) { <tr><td colspan="11" class="empty-state">No project.</td></tr> }
+    </tbody>
+    @if (Model.Count > 1)
+    {
+        <tfoot><tr class="fw-semibold">
+            <td class="text-end">Total</td>
+            <td class="text-end">@Model.Sum(c => c.MaterialConsumed).ToString("N0")</td><td class="text-end">@Model.Sum(c => c.NotStocked).ToString("N0")</td>
+            <td class="text-end">@Model.Sum(c => c.SiteExpenses).ToString("N0")</td><td class="text-end">@Model.Sum(c => c.ContractorBills).ToString("N0")</td>
+            <td class="text-end">@Model.Sum(c => c.Salaries).ToString("N0")</td><td class="text-end">@Model.Sum(c => c.Total).ToString("N0")</td>
+            <td class="text-end">@Model.Sum(c => c.Budget).ToString("N0")</td><td></td>
+            <td class="text-end">@Model.Sum(c => c.MaterialsInStore).ToString("N0")</td><td class="text-end">@Model.Sum(c => c.OwedToContractors).ToString("N0")</td>
+        </tr></tfoot>
+    }
+</table>

@@ -14,6 +14,7 @@ using Erp.Modules.TPM.Entities;
 using Erp.Modules.CRM.Data;
 using Erp.Modules.Accounting.Data;
 using Erp.Modules.Sales.Data;
+using Erp.Modules.Construction.Data;
 
 namespace Erp.Infrastructure.Data
 {
@@ -67,6 +68,7 @@ namespace Erp.Infrastructure.Data
             builder.ApplyAccountingModule();
             builder.ApplyPurchaseInventoryModule();
             builder.ApplySalesModule();
+            builder.ApplyConstructionModule();
         }
     }    
 

@@ -1,0 +1,27 @@
+@model Erp.Modules.Construction.DTOs.ContractorDto
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = Model.Id == 0 ? "New contractor" : "Edit " + Model.Name;
+}
+<div class="page-header"><div><h1 class="page-title">@ViewData["Title"]</h1></div></div>
+<form method="post" asp-action="Save" class="row g-3" style="max-width:56rem">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <input type="hidden" name="Id" value="@Model.Id" />
+    @if (Model.Code != null) { <div class="col-md-3"><label class="form-label">Code</label><input value="@Model.Code" class="form-control" readonly /></div> }
+    <div class="col-md-5"><label class="form-label">Name</label><input name="Name" value="@Model.Name" class="form-control" maxlength="150" required /></div>
+    <div class="col-md-4"><label class="form-label">Trade</label><input name="Trade" value="@Model.Trade" class="form-control" maxlength="100" placeholder="Mason, rod binding, electric, sanitary, paint" list="trades" />
+        <datalist id="trades"><option>Mason</option><option>Rod binding</option><option>Shuttering</option><option>Electric</option><option>Sanitary / plumbing</option><option>Paint</option><option>Tiles</option><option>Labour sardar</option></datalist></div>
+    <div class="col-md-4"><label class="form-label">Phone</label><input name="Phone" value="@Model.Phone" class="form-control" maxlength="30" /></div>
+    <div class="col-md-4"><label class="form-label">National ID</label><input name="NationalId" value="@Model.NationalId" class="form-control" maxlength="30" /></div>
+    <div class="col-md-12"><label class="form-label">Address</label><input name="Address" value="@Model.Address" class="form-control" maxlength="300" /></div>
+    <div class="col-12"><label class="form-label">Notes</label><textarea name="Notes" class="form-control" rows="2" maxlength="500">@Model.Notes</textarea></div>
+    <div class="col-12 form-check ms-1">
+        <input type="checkbox" name="IsActive" value="true" class="form-check-input" id="active" checked="@Model.IsActive" />
+        <input type="hidden" name="IsActive" value="false" />
+        <label class="form-check-label" for="active">Active</label>
+    </div>
+    <div class="col-12 form-actions">
+        <button class="btn btn-primary"><i class="bi bi-check2"></i> Save</button>
+        <a class="btn btn-outline-secondary" asp-action="@(Model.Id == 0 ? "Index" : "Details")" asp-route-id="@(Model.Id == 0 ? null : Model.Id)">Cancel</a>
+    </div>
+</form>

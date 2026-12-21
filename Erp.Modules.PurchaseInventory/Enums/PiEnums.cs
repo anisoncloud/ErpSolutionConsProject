@@ -24,7 +24,9 @@ namespace Erp.Modules.PurchaseInventory.Enums
     public enum StockMovementType
     {
         Receipt = 1, ReceiptReversal = 2, Issue = 3, IssueReversal = 4, AdjustmentIn = 5, AdjustmentOut = 6,
-        SaleIssue = 7, SaleReturn = 8, NegativeStockCorrection = 9
+        SaleIssue = 7, SaleReturn = 8, NegativeStockCorrection = 9,
+        /// <summary>Goods bought and received in one step (site buying, cash purchases): see <c>DirectPurchase</c>.</summary>
+        DirectPurchase = 10, DirectPurchaseReversal = 11
     }
 
     public enum StockIssueStatus { Draft = 1, Posted = 2, Cancelled = 3, Reversed = 4 }
@@ -34,4 +36,9 @@ namespace Erp.Modules.PurchaseInventory.Enums
 
     /// <summary>Approving a submitted adjustment posts it.</summary>
     public enum StockAdjustmentStatus { Draft = 1, Submitted = 2, Posted = 3, Cancelled = 4 }
+
+    public enum DirectPurchaseStatus { Draft = 1, Posted = 2, Cancelled = 3, Reversed = 4 }
+
+    /// <summary>How a direct purchase is paid: owed to the supplier (paid later in Accounting), or paid at once from cash or bank.</summary>
+    public enum DirectPurchasePayment { Credit = 1, Cash = 2 }
 }
