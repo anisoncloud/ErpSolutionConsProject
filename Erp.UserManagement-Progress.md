@@ -10,7 +10,7 @@ Users, roles and security for the whole ERP. Built in steps agreed with the owne
 6. HRM, CRM and Projects permissions.
 
 ## Decisions
-- **Every login belongs to an employee.** Administration > Users creates a login from an HRM employee who has none, and links `Employee.UserId`. HRM's own employee form still creates a login as well. There is no self-registration: `/Account/Register` was removed.
+- **Every login belongs to an employee.** Administration > Users creates a login from an HRM employee who has none, and links `Employee.UserId`. HRM's own employee form still creates a login as well, in one transaction with the employee: both are made or neither (2026-12-22). There is no self-registration: `/Account/Register` was removed.
 - **Permissions stay as they were:** one permission is one policy and one role claim (`permission`). `Erp.Infrastructure/Security/PermissionCatalog.cs` lists all of them, with readable labels. Administration has its own permissions in `Erp.Core/Security/AdminPermissions.cs`: `Admin.User.View`, `Admin.User.Manage`, `Admin.Role.Manage` and `Admin.Audit.View`.
 - **Standard roles** (`StandardRoles.cs`):
   - Admin
@@ -57,6 +57,16 @@ Users, roles and security for the whole ERP. Built in steps agreed with the owne
 - In-memory tests cannot check transactions or the unique email index.
 
 ## Change log (newest first)
+
+### 2026-12-22 (HRM employee and login made together or not at all)
+- `Erp.Web/Areas/HRM/Controllers/EmployeeController.Create`: the login, its role and the HRM employee are made in one
+  transaction and every step is checked; any failure (login refused, role not added, employee refused such as a duplicate
+  code, or a database error) rolls back all of it and shows the reasons on the form. Before, the employee's result was not
+  checked, so a refused employee left a login with its role and no employee. The role must be chosen and must exist. The
+  login now also carries the employee code (as Administration > Users does).
+- `query/EmployeeLoginMismatch.sql` (read-only): logins with no employee, employees with no login, logins on more than one
+  employee, to find what the old behaviour left behind.
+- Not tested: no test project covers Erp.Web, and the in-memory test database has no transactions. Not tried in a browser.
 
 ### 2026-12-19 (Construction slice 8)
 - Two standard roles for Construction: "Site Engineer" and "Project Manager" (`Erp.Infrastructure/Security/StandardRoles.cs`),

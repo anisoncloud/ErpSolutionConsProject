@@ -133,58 +133,69 @@ namespace Erp.Web.Areas.HRM.Controllers
                 //await PopulateDropdows();
                 //return View(model);
             }
-            // Begin the transaction block
-            using var transaction = await _db.Database.BeginTransactionAsync();
-            // 1. Create the login (ApplicationUser) for the employee
-            var user = new ApplicationUser
+            // The employee and their login (with its role) are made together or not at all: every step is checked, and any
+            // failure rolls back the whole transaction, so there is never a login without an employee or an employee
+            // without a login. UserManager and the HRM unit of work share this request's AppDbContext, so one
+            // transaction covers both.
+            if (string.IsNullOrWhiteSpace(model.SelectedRole) || await _roleManager.FindByNameAsync(model.SelectedRole) is null)
             {
-                UserName = model.Email,
-                Email = model.Email,
-                FullName = model.FullName,
-                DepartmentId = model.DepartmentId,
-                CompanyId = model.CompanyId,
-                CreatedAt = DateTime.UtcNow,
-                CreatedBy = User.Identity?.Name,
-                // HR typed a temporary password: the employee chooses their own at the first sign-in.
-                MustChangePassword = true
-            };
-
-            var createResult = await _userManager.CreateAsync(user, model.TemporaryPassword);
-            if (!createResult.Succeeded)
-            {
-                await transaction.RollbackAsync();
-                foreach (var err in createResult.Errors)
-                {
-                    ModelState.AddModelError(string.Empty, err.Description);
-                    //await PopulateDropdows();
-                    //return View(model);
-                    return await ReturnCreateViewAsync(model);
-                }
-            }
-
-            // 2. Assign the Identity role based on selected level (drives section access)
-            /*var rollName = model.Level == EmployeeLevel.Manager ? "Manager" : "Executive";
-            await _userManager.AddToRoleAsync(user, rollName);*/
-            if (!string.IsNullOrEmpty(model.SelectedRole))
-            {
-                await _userManager.AddToRoleAsync(user, model.SelectedRole);
-            }
-            model.UserId = user.Id;
-            var dto = model.ToCreateDto();
-            var result = await _employeeService.CreateEmployeeAsync(dto);
-
-            /*if (!result.Succeeded)
-            {
-                await transaction.RollbackAsync();
-                ModelState.AddModelError(string.Empty, result.Error ?? "Could not create employee.");
+                ModelState.AddModelError(nameof(model.SelectedRole), "Please select a role.");
                 return await ReturnCreateViewAsync(model);
-            }*/
-            
-            // 6. Commit transaction if both steps succeeded
-            await transaction.CommitAsync();
+            }
 
-            TempData["Success"] = "Employee created successfully.";
+            await using var transaction = await _db.Database.BeginTransactionAsync();
+            try
+            {
+                // 1. The login (ApplicationUser)
+                var user = new ApplicationUser
+                {
+                    UserName = model.Email,
+                    Email = model.Email,
+                    FullName = model.FullName,
+                    EmployeeCode = model.EmployeeCode,
+                    DepartmentId = model.DepartmentId,
+                    CompanyId = model.CompanyId,
+                    CreatedAt = DateTime.UtcNow,
+                    CreatedBy = User.Identity?.Name,
+                    // HR typed a temporary password: the employee chooses their own at the first sign-in.
+                    MustChangePassword = true
+                };
+                var createResult = await _userManager.CreateAsync(user, model.TemporaryPassword);
+                if (!createResult.Succeeded)
+                    return await FailCreateAsync(transaction, model, createResult.Errors.Select(e => e.Description));
+
+                // 2. Its role (drives section access)
+                var roleResult = await _userManager.AddToRoleAsync(user, model.SelectedRole);
+                if (!roleResult.Succeeded)
+                    return await FailCreateAsync(transaction, model, roleResult.Errors.Select(e => e.Description));
+
+                // 3. The HRM employee, linked to the login
+                model.UserId = user.Id;
+                var result = await _employeeService.CreateEmployeeAsync(model.ToCreateDto());
+                if (!result.Success)
+                    return await FailCreateAsync(transaction, model, new[] { result.Error ?? "Could not create the employee." });
+
+                await transaction.CommitAsync();
+            }
+            catch (DbUpdateException ex)
+            {
+                return await FailCreateAsync(transaction, model,
+                    new[] { "Nothing was saved: the database refused the employee or the login. " + (ex.InnerException?.Message ?? ex.Message) });
+            }
+
+            TempData["Success"] = "Employee and login created successfully.";
             return RedirectToAction(nameof(Index));
+        }
+
+        /// <summary>Undoes everything saved so far (login, role, employee) and shows the form again with the reasons.</summary>
+        private async Task<IActionResult> FailCreateAsync(Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction transaction,
+            EmployeeFormViewModel model, IEnumerable<string> errors)
+        {
+            await transaction.RollbackAsync();
+            _db.ChangeTracker.Clear();   // nothing half-made stays tracked in this request
+            foreach (var e in errors) ModelState.AddModelError(string.Empty, e);
+            model.UserId = Guid.Empty;
+            return await ReturnCreateViewAsync(model);
         }
         private async Task<IActionResult> ReturnCreateViewAsync(EmployeeFormViewModel model)
         {
