@@ -72,6 +72,7 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 - `Erp.Modules.HRM/Services/EmployeeLookup.cs`: filter and sort on the `Employee` entity, project to the DTO last. Checked
   with a throw-away SQL Server translation test (old query fails, new one translates; not kept). All suites pass
   (Construction 49). No migration. Not tried in a browser.
+- Commit `9eabdfd` (branch `master`).
 
 ### 2026-12-21 (contractor: bill and pay together)
 - Why: contractors are paid a little every few days, and a payment alone is only an advance; project cost counts posted bills.
