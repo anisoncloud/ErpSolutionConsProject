@@ -73,6 +73,7 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 - New payment form: checkbox **Bill and pay together** (new payments only, for users who can post; hides "Save draft").
   `ContractorEntryController.Create/Save` take `billToo`; the work order page has a **Bill and pay** button (open work orders).
 - Tests: 2 new in `ContractorServiceTests`; 49 Construction tests pass. No migration. Not tried in a browser.
+- Commit `912f4a5` (branch `construction-module`).
 
 ### 2026-12-21 (site expense form: add/remove payment rows)
 - `Views/SiteExpense/Form.cshtml`: Payments starts with one row instead of 5 fixed blank rows; each row ends with +
