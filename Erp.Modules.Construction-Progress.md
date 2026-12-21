@@ -45,7 +45,7 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 - Salary: the whole net is paid on the payment date from one account (no part payment, no bank-wise split, no unpaid salary
   carried as a liability). No attendance, overtime or per-day calculation: the salary and cuts are typed. People not in HRM
   are matched by name (case-insensitive) for their advances, so a renamed person loses the link. `EmployeeLookup` (HRM) has no
-  test project of its own. The seeder fills the salary accounts in settings again on start-up if both are cleared.
+  test project of its own, and the Construction tests use fake employees (its SQL broke the salary pages until 2026-12-22). The seeder fills the salary accounts in settings again on start-up if both are cleared.
 - Contractors are not Accounting parties: "Contractor Payable" is one ordinary liability account (a second payable control
   account would stop Purchase from creating suppliers), so Accounting shows the total owed to all contractors and the balance
   per contractor and per work order is only in Construction (statement and work order pages). No retention / security money
@@ -64,6 +64,14 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 - Tests run on the EF in-memory database: no transactions, unique indexes or row versions, and searches are case-sensitive there.
 
 ## Change log (newest first)
+
+### 2026-12-22 (fix: salary sheets and staff advances pages failed)
+- Both pages (and the salary sheet / advance forms) failed on SQL Server: `EmployeeLookup` (HRM) built
+  `EmployeeLookupDto` with its constructor and then sorted (`ListAsync`) or filtered (`GetAsync`) on its members, which EF
+  Core cannot translate ("The LINQ expression ... could not be translated"). The tests use fake employees, so it was not caught.
+- `Erp.Modules.HRM/Services/EmployeeLookup.cs`: filter and sort on the `Employee` entity, project to the DTO last. Checked
+  with a throw-away SQL Server translation test (old query fails, new one translates; not kept). All suites pass
+  (Construction 49). No migration. Not tried in a browser.
 
 ### 2026-12-21 (contractor: bill and pay together)
 - Why: contractors are paid a little every few days, and a payment alone is only an advance; project cost counts posted bills.
