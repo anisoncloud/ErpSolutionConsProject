@@ -67,6 +67,7 @@ Users, roles and security for the whole ERP. Built in steps agreed with the owne
 - `query/EmployeeLoginMismatch.sql` (read-only): logins with no employee, employees with no login, logins on more than one
   employee, to find what the old behaviour left behind.
 - Not tested: no test project covers Erp.Web, and the in-memory test database has no transactions. Not tried in a browser.
+- Commit `2177d6d` (branch `master`).
 
 ### 2026-12-19 (Construction slice 8)
 - Two standard roles for Construction: "Site Engineer" and "Project Manager" (`Erp.Infrastructure/Security/StandardRoles.cs`),
