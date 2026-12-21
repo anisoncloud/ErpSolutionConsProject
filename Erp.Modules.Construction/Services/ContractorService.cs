@@ -33,6 +33,11 @@ namespace Erp.Modules.Construction.Services
         Task<ContractorTransactionDto?> GetTransactionAsync(int id);
         Task<ContractorTransactionFormOptions> TransactionOptionsAsync(ContractorTransactionKind kind, int? keepWorkOrderId = null);
         Task<int> SaveTransactionAsync(ContractorTransactionDto dto);
+        /// <summary>
+        /// Pays for work done now: a bill and a payment of the same amount, date and reference on one open work order, both saved and
+        /// posted together (all or nothing), so the payment is booked as project cost at once. Returns the two ids.
+        /// </summary>
+        Task<(int BillId, int PaymentId)> BillAndPayAsync(ContractorTransactionDto dto);
         Task PostTransactionAsync(int id);
         Task SendTransactionAsync(int id);
         Task CancelTransactionAsync(int id, string reason);
@@ -390,6 +395,45 @@ namespace Erp.Modules.Construction.Services
                 }
                 await _uow.SaveChangesAsync();
                 return t.Id;
+            });
+        }
+
+        public async Task<(int BillId, int PaymentId)> BillAndPayAsync(ContractorTransactionDto dto)
+        {
+            Require(ConstructionPermissions.ContractorManage);
+            Require(ConstructionPermissions.ContractorPost);
+            if (dto.Id != 0) throw new ConstructionDomainException("Bill and pay together is only for a new payment.");
+            if (dto.Amount <= 0) throw new ConstructionDomainException("Enter the amount.");
+            await CheckWorkOrderAsync(ContractorTransactionKind.Bill, dto.WorkOrderId);   // the stricter rule: open work order, open project
+
+            var payFrom = (dto.PaymentAccountCode ?? "").Trim();
+            if (_accounting is not null)
+            {
+                if (payFrom.Length == 0) throw new ConstructionDomainException("Choose the cash or bank account the money was paid from.");
+                payFrom = (await _accounting.ListCashAccountsAsync()).FirstOrDefault(a => string.Equals(a.Code, payFrom, StringComparison.OrdinalIgnoreCase))?.Code
+                          ?? throw new ConstructionDomainException($"Account {payFrom} is not an active cash or bank account.");
+                await RequireSettingsAsync(ContractorTransactionKind.Bill);   // before anything changes
+            }
+
+            var today = DateTime.Today;
+            var by = _user.UserName;
+            return await InTransactionAsync(async () =>
+            {
+                var bill = ContractorTransaction.Create(ContractorTransactionKind.Bill, await ConstructionPosting.NextNumberAsync(_uow, "CB", today, by),
+                    dto.WorkOrderId, dto.TransactionDate, dto.Amount, null, dto.Reference, dto.Notes, today, by);
+                await _uow.ContractorTransactions.AddAsync(bill);
+                var payment = ContractorTransaction.Create(ContractorTransactionKind.Payment, await ConstructionPosting.NextNumberAsync(_uow, "CP", today, by),
+                    dto.WorkOrderId, dto.TransactionDate, dto.Amount, payFrom.Length == 0 ? null : payFrom, dto.Reference, dto.Notes, today, by);
+                await _uow.ContractorTransactions.AddAsync(payment);
+                await _uow.SaveChangesAsync();
+
+                var now = DateTime.UtcNow;
+                bill.MarkPosted(by, now);
+                payment.MarkPosted(by, now);
+                await _uow.SaveChangesAsync();
+                await SendAsync(bill);      // a refusal by Accounting undoes both
+                await SendAsync(payment);
+                return (bill.Id, payment.Id);
             });
         }
 

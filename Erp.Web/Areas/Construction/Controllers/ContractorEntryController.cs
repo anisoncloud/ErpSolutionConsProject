@@ -14,7 +14,12 @@ namespace Erp.Web.Areas.Construction.Controllers
     public class ContractorEntryController : Controller
     {
         private readonly IContractorService _contractors;
-        public ContractorEntryController(IContractorService contractors) => _contractors = contractors;
+        private readonly IAuthorizationService _auth;
+        public ContractorEntryController(IContractorService contractors, IAuthorizationService auth)
+        {
+            _contractors = contractors;
+            _auth = auth;
+        }
 
         [HttpGet]
         public async Task<IActionResult> Index(ContractorTransactionKind? kind, int? projectId, int? contractorId, ContractorTransactionStatus? status,
@@ -38,9 +43,10 @@ namespace Erp.Web.Areas.Construction.Controllers
         }
 
         [HttpGet, Authorize(Policy = ConstructionPermissions.ContractorManage)]
-        public async Task<IActionResult> Create(ContractorTransactionKind kind, int? workOrderId)
+        public async Task<IActionResult> Create(ContractorTransactionKind kind, int? workOrderId, bool billToo = false)
         {
             var dto = new ContractorTransactionDto { Kind = kind, WorkOrderId = workOrderId ?? 0 };
+            ViewBag.BillToo = billToo && kind == ContractorTransactionKind.Payment;
             await FillForm(dto);
             var o = (ContractorTransactionFormOptions)ViewBag.Options;
             if (kind == ContractorTransactionKind.Payment && o.CashAccounts.Count == 1) dto.PaymentAccountCode = o.CashAccounts[0].Code;
@@ -57,8 +63,27 @@ namespace Erp.Web.Areas.Construction.Controllers
         }
 
         [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = ConstructionPermissions.ContractorManage)]
-        public async Task<IActionResult> Save(ContractorTransactionDto dto, bool post = false)
+        public async Task<IActionResult> Save(ContractorTransactionDto dto, bool post = false, bool billToo = false)
         {
+            if (billToo && dto.Id == 0 && dto.Kind == ContractorTransactionKind.Payment)
+            {
+                if (!(await _auth.AuthorizeAsync(User, ConstructionPermissions.ContractorPost)).Succeeded) return Forbid();
+                try
+                {
+                    if (!ModelState.IsValid) throw new ConstructionDomainException("Check the amount and the date.");
+                    var (billId, paymentId) = await _contractors.BillAndPayAsync(dto);
+                    TempData["Success"] = "Bill and payment saved and posted together: the amount is now a project cost and paid. "
+                                          + "Their journals are waiting for approval in Accounting.";
+                    return RedirectToAction(nameof(Details), new { id = paymentId });
+                }
+                catch (ConstructionDomainException ex)
+                {
+                    ModelState.AddModelError("", ex.Message);
+                    ViewBag.BillToo = true;
+                    await FillForm(dto);
+                    return View("Form", dto);
+                }
+            }
             int id;
             try
             {

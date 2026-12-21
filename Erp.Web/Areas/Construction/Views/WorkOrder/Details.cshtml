@@ -7,6 +7,7 @@
     var w = Model.WorkOrder;
     ViewData["Title"] = w.Number;
     var canManage = (await Auth.AuthorizeAsync(User, ConstructionPermissions.ContractorManage)).Succeeded;
+    var canPost = (await Auth.AuthorizeAsync(User, ConstructionPermissions.ContractorPost)).Succeeded;
     var open = w.Status == WorkOrderStatus.Open;
 }
 <div class="d-flex align-items-center mb-2 doc-head">
@@ -18,6 +19,7 @@
         {
             <a class="btn btn-outline-secondary btn-sm" asp-action="Edit" asp-route-id="@w.Id"><i class="bi bi-pencil"></i> Edit</a>
             @if (open) { <a class="btn btn-outline-primary btn-sm" asp-controller="ContractorEntry" asp-action="Create" asp-route-kind="Bill" asp-route-workOrderId="@w.Id"><i class="bi bi-receipt"></i> New bill</a> }
+            @if (open && canPost) { <a class="btn btn-success btn-sm" asp-controller="ContractorEntry" asp-action="Create" asp-route-kind="Payment" asp-route-workOrderId="@w.Id" asp-route-billToo="true" title="Pay for work done: bill and payment posted together, shown as project cost"><i class="bi bi-cash-coin"></i> Bill and pay</a> }
             <a class="btn btn-primary btn-sm" asp-controller="ContractorEntry" asp-action="Create" asp-route-kind="Payment" asp-route-workOrderId="@w.Id"><i class="bi bi-cash"></i> New payment</a>
         }
     </div>

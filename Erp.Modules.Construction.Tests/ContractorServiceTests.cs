@@ -144,6 +144,50 @@ namespace Erp.Modules.Construction.Tests
         }
 
         [Fact]
+        public async Task Bill_and_pay_together_posts_both_as_project_cost_and_paid()
+        {
+            var c = await NewContractorAsync();
+            var wo = await NewWorkOrderAsync(c, agreed: 0);
+            var dto = new ContractorTransactionDto { Kind = ContractorTransactionKind.Payment, WorkOrderId = wo, TransactionDate = Today, Amount = 15000,
+                PaymentAccountCode = "cash", Reference = "Slip 7", Notes = "Week 3" };
+            var (billId, paymentId) = await Service().BillAndPayAsync(dto);
+            await Service().BillAndPayAsync(new ContractorTransactionDto { WorkOrderId = wo, TransactionDate = Today, Amount = 5000, PaymentAccountCode = "CASH" });
+
+            var bill = (await Service().GetTransactionAsync(billId))!;
+            var payment = (await Service().GetTransactionAsync(paymentId))!;
+            Assert.Equal((ContractorTransactionKind.Bill, ContractorTransactionStatus.Posted, 15000m, "Slip 7", (string?)null),
+                (bill.Kind, bill.Status, bill.Amount, bill.Reference, bill.PaymentAccountCode));
+            Assert.Equal((ContractorTransactionKind.Payment, ContractorTransactionStatus.Posted, 15000m, "CASH", "Week 3"),
+                (payment.Kind, payment.Status, payment.Amount, payment.PaymentAccountCode, payment.Notes));
+            Assert.Equal(($"CB-{Today.Year}-0001", $"CP-{Today.Year}-0001"), (bill.Number, payment.Number));
+
+            var w = (await Service().GetWorkOrderAsync(wo))!.WorkOrder;
+            Assert.Equal((20000m, 20000m, 0m), (w.Billed, w.Paid, w.Balance));
+            var cost = _accounting.Journals.Single(j => j.SourceKey == $"CTR:{billId}");
+            Assert.Equal(("5-1-4", 15000m, "P1"), (cost.Lines[0].AccountCode, cost.Lines[0].Debit, cost.Lines[0].CostCenter));
+            var paid = _accounting.Journals.Single(j => j.SourceKey == $"CTR:{paymentId}");
+            Assert.Equal(("CASH", 15000m), (paid.Lines[1].AccountCode, paid.Lines[1].Credit));
+            Assert.Equal(4, _accounting.Journals.Count);
+        }
+
+        [Fact]
+        public async Task Bill_and_pay_together_needs_open_work_the_account_and_both_permissions()
+        {
+            var wo = await NewWorkOrderAsync(await NewContractorAsync());
+            ContractorTransactionDto Dto(string? from = "CASH", decimal amount = 1000) =>
+                new() { Kind = ContractorTransactionKind.Payment, WorkOrderId = wo, TransactionDate = Today, Amount = amount, PaymentAccountCode = from };
+            await Refused(() => Service().BillAndPayAsync(Dto(from: null)), "paid from");
+            await Refused(() => Service().BillAndPayAsync(Dto(from: "5-1-4")), "cash or bank");
+            await Refused(() => Service().BillAndPayAsync(Dto(amount: 0)), "amount");
+            await Refused(() => Service(As("clerk", ConstructionPermissions.ContractorManage)).BillAndPayAsync(Dto()), "permission");
+            await Refused(() => Service(As("clerk", ConstructionPermissions.ContractorPost)).BillAndPayAsync(Dto()), "permission");
+            await Service().SetWorkOrderStatusAsync(wo, WorkOrderStatus.Completed);
+            await Refused(() => Service().BillAndPayAsync(Dto()), "completed");
+            Assert.Empty((await Service().GetWorkOrderAsync(wo))!.Transactions);
+            Assert.Empty(_accounting.Journals);
+        }
+
+        [Fact]
         public async Task Bills_over_the_agreed_amount_are_flagged()
         {
             var wo = await NewWorkOrderAsync(await NewContractorAsync(), agreed: 50000);

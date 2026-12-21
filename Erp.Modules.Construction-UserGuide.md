@@ -49,7 +49,8 @@ budget. Saving creates the project's site store.
 | Materials taken from the store for work | Purchase & Inventory > **Issues**. Choose the project and write the work area (for example "3rd floor slab"). It is valued at the average cost. |
 | Labour payment, tips, tea, water, transport, small items | Construction > **Site expenses**. One entry can have several lines, each with a head and who was paid. |
 | A contractor's job | Construction > **Contractors**, then a **work order** (project, job, agreed amount). |
-| A contractor's running bill, or a payment to them | Construction > **Contractor entries**: a bill, or a payment (an advance before any bill is allowed). |
+| A contractor's running bill, or a payment to them | Construction > **Contractor entries**: a bill, or a payment (an advance before any bill is allowed). Only bills count as project cost. |
+| Paying a contractor a little every few days for work done | Open the work order > **Bill and pay** (or tick **Bill and pay together** on a new payment): a bill and a payment of the same amount are posted at once, so it shows as project cost. Needs the post permission. |
 | Money given to staff in advance | Construction > **Staff advances**. |
 
 After entering, the Project Manager opens the draft and **posts** it.

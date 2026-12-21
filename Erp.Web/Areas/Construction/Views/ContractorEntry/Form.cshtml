@@ -51,15 +51,35 @@
         </div>
     }
     <div class="col-md-4"><label class="form-label">@(bill ? "Contractor's bill no." : "Cheque / receipt no.")</label><input name="Reference" value="@Model.Reference" class="form-control" maxlength="50" /></div>
-    <div class="col-12"><label class="form-label">Notes</label><input name="Notes" value="@Model.Notes" class="form-control" maxlength="500" placeholder="@(bill ? "e.g. 2nd running bill, columns of ground floor" : "")" /></div>
+    <div class="col-12"><label class="form-label">Notes</label><input name="Notes" value="@Model.Notes" class="form-control" maxlength="500" placeholder="@(bill ? "e.g. 2nd running bill, columns of ground floor" : "e.g. work done this week, roof casting")" /></div>
+    @if (!bill && !isEdit && canPost)
+    {
+        <div class="col-12">
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" name="billToo" value="true" id="billToo" checked="@(ViewBag.BillToo == true)" />
+                <label class="form-check-label" for="billToo"><strong>Bill and pay together</strong>: this money is for work already done</label>
+            </div>
+            <div class="form-text">A bill of the same amount is made too, and both are posted at once, so the amount shows as this project's cost.
+                Leave it off for an advance (paid before the work, billed later). Needs an open work order.</div>
+        </div>
+    }
     <div class="col-12 form-actions">
-        <button class="btn btn-primary" name="post" value="false"><i class="bi bi-check2"></i> Save draft</button>
+        <button class="btn btn-primary" name="post" value="false" id="saveDraft"><i class="bi bi-check2"></i> Save draft</button>
         @if (canPost) { <button class="btn btn-success" name="post" value="true" onclick="return confirm('Save and post? The journal goes to Accounting.')"><i class="bi bi-check2-all"></i> Save and post</button> }
         <a class="btn btn-outline-secondary" asp-action="@(isEdit ? "Details" : "Index")" asp-route-id="@(isEdit ? Model.Id : null)">Cancel</a>
     </div>
 </form>
 @section Scripts {
 <script>
+(function () {
+    // Bill and pay together is always saved and posted, so there is no draft.
+    const billToo = document.getElementById('billToo'), draft = document.getElementById('saveDraft');
+    if (billToo && draft) {
+        const sync = () => { draft.hidden = billToo.checked; };
+        billToo.addEventListener('change', sync);
+        sync();
+    }
+})();
 (function () {
     const wo = document.getElementById('wo'), info = document.getElementById('woInfo');
     if (!wo) return;
