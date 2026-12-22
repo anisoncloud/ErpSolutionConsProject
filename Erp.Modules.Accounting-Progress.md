@@ -52,6 +52,7 @@ The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The so
   `OpenAmountDto`. No Accounting migration.
 - Tested through Purchase & Inventory's `AccountingIntegrationTests` (3 new, on the real voucher, posting and allocation
   services); all suites pass (Accounting 242).
+- Commit `de61526` (branch `purchase-order-payments`).
 
 ### 2026-12-19 (for Construction slice 5: contractors)
 - No Accounting code changed. `ConstructionSeeder` adds an ordinary (not control) "Contractor Payable" liability account

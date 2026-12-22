@@ -73,6 +73,7 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
   as before (material reports, project spending when received). Details in `Erp.Modules.PurchaseInventory-Progress.md`.
 - No Construction code changed except `FakeAccounting` (the gateway's new methods). Migration `AddOrderPayments` (P&I).
   Money paid in advance for goods not yet delivered is not project spending until they are received (orders have no project).
+- Commit `de61526` (branch `purchase-order-payments`).
 
 ### 2026-12-22 (new salary sheet fills in advances)
 - `SalaryService.NewSheetAsync`: each person's advance cut starts at the advance they still owe (any project), up to their

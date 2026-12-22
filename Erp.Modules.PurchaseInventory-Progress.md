@@ -91,6 +91,7 @@ Same working rules as Accounting: update this file after every step (what was do
 - Tests: 3 new in `AccountingIntegrationTests` on the real Accounting services (paid in full and billed per delivery with
   matching; billed upfront, deliveries clear the prepaid account to zero; cancelling and refusals). 142 PI tests; all suites
   pass. Screens not tried in a browser.
+- Commit `de61526` (branch `purchase-order-payments`).
 
 ### 2026-12-20 (fix: "The value '' is invalid" on line forms)
 - New shared `Erp.Web/Models/LineFormModelState.cs`: `ModelState.IgnoreEmptyLineBoxes()` clears binding errors for
