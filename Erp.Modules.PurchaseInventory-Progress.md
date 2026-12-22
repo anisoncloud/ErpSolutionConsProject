@@ -72,6 +72,7 @@ Same working rules as Accounting: update this file after every step (what was do
 - Migration `AddOrderProject` (column and index on `pi.PurchaseOrder`), applied to the local database 2026-12-23.
 - Tests: 2 new in `ProjectMaterialReportTests` (paid ahead over time and periods, cancelled payment left out, default site
   store; refusals). 144 PI tests; all suites pass. Screens not tried in a browser.
+- Commit `d5e93f6` (branch `purchase-order-payments`).
 
 ### 2026-12-23 (orders paid in full, goods delivered as needed)
 - Why: some orders are paid in full before delivery, and the goods come on requirement, in installments (e.g. cement paid to

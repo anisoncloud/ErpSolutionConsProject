@@ -81,6 +81,7 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
   Project details shows "Goods paid for, still to come". Project cost (materials when used) and cost by month unchanged.
 - Tests: `Spending_counts_an_order_paid_ahead_and_the_goods_still_to_come` (52 Construction tests); P&I tests for the report
   side. All suites pass. Migration `AddOrderProject` (P&I), applied to the local database. Screens not tried in a browser.
+- Commit `d5e93f6` (branch `purchase-order-payments`).
 
 ### 2026-12-23 (materials paid in full, delivered to the site as needed; in Purchase & Inventory)
 - A purchase order can now be paid in full before delivery and its goods received in installments into the project's site
