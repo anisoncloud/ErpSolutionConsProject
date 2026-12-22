@@ -81,7 +81,7 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
   was already counted when given, so it is not counted again.
 - No server error logged; only the EF `FirstOrDefault` without `OrderBy` warning again. These test entries and their draft
   vouchers stay in the local database (reverse them, or delete the draft vouchers in Accounting, to remove them).
-- No code changed, no migration, no commit.
+- No code changed, no migration. Commit `85837af` (both walkthrough entries).
 
 ### 2026-12-23 (browser walkthrough, read-only)
 - Started `Erp.Web` locally (http profile, :5042), signed in as the seeded admin and opened 37 Construction pages in Chrome
