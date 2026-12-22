@@ -74,6 +74,7 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
   `FillSheetAdvancesAsync` now takes the sheet's id, month and payment date (0 for a new sheet).
 - Form: "N taken this month" under the advance cut, a note on people added for their advance, a line saying the cuts were filled in.
 - Test `A_new_sheet_fills_in_advances_and_adds_people_who_owe_one`; 51 Construction tests pass. No migration. Not tried in a browser.
+- Commit `ae7490f` (branch `construction-staff-advances`).
 
 ### 2026-12-22 (staff advances in project spending; advances and due on the salary sheet)
 - **Project spending** now counts staff as paid: `ProjectCostDto.SalariesPaid` (net of posted sheets, by the month they are
