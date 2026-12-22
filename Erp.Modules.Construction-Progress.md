@@ -59,13 +59,40 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 - A project cannot be deleted (only deactivated or completed). Its site store is not deactivated with it.
 - Standard roles "Site Engineer" and "Project Manager" are seeded only when missing (or empty); an existing role of the same
   name keeps its permissions. Roles are not limited to particular projects: a user with the role sees and enters for every project.
-- No screen has been tried in a browser yet. The seeder ran against the local database on 2026-12-19 (app start-up, no error
-  logged), but its rows have not been checked in the database.
+- Browser check so far (2026-12-23): every list, details, create/edit form and report page opens (HTTP 200, no server or
+  console error); saving and posting a site expense (draft then post), contractor bill and pay together, and a salary sheet
+  (save and post, with an advance cut) work from the browser. Not yet tried in a browser: editing, cancelling and reversing,
+  a separate bill or payment, staff advance entry, project create/edit save, settings save, material issue and purchases
+  from the project page, and approving the resulting vouchers in Accounting. Seeded rows are visible on the screens but have
+  not been checked in the database.
 - Seeded materials keep one stock unit each (cement in bags, sand and stone in CFT, rod in ton). There is no unit conversion
   (e.g. trucks to CFT, kg to ton); slice 2 records the truck count beside the CFT instead.
 - Tests run on the EF in-memory database: no transactions, unique indexes or row versions, and searches are case-sensitive there.
 
 ## Change log (newest first)
+
+### 2026-12-23 (browser walkthrough: forms submitted on P001)
+- With the user's go-ahead, submitted three forms in Chrome on P001, each marked "BROWSER TEST" in its notes and paid from
+  1101 Cash in Hand: site expense `EXP-2026-0014` (Drinking water, 10 jar, 500; saved as draft, then posted from details),
+  contractor bill and pay together on WO-2026-0001 (5,000; payment `CP-2026-0003` with its bill), and salary sheet
+  `SAL-2026-0001` for December 2026 (Md Shahin Hossain, salary 15,000, advance cut 1,020 prefilled, net 13,980; save and
+  post). Each showed its success message and a draft voucher waiting for approval in Accounting.
+- Project spending for P001 went from 1,142,655 to 1,162,135 (+500 + 5,000 + 13,980 net salary), as expected: the advance
+  was already counted when given, so it is not counted again.
+- No server error logged; only the EF `FirstOrDefault` without `OrderBy` warning again. These test entries and their draft
+  vouchers stay in the local database (reverse them, or delete the draft vouchers in Accounting, to remove them).
+- No code changed, no migration, no commit.
+
+### 2026-12-23 (browser walkthrough, read-only)
+- Started `Erp.Web` locally (http profile, :5042), signed in as the seeded admin and opened 37 Construction pages in Chrome
+  (Playwright script, not in the repo): all 10 list pages, the 5 reports with and without project P001, details pages of a
+  project, site expense, contractor, work order, contractor entry and staff advance, and the create/edit forms. All returned
+  200 with no server exception or browser console error. Project spending for P001 adds up: materials 1,006,044 + site
+  expenses 85,591 + contractor bills 50,000 + staff advances 1,020 = 1,142,655.
+- Not covered: no form submitted (nothing saved or posted). Server log shows only an EF warning about `FirstOrDefault`
+  without `OrderBy` (not traced to a page yet).
+- Noticed: the seeded admin `admin@erp.com` still signs in with the seeded first password on the local database.
+- No code changed, no migration, no commit.
 
 ### 2026-12-23 (project spending counts purchase orders paid ahead)
 - Why: an order paid in full whose goods come in installments must show as spent when the money is paid, not only as the
