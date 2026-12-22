@@ -132,6 +132,54 @@ namespace Erp.Modules.Construction.Tests
         }
 
         [Fact]
+        public async Task Spending_counts_staff_advances_once_and_lists_every_payment()
+        {
+            var salary = new SalaryService(new UnitOfWork(Db()), As("site"));
+            async Task<int> Advance(int project, string name, DateTime date, decimal amount, bool post = true)
+            {
+                var id = await salary.SaveAdvanceAsync(new StaffAdvanceDto { ProjectId = project, Name = name, AdvanceDate = date, Amount = amount, PaymentAccountCode = "CASH" });
+                if (post) await salary.PostAdvanceAsync(id);
+                return id;
+            }
+            await Advance(_p1, "Guard Jalil", LastMonth, 3_000);
+            await Advance(_p1, "Engineer Rafiq", Today, 5_000);
+            await Advance(_p2, "Mason Kader", Today, 1_000);              // another project
+            await Advance(_p1, "Guard Jalil", Today, 700, post: false);   // a draft does not count
+            var sheet = await salary.SaveSheetAsync(new SalarySheetEditDto { ProjectId = _p1, Year = LastMonth.Year, Month = LastMonth.Month, PaymentDate = Today,
+                PaymentAccountCode = "CASH", Lines =
+                {
+                    new SalaryLineDto { Name = "Guard Jalil", Designation = "Guard", Gross = 12_000, AdvanceDeduction = 2_000, OtherDeduction = 400 },
+                    new SalaryLineDto { Name = "Engineer Rafiq", Designation = "Site engineer", Gross = 30_000 }
+                } });
+            await salary.PostSheetAsync(sheet);
+
+            var report = (await Reports().SpendingAsync(_p1, null, null))!;
+            var c = report.Cost;
+            Assert.Equal(41_600m, c.Salaries);                   // cost: salary less other cuts
+            Assert.Equal((39_600m, 8_000m, 47_600m), (c.SalariesPaid, c.AdvancesPaid, c.StaffPaid));
+            Assert.Equal(c.MaterialsBought + c.NotStocked + 47_600m, c.TotalSpent);
+            Assert.Equal(39_600m, Assert.Single(report.Salaries).Amount);
+            Assert.Equal(4, report.StaffPayments.Count);
+            Assert.Equal(47_600m, report.StaffPayments.Sum(p => p.Paid));
+            var jalil = report.Staff.Single(s => s.Name == "Guard Jalil");
+            Assert.Equal((12_000m, 3_000m, 2_000m, 400m, 9_600m, 12_600m, 1_000m, "Guard"),
+                (jalil.Salary, jalil.AdvancesPaid, jalil.AdvanceCut, jalil.OtherCut, jalil.SalaryPaid, jalil.TotalPaid, jalil.AdvanceOwed, jalil.Designation));
+            var rafiq = report.Staff.Single(s => s.Name == "Engineer Rafiq");
+            Assert.Equal((35_000m, 5_000m), (rafiq.TotalPaid, rafiq.AdvanceOwed));
+            Assert.Equal(2, report.Staff.Count);
+
+            var thisMonth = (await Reports().SpendingAsync(_p1, ThisMonth, Today))!;
+            Assert.Equal((0m, 5_000m), (thisMonth.Cost.SalariesPaid, thisMonth.Cost.AdvancesPaid));
+            Assert.Equal("Engineer Rafiq", Assert.Single(thisMonth.StaffPayments).Name);
+
+            var details = (await salary.GetSheetAsync(sheet))!;
+            var j = details.Lines.Single(l => l.Name == "Guard Jalil");
+            Assert.Equal((3_000m, 3_000m, 1_000m), (j.AdvanceTakenInMonth, j.AdvanceOwedBefore, j.AdvanceDueAfter));
+            var r = details.Lines.Single(l => l.Name == "Engineer Rafiq");
+            Assert.Equal((0m, 5_000m, 5_000m), (r.AdvanceTakenInMonth, r.AdvanceOwedBefore, r.AdvanceDueAfter));
+        }
+
+        [Fact]
         public async Task The_purchase_summary_gives_quantities_and_rates()
         {
             var report = await Reports().MaterialPurchasesAsync(_p1, null, null);

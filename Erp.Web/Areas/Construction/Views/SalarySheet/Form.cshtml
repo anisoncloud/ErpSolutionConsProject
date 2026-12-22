@@ -56,7 +56,7 @@
                     <td><input name="Lines[@i].Gross" value="@(l.Gross == 0 ? "" : l.Gross.ToString("0.##"))" class="form-control form-control-sm text-end gross" /></td>
                     <td>
                         <input name="Lines[@i].AdvanceDeduction" value="@(l.AdvanceDeduction == 0 ? "" : l.AdvanceDeduction.ToString("0.##"))" class="form-control form-control-sm text-end adv" />
-                        @if (l.AdvanceOutstanding > 0) { <div class="form-text">owes @l.AdvanceOutstanding.ToString("N0")</div> }
+                        @if (l.AdvanceOutstanding > 0) { <div class="form-text owes" data-owed="@l.AdvanceOutstanding.ToString(System.Globalization.CultureInfo.InvariantCulture)">owes @l.AdvanceOutstanding.ToString("N0")</div> }
                     </td>
                     <td><input name="Lines[@i].OtherDeduction" value="@(l.OtherDeduction == 0 ? "" : l.OtherDeduction.ToString("0.##"))" class="form-control form-control-sm text-end other" /></td>
                     <td class="text-end net"></td>
@@ -91,6 +91,12 @@
         form.querySelectorAll('#lines tbody tr').forEach(tr => {
             const gross = num(tr.querySelector('.gross').value), adv = num(tr.querySelector('.adv').value), other = num(tr.querySelector('.other').value);
             tr.querySelector('.net').textContent = gross ? fmt(gross - adv - other) : '';
+            const owes = tr.querySelector('.owes');
+            if (owes) {
+                const owed = parseFloat(owes.dataset.owed) || 0;
+                owes.textContent = 'owes ' + fmt(owed) + (adv ? ', still due ' + fmt(owed - adv) : '');
+                owes.classList.toggle('text-danger', adv > owed);
+            }
             g += gross; a += adv; o += other;
         });
         document.getElementById('tGross').textContent = fmt(g);

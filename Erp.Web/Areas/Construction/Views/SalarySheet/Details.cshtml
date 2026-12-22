@@ -46,7 +46,7 @@
     }
 </dl>
 <table class="table table-sm align-middle">
-    <thead><tr><th>#</th><th>Name</th><th>Designation</th><th class="text-end">Salary</th><th class="text-end">Advance cut</th><th class="text-end">Other cut</th><th class="text-end">Net paid</th><th>Remarks</th><th class="d-none d-print-table-cell">Signature</th></tr></thead>
+    <thead><tr><th>#</th><th>Name</th><th>Designation</th><th class="text-end">Monthly salary</th><th class="text-end">Advance taken this month</th><th class="text-end">Advance owed</th><th class="text-end">Advance cut</th><th class="text-end">Other cut</th><th class="text-end">Net paid</th><th class="text-end">Advance still due</th><th>Remarks</th><th class="d-none d-print-table-cell">Signature</th></tr></thead>
     <tbody>
     @{ var n = 0; }
     @foreach (var l in Model.Lines)
@@ -56,16 +56,26 @@
             <td>@l.Name @if (l.EmployeeId == null) { <span class="badge text-bg-light border d-print-none">not in HRM</span> }</td>
             <td>@l.Designation</td>
             <td class="text-end">@l.Gross.ToString("N2")</td>
+            <td class="text-end">@(l.AdvanceTakenInMonth == 0 ? "" : l.AdvanceTakenInMonth.ToString("N2"))</td>
+            <td class="text-end">@(l.AdvanceOwedBefore == 0 ? "" : l.AdvanceOwedBefore.ToString("N2"))</td>
             <td class="text-end">@(l.AdvanceDeduction == 0 ? "" : l.AdvanceDeduction.ToString("N2"))</td>
             <td class="text-end">@(l.OtherDeduction == 0 ? "" : l.OtherDeduction.ToString("N2"))</td>
             <td class="text-end fw-semibold">@l.Net.ToString("N2")</td>
+            <td class="text-end @(l.AdvanceDueAfter > 0 ? "text-danger" : "")">@(l.AdvanceDueAfter == 0 ? "" : l.AdvanceDueAfter.ToString("N2"))</td>
             <td>@l.Remarks</td>
             <td class="d-none d-print-table-cell" style="width:8rem"></td>
         </tr>
     }
     </tbody>
-    <tfoot><tr class="fw-semibold"><td colspan="3" class="text-end">Total</td><td class="text-end">@Model.Gross.ToString("N2")</td><td class="text-end">@Model.AdvanceDeducted.ToString("N2")</td><td class="text-end">@Model.OtherDeducted.ToString("N2")</td><td class="text-end">@Model.Net.ToString("N2")</td><td colspan="2"></td></tr></tfoot>
+    <tfoot><tr class="fw-semibold"><td colspan="3" class="text-end">Total</td><td class="text-end">@Model.Gross.ToString("N2")</td>
+        <td class="text-end">@Model.Lines.Sum(l => l.AdvanceTakenInMonth).ToString("N2")</td><td class="text-end">@Model.Lines.Sum(l => l.AdvanceOwedBefore).ToString("N2")</td>
+        <td class="text-end">@Model.AdvanceDeducted.ToString("N2")</td><td class="text-end">@Model.OtherDeducted.ToString("N2")</td><td class="text-end">@Model.Net.ToString("N2")</td>
+        <td class="text-end">@Model.Lines.Sum(l => l.AdvanceDueAfter).ToString("N2")</td><td colspan="2"></td></tr></tfoot>
 </table>
+<p class="small text-muted">
+    Advance owed: posted advances given up to the payment date (on any project), less what earlier sheets cut; it includes the
+    advance taken this month. Advance still due = advance owed − this sheet's advance cut, carried to the next sheet.
+</p>
 @if (canManage && draft)
 {
     <form asp-action="Cancel" method="post" class="d-flex gap-2 mt-3 d-print-none" style="max-width:36rem" onsubmit="return confirm('Cancel this salary sheet?')">

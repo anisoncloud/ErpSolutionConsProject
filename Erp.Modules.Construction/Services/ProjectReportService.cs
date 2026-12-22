@@ -135,6 +135,9 @@ namespace Erp.Modules.Construction.Services
             var sheets = await _uow.SalarySheets.Query().AsNoTracking().Include(s => s.Lines)
                 .Where(s => !s.IsDeleted && s.Status == SalarySheetStatus.Posted && ids.Contains(s.ProjectId)).ToListAsync();
             sheets = sheets.Where(s => new DateTime(s.Year, s.Month, 1) >= new DateTime(start.Year, start.Month, 1) && new DateTime(s.Year, s.Month, 1) <= end).ToList();
+            var advances = await _uow.StaffAdvances.Query().AsNoTracking()
+                .Where(a => !a.IsDeleted && a.Status == SalarySheetStatus.Posted && ids.Contains(a.ProjectId) && a.AdvanceDate >= start && a.AdvanceDate <= end)
+                .Select(a => new { a.ProjectId, a.Amount }).ToListAsync();
 
             return projects.Select(p =>
             {
@@ -155,7 +158,9 @@ namespace Erp.Modules.Construction.Services
                     ContractorBills = myContractor.Where(t => t.Kind == ContractorTransactionKind.Bill && t.TransactionDate >= start && t.TransactionDate <= end).Sum(t => t.Amount),
                     // What is owed is as of now, whatever the period.
                     OwedToContractors = myContractor.Sum(t => t.Kind == ContractorTransactionKind.Bill ? t.Amount : -t.Amount),
-                    Salaries = sheets.Where(s => s.ProjectId == p.Id).Sum(s => s.Gross - s.OtherDeducted)
+                    Salaries = sheets.Where(s => s.ProjectId == p.Id).Sum(s => s.Gross - s.OtherDeducted),
+                    SalariesPaid = sheets.Where(s => s.ProjectId == p.Id).Sum(s => s.Net),
+                    AdvancesPaid = advances.Where(a => a.ProjectId == p.Id).Sum(a => a.Amount)
                 };
             }).ToList();
         }
@@ -182,6 +187,28 @@ namespace Erp.Modules.Construction.Services
             var sheets = await _uow.SalarySheets.Query().AsNoTracking().Include(s => s.Lines)
                 .Where(s => !s.IsDeleted && s.Status == SalarySheetStatus.Posted && s.ProjectId == projectId).ToListAsync();
             sheets = sheets.Where(s => new DateTime(s.Year, s.Month, 1) >= new DateTime(start.Year, start.Month, 1) && new DateTime(s.Year, s.Month, 1) <= end).ToList();
+            var advances = await _uow.StaffAdvances.Query().AsNoTracking()
+                .Where(a => !a.IsDeleted && a.Status == SalarySheetStatus.Posted && a.ProjectId == projectId && a.AdvanceDate >= start && a.AdvanceDate <= end)
+                .ToListAsync();
+
+            var payments = sheets.SelectMany(s => s.Lines.OrderBy(l => l.LineNo).Select(l => new StaffPaymentLine
+                {
+                    Date = s.PaymentDate, DocumentId = s.Id, Number = s.Number, Period = s.Period, EmployeeId = l.EmployeeId, Name = l.Name,
+                    Designation = l.Designation, Salary = l.Gross, AdvanceCut = l.AdvanceDeduction, OtherCut = l.OtherDeduction, Paid = l.Net, Note = l.Remarks
+                }))
+                .Concat(advances.Select(a => new StaffPaymentLine
+                {
+                    Date = a.AdvanceDate, IsAdvance = true, DocumentId = a.Id, Number = a.Number, EmployeeId = a.EmployeeId, Name = a.Name, Paid = a.Amount, Note = a.Reason
+                }))
+                .OrderBy(p => p.Date).ThenBy(p => p.Number).ToList();
+            var owed = await SalaryService.AdvanceBalancesAsync(_uow);
+            var staff = payments.GroupBy(p => SalaryService.PersonKey(p.EmployeeId, p.Name)).Select(g => new StaffPersonSummary
+            {
+                EmployeeId = g.First().EmployeeId, Name = g.Last().Name, Designation = g.LastOrDefault(p => p.Designation != null)?.Designation,
+                Salary = g.Sum(p => p.Salary), AdvancesPaid = g.Where(p => p.IsAdvance).Sum(p => p.Paid), AdvanceCut = g.Sum(p => p.AdvanceCut),
+                OtherCut = g.Sum(p => p.OtherCut), SalaryPaid = g.Where(p => !p.IsAdvance).Sum(p => p.Paid),
+                AdvanceOwed = owed.GetValueOrDefault(g.Key)?.Outstanding ?? 0
+            }).OrderByDescending(s => s.TotalPaid).ThenBy(s => s.Name).ToList();
 
             return new ProjectSpendingReport
             {
@@ -191,7 +218,9 @@ namespace Erp.Modules.Construction.Services
                     .Select(g => new CostLine { Name = contractors.GetValueOrDefault(g.Key) ?? "?", Amount = g.Sum(b => b.Amount) })
                     .OrderByDescending(c => c.Amount).ToList(),
                 Salaries = sheets.GroupBy(s => new DateTime(s.Year, s.Month, 1)).OrderBy(g => g.Key)
-                    .Select(g => new CostLine { Name = g.Key.ToString("MMMM yyyy"), Amount = g.Sum(s => s.Gross - s.OtherDeducted) }).ToList()
+                    .Select(g => new CostLine { Name = g.Key.ToString("MMMM yyyy"), Amount = g.Sum(s => s.Net) }).ToList(),
+                StaffPayments = payments,
+                Staff = staff
             };
         }
 

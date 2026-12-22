@@ -25,7 +25,7 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 | 4 | Site expenses: labour payment, tips, snacks, water, misc; posting settings (as expense heads) | Done (migration `AddSiteExpenses` applied 2026-12-19; screens not tried in a browser) |
 | 5 | Contractors: work orders, running bills, payments (bill and pay together added 2026-12-21) | Done (migration `AddContractors` applied 2026-12-19; screens not tried in a browser) |
 | 6 | Monthly salary sheet, staff advances | Done (migration `AddSalarySheets` applied 2026-12-19; screens not tried in a browser) |
-| 7 | Reports and project dashboard (purchase summary with rates, consumption, balance, supplier dues, cost vs budget; project spending added 2026-12-21) | Done (no migration; screens not tried in a browser) |
+| 7 | Reports and project dashboard (purchase summary with rates, consumption, balance, supplier dues, cost vs budget; project spending added 2026-12-21; staff advances and every staff payment in it 2026-12-22) | Done (no migration; screens not tried in a browser) |
 | 8 | Tests and documentation | Done: 49 Construction tests incl. an end-to-end test on real Accounting; standard roles; user guide `Erp.Modules.Construction-UserGuide.md` |
 
 ## Known gaps
@@ -34,7 +34,8 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
   salaries by the month they are for. A product bought in two units would show mixed quantities (one stock unit per product
   is assumed). The material purchase report reads lines in memory: fine for a site's volume, not tuned for very large data.
   Project spending covers Construction and P&I documents only, not bills entered directly in Accounting with the project's
-  cost center.
+  cost center. In project spending, staff are cash-basis (advances when given, salaries net) while contractors are counted by
+  bill; an advance given on one project and cut on another project's sheet stays spent on the first.
   No export to Excel or PDF (the pages print).
 - Direct purchases (slice 2): paying a supplier at the moment of a credit purchase is not on the purchase itself; record the
   payment as a payment voucher in Accounting. No product price
@@ -64,6 +65,22 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 - Tests run on the EF in-memory database: no transactions, unique indexes or row versions, and searches are case-sensitive there.
 
 ## Change log (newest first)
+
+### 2026-12-22 (staff advances in project spending; advances and due on the salary sheet)
+- **Project spending** now counts staff as paid: `ProjectCostDto.SalariesPaid` (net of posted sheets, by the month they are
+  for) + `AdvancesPaid` (posted advances of the project dated in the period) = `StaffPaid`, and `TotalSpent` uses `StaffPaid`
+  instead of the salary cost, so an advance cut from a later salary is counted once (when given). `Salaries` (cost: gross −
+  other cuts) and `Total` are unchanged.
+- `ProjectSpendingReport`: `Salaries` by month are now net paid; new `StaffPayments` (every posted salary line and advance, by
+  date, with links) and `Staff` (per person: salary, advances paid, cuts, net salary paid, total paid, advance still owed now
+  on every project). View `Views/Report/Spending.cshtml`: "Staff: salaries and advances paid" section, a per-person table and
+  an every-payment table; side panel shows the salary cost too.
+- **Salary sheet details**: new columns advance taken this month, advance owed (posted advances up to the payment date less
+  earlier posted sheets' cuts, any project), advance still due after the cut (`SalaryLineDto.AdvanceTakenInMonth`,
+  `AdvanceOwedBefore`, `AdvanceDueAfter`; `SalaryService.FillSheetAdvancesAsync`). Form shows "still due" live beside "owes".
+- `SalaryService.PersonKey` and the advance balances are `internal static` (shared with the report service).
+- Test `Spending_counts_staff_advances_once_and_lists_every_payment`; 50 Construction tests pass. User guide updated.
+  No migration. Not tried in a browser.
 
 ### 2026-12-22 (fix: salary sheets and staff advances pages failed)
 - Both pages (and the salary sheet / advance forms) failed on SQL Server: `EmployeeLookup` (HRM) built

@@ -72,8 +72,16 @@ namespace Erp.Modules.Construction.DTOs
         public decimal ContractorBills { get; set; }
         public decimal Salaries { get; set; }
         public decimal Total => MaterialConsumed + NotStocked + SiteExpenses + ContractorBills + Salaries;
-        /// <summary>Money spent: every material bought (used or still in the store) instead of only what was used.</summary>
-        public decimal TotalSpent => MaterialsBought + NotStocked + SiteExpenses + ContractorBills + Salaries;
+        /// <summary>
+        /// Money spent: every material bought (used or still in the store) instead of only what was used, and staff as paid
+        /// (salaries net of advance cuts, plus advances when given), so an advance cut from a later salary is counted once.
+        /// </summary>
+        public decimal TotalSpent => MaterialsBought + NotStocked + SiteExpenses + ContractorBills + StaffPaid;
+        /// <summary>Net salary paid on the project's posted sheets (gross − advance cut − other cuts), by the month they are for.</summary>
+        public decimal SalariesPaid { get; set; }
+        /// <summary>Posted staff advances given on the project in the period.</summary>
+        public decimal AdvancesPaid { get; set; }
+        public decimal StaffPaid => SalariesPaid + AdvancesPaid;
         public decimal? BudgetUsedPercent => Budget > 0 ? Math.Round(Total * 100 / Budget, 1, MidpointRounding.AwayFromZero) : null;
         public decimal? BudgetLeft => Budget > 0 ? Budget - Total : null;
         /// <summary>Stocked materials bought for the project (into its store or tagged with it).</summary>
@@ -87,14 +95,55 @@ namespace Erp.Modules.Construction.DTOs
 
     /// <summary>
     /// Everything spent on one project: materials bought (stocked and not), site expenses by head, contractor bills by
-    /// contractor and salaries by month. Totals are those of <see cref="Cost"/>, so they match the project cost report.
+    /// contractor, and staff: net salary paid by month, advances, every payment and a total per person. Totals are those of
+    /// <see cref="Cost"/>, so they match the project cost report.
     /// </summary>
     public class ProjectSpendingReport
     {
         public ProjectCostDto Cost { get; set; } = new();
         public List<MaterialPurchaseSummaryRow> Materials { get; set; } = new();
         public List<CostLine> ContractorBills { get; set; } = new();
+        /// <summary>Net salary paid per month (the month the salary is for).</summary>
         public List<CostLine> Salaries { get; set; } = new();
+        /// <summary>Every salary line and every advance, by date.</summary>
+        public List<StaffPaymentLine> StaffPayments { get; set; } = new();
+        /// <summary>Each person's salary, advances, cuts and total paid on the project.</summary>
+        public List<StaffPersonSummary> Staff { get; set; } = new();
+    }
+
+    /// <summary>One payment to a staff member: a line of a posted salary sheet, or a posted advance.</summary>
+    public class StaffPaymentLine
+    {
+        public DateTime Date { get; set; }
+        public bool IsAdvance { get; set; }
+        public int DocumentId { get; set; }
+        public string Number { get; set; } = string.Empty;
+        /// <summary>Salary lines: the month the salary is for.</summary>
+        public string? Period { get; set; }
+        public int? EmployeeId { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public string? Designation { get; set; }
+        public decimal Salary { get; set; }
+        public decimal AdvanceCut { get; set; }
+        public decimal OtherCut { get; set; }
+        /// <summary>Cash paid: the net salary, or the advance.</summary>
+        public decimal Paid { get; set; }
+        public string? Note { get; set; }
+    }
+
+    public class StaffPersonSummary
+    {
+        public int? EmployeeId { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public string? Designation { get; set; }
+        public decimal Salary { get; set; }
+        public decimal AdvancesPaid { get; set; }
+        public decimal AdvanceCut { get; set; }
+        public decimal OtherCut { get; set; }
+        public decimal SalaryPaid { get; set; }
+        public decimal TotalPaid => SalaryPaid + AdvancesPaid;
+        /// <summary>Advance the person still owes now, on every project.</summary>
+        public decimal AdvanceOwed { get; set; }
     }
 
     public class CostByMonthRow

@@ -34,6 +34,12 @@ namespace Erp.Modules.Construction.DTOs
         public decimal Net { get; set; }
         /// <summary>Advance still owed by this person (posted advances − posted deductions).</summary>
         public decimal AdvanceOutstanding { get; set; }
+        /// <summary>Sheet details: advances the person took in the sheet's month (posted).</summary>
+        public decimal AdvanceTakenInMonth { get; set; }
+        /// <summary>Sheet details: advance owed before this sheet's cut (posted advances up to the payment date, less earlier sheets' cuts).</summary>
+        public decimal AdvanceOwedBefore { get; set; }
+        /// <summary>Advance still due after this sheet's cut.</summary>
+        public decimal AdvanceDueAfter => AdvanceOwedBefore - AdvanceDeduction;
     }
 
     public class SalarySheetEditDto

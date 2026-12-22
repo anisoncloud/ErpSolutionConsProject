@@ -74,7 +74,7 @@ namespace Erp.Modules.Construction.Services
             projects.TryGetValue(id, out var p) ? $"{p.Code} - {p.Name}" : $"Project #{id}";
 
         /// <summary>A person: the HRM employee, else the name.</summary>
-        private static string PersonKey(int? employeeId, string? name) => employeeId is int e ? $"E:{e}" : $"N:{(name ?? "").Trim().ToUpperInvariant()}";
+        internal static string PersonKey(int? employeeId, string? name) => employeeId is int e ? $"E:{e}" : $"N:{(name ?? "").Trim().ToUpperInvariant()}";
 
         public async Task<SalaryFormOptions> FormOptionsAsync(int? keepProjectId = null) => new()
         {
@@ -114,11 +114,14 @@ namespace Erp.Modules.Construction.Services
 
         // ================================================================== advance balances
 
-        private async Task<Dictionary<string, AdvanceBalanceDto>> BalancesAsync()
+        private Task<Dictionary<string, AdvanceBalanceDto>> BalancesAsync() => AdvanceBalancesAsync(_uow);
+
+        /// <summary>Posted advances given and deducted per person (<see cref="PersonKey"/>), on every project.</summary>
+        internal static async Task<Dictionary<string, AdvanceBalanceDto>> AdvanceBalancesAsync(IConstructionUnitOfWork uow)
         {
-            var given = await _uow.StaffAdvances.Query().AsNoTracking().Where(a => !a.IsDeleted && a.Status == SalarySheetStatus.Posted)
+            var given = await uow.StaffAdvances.Query().AsNoTracking().Where(a => !a.IsDeleted && a.Status == SalarySheetStatus.Posted)
                 .Select(a => new { a.EmployeeId, a.Name, a.Amount }).ToListAsync();
-            var deducted = await _uow.SalarySheets.Query().AsNoTracking().Where(s => !s.IsDeleted && s.Status == SalarySheetStatus.Posted)
+            var deducted = await uow.SalarySheets.Query().AsNoTracking().Where(s => !s.IsDeleted && s.Status == SalarySheetStatus.Posted)
                 .SelectMany(s => s.Lines).Where(l => l.AdvanceDeduction > 0).Select(l => new { l.EmployeeId, l.Name, l.AdvanceDeduction }).ToListAsync();
             var result = new Dictionary<string, AdvanceBalanceDto>();
             AdvanceBalanceDto Of(int? employeeId, string name)
@@ -173,9 +176,35 @@ namespace Erp.Modules.Construction.Services
                 AccountingConnected = _accounting is not null,
                 Lines = s.Lines.OrderBy(l => l.LineNo).Select(l => ToDto(l, balances)).ToList()
             };
+            await FillSheetAdvancesAsync(s, dto.Lines);
             if (s.Status is SalarySheetStatus.Posted or SalarySheetStatus.Reversed && await ConstructionPosting.FindVoucherAsync(_accounting, SheetKey(s.Id)) is { } v)
                 (dto.VoucherId, dto.VoucherNo, dto.VoucherStatus) = (v.VoucherId, v.VoucherNo, v.Status);
             return dto;
+        }
+
+        /// <summary>
+        /// Each line's advances as the sheet sees them: taken in its month, and owed before its cut (posted advances dated up to
+        /// the payment date, less the cuts of posted sheets before this one, on every project).
+        /// </summary>
+        private async Task FillSheetAdvancesAsync(SalarySheet sheet, List<SalaryLineDto> lines)
+        {
+            var monthStart = new DateTime(sheet.Year, sheet.Month, 1);
+            var monthEnd = monthStart.AddMonths(1).AddDays(-1);
+            var period = sheet.Year * 12 + sheet.Month;
+            var given = await _uow.StaffAdvances.Query().AsNoTracking()
+                .Where(a => !a.IsDeleted && a.Status == SalarySheetStatus.Posted && a.AdvanceDate <= sheet.PaymentDate)
+                .Select(a => new { a.EmployeeId, a.Name, a.Amount, a.AdvanceDate }).ToListAsync();
+            var cut = await _uow.SalarySheets.Query().AsNoTracking()
+                .Where(x => !x.IsDeleted && x.Status == SalarySheetStatus.Posted && x.Id != sheet.Id
+                            && (x.Year * 12 + x.Month < period || (x.Year * 12 + x.Month == period && x.Id < sheet.Id)))
+                .SelectMany(x => x.Lines).Where(l => l.AdvanceDeduction > 0).Select(l => new { l.EmployeeId, l.Name, l.AdvanceDeduction }).ToListAsync();
+            foreach (var line in lines)
+            {
+                var key = PersonKey(line.EmployeeId, line.Name);
+                var mine = given.Where(a => PersonKey(a.EmployeeId, a.Name) == key).ToList();
+                line.AdvanceTakenInMonth = mine.Where(a => a.AdvanceDate >= monthStart && a.AdvanceDate <= monthEnd).Sum(a => a.Amount);
+                line.AdvanceOwedBefore = mine.Sum(a => a.Amount) - cut.Where(c => PersonKey(c.EmployeeId, c.Name) == key).Sum(c => c.AdvanceDeduction);
+            }
         }
 
         public async Task<SalarySheetEditDto> NewSheetAsync(int projectId, int year, int month)

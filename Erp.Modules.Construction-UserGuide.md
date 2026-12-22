@@ -59,7 +59,9 @@ After entering, the Project Manager opens the draft and **posts** it.
 
 **Construction > Salary sheets > New**, choose the project and month. The lines are copied from the last sheet; change what
 is different. Cut advances in the *advance* column; the sheet shows each person's outstanding advance, and posting
-refuses a cut larger than what is outstanding. Post the sheet on payment day.
+refuses a cut larger than what is outstanding (the form shows what is still due as you type the cut). Post the sheet on
+payment day. The sheet's page (and its print) shows for each person the monthly salary, the advance taken this month, the
+advance owed, the advance cut, other cuts, the net paid and the **advance still due** after the cut.
 
 ## Mistakes
 
@@ -76,8 +78,10 @@ All of them can be filtered by project and dates, and printed.
   page shows the same as "Cost so far".
 - **Project spending:** everything spent on one project, with materials counted when **bought** (used or still in the
   store): each material bought, items not stocked, site expenses by head (labour payment, internet bill, ...), contractor
-  bills by contractor and salaries by month, with the **total spent** against the budget. The project's page shows it as
-  "Total spent". A bill entered directly in Accounting is not included.
+  bills by contractor, and staff (net salary paid by month plus advances given), with the **total spent** against the
+  budget. Staff count as paid: an advance when it is given and a salary net of its advance cut, so an advance is counted
+  once. Below it: each person's salary, advances, cuts, total paid and advance still due, and every staff payment (salary
+  lines and advances) by date. The project's page shows it as "Total spent". A bill entered directly in Accounting is not included.
 - **Cost by month:** each kind of cost per month, with site expenses split by head.
 - **Material purchases:** per material, how much was bought (with trucks), for how much, and the average, lowest and
   highest rate, from suppliers and from shops. Tick "Show every line" to see each purchase.
