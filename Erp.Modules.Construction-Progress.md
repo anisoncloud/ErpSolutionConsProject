@@ -81,6 +81,7 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 - `SalaryService.PersonKey` and the advance balances are `internal static` (shared with the report service).
 - Test `Spending_counts_staff_advances_once_and_lists_every_payment`; 50 Construction tests pass. User guide updated.
   No migration. Not tried in a browser.
+- Commit `4c5ee42` (branch `construction-staff-advances`).
 
 ### 2026-12-22 (fix: salary sheets and staff advances pages failed)
 - Both pages (and the salary sheet / advance forms) failed on SQL Server: `EmployeeLookup` (HRM) built
