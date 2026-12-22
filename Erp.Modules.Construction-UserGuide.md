@@ -58,7 +58,9 @@ After entering, the Project Manager opens the draft and **posts** it.
 ## Every month
 
 **Construction > Salary sheets > New**, choose the project and month. The lines are copied from the last sheet; change what
-is different. Cut advances in the *advance* column; the sheet shows each person's outstanding advance, and posting
+is different. The *advance cut* is filled in with what each person owes (up to their salary), and anyone who owes an
+advance taken on this project but is not on the last sheet is added: give them a salary, or empty the row. Change a cut
+if less is to be recovered this month; the sheet shows each person's outstanding advance, and posting
 refuses a cut larger than what is outstanding (the form shows what is still due as you type the cut). Post the sheet on
 payment day. The sheet's page (and its print) shows for each person the monthly salary, the advance taken this month, the
 advance owed, the advance cut, other cuts, the net paid and the **advance still due** after the cut.

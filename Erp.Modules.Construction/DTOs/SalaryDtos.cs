@@ -40,6 +40,8 @@ namespace Erp.Modules.Construction.DTOs
         public decimal AdvanceOwedBefore { get; set; }
         /// <summary>Advance still due after this sheet's cut.</summary>
         public decimal AdvanceDueAfter => AdvanceOwedBefore - AdvanceDeduction;
+        /// <summary>New sheets: the person was added because they owe an advance on the project (not on the previous sheet).</summary>
+        public bool AddedForAdvance { get; set; }
     }
 
     public class SalarySheetEditDto

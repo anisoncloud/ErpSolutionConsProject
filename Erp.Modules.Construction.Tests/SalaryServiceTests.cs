@@ -108,6 +108,26 @@ namespace Erp.Modules.Construction.Tests
         }
 
         [Fact]
+        public async Task A_new_sheet_fills_in_advances_and_adds_people_who_owe_one()
+        {
+            var first = await Service().SaveSheetAsync(Sheet(TwoMonthsAgo, null, Line(10, null, 45000), Line(null, "Guard Jalil", 2000)));
+            await Service().PostSheetAsync(first);
+            await AdvanceAsync(null, "Guard Jalil", 2500);      // more than his salary
+            await AdvanceAsync(null, "Mason Kader", 1200);      // not on the last sheet
+            await AdvanceAsync(null, "Helper Rina", 300, post: false);   // a draft does not count
+
+            var next = await Service().NewSheetAsync(_p1, DateTime.Today.Year, DateTime.Today.Month);
+            Assert.Equal(new[] { "Engineer Hasan", "Guard Jalil", "Mason Kader" }, next.Lines.Select(l => l.Name));
+            Assert.Equal(new[] { 0m, 2000m, 1200m }, next.Lines.Select(l => l.AdvanceDeduction));   // cut up to the salary
+            Assert.Equal(new[] { 45000m, 0m, -1200m }, next.Lines.Select(l => l.Net));
+            Assert.Equal(new[] { false, false, true }, next.Lines.Select(l => l.AddedForAdvance));
+            Assert.Equal(new[] { 0m, 2500m, 1200m }, next.Lines.Select(l => l.AdvanceTakenInMonth));
+
+            var none = await Service().NewSheetAsync(_p2, DateTime.Today.Year, DateTime.Today.Month);
+            Assert.Empty(none.Lines);   // advances on another project are not added
+        }
+
+        [Fact]
         public async Task One_sheet_per_project_and_month()
         {
             var id = await Service().SaveSheetAsync(Sheet(LastMonth, null, Line(10, null, 1000)));

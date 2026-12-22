@@ -14,6 +14,7 @@
 <div class="page-header"><div><h1 class="page-title">@ViewData["Title"]</h1><p class="page-subtitle text-muted">
     Project @(project is null ? "#" + Model.ProjectId : project.Code + " - " + project.Name).
     @if (Model.CopiedFrom != null) { <span>People and salaries copied from @Model.CopiedFrom; check them, and enter this month's deductions.</span> }
+    @if (!isEdit && Model.Lines.Any(l => l.AdvanceOutstanding > 0)) { <span>Advance cuts are filled in with what each person owes; change them if less is to be cut this month.</span> }
 </p></div></div>
 <form method="post" asp-action="Save" class="row g-3" style="max-width:80rem" id="salForm">
     <div asp-validation-summary="All" class="text-danger"></div>
@@ -51,12 +52,14 @@
                             @if (l.EmployeeId is int kept && o.Employees.All(e => e.Id != kept)) { <option value="@kept" selected>Employee #@kept (inactive)</option> }
                         </select>
                     </td>
-                    <td><input name="Lines[@i].Name" value="@l.Name" class="form-control form-control-sm name" maxlength="150" placeholder="e.g. Night guard Jalil" /></td>
+                    <td><input name="Lines[@i].Name" value="@l.Name" class="form-control form-control-sm name" maxlength="150" placeholder="e.g. Night guard Jalil" />
+                        @if (l.AddedForAdvance) { <div class="form-text text-warning-emphasis">added: owes an advance on this project; enter the salary, or set "not in HRM" and clear the name to leave them out</div> }</td>
                     <td><input name="Lines[@i].Designation" value="@l.Designation" class="form-control form-control-sm designation" maxlength="100" /></td>
                     <td><input name="Lines[@i].Gross" value="@(l.Gross == 0 ? "" : l.Gross.ToString("0.##"))" class="form-control form-control-sm text-end gross" /></td>
                     <td>
                         <input name="Lines[@i].AdvanceDeduction" value="@(l.AdvanceDeduction == 0 ? "" : l.AdvanceDeduction.ToString("0.##"))" class="form-control form-control-sm text-end adv" />
                         @if (l.AdvanceOutstanding > 0) { <div class="form-text owes" data-owed="@l.AdvanceOutstanding.ToString(System.Globalization.CultureInfo.InvariantCulture)">owes @l.AdvanceOutstanding.ToString("N0")</div> }
+                        @if (l.AdvanceTakenInMonth > 0) { <div class="form-text">@l.AdvanceTakenInMonth.ToString("N0") taken this month</div> }
                     </td>
                     <td><input name="Lines[@i].OtherDeduction" value="@(l.OtherDeduction == 0 ? "" : l.OtherDeduction.ToString("0.##"))" class="form-control form-control-sm text-end other" /></td>
                     <td class="text-end net"></td>

@@ -45,7 +45,8 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
   journal is not changed if its heads' accounts change after it was sent. No attachment (photo of the memo) on an expense.
 - Salary: the whole net is paid on the payment date from one account (no part payment, no bank-wise split, no unpaid salary
   carried as a liability). No attendance, overtime or per-day calculation: the salary and cuts are typed. People not in HRM
-  are matched by name (case-insensitive) for their advances, so a renamed person loses the link. `EmployeeLookup` (HRM) has no
+  are matched by name (case-insensitive) for their advances, so a renamed person loses the link. A new sheet cuts the whole
+  advance owed by default (up to the salary); someone added for an advance must be given a salary or removed before saving. `EmployeeLookup` (HRM) has no
   test project of its own, and the Construction tests use fake employees (its SQL broke the salary pages until 2026-12-22). The seeder fills the salary accounts in settings again on start-up if both are cleared.
 - Contractors are not Accounting parties: "Contractor Payable" is one ordinary liability account (a second payable control
   account would stop Purchase from creating suppliers), so Accounting shows the total owed to all contractors and the balance
@@ -65,6 +66,14 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 - Tests run on the EF in-memory database: no transactions, unique indexes or row versions, and searches are case-sensitive there.
 
 ## Change log (newest first)
+
+### 2026-12-22 (new salary sheet fills in advances)
+- `SalaryService.NewSheetAsync`: each person's advance cut starts at the advance they still owe (any project), up to their
+  salary; people who owe an advance taken on this project and are not on the previous sheet are added (no salary yet,
+  `SalaryLineDto.AddedForAdvance`); lines also get the advance taken in the month. Works without a previous sheet too.
+  `FillSheetAdvancesAsync` now takes the sheet's id, month and payment date (0 for a new sheet).
+- Form: "N taken this month" under the advance cut, a note on people added for their advance, a line saying the cuts were filled in.
+- Test `A_new_sheet_fills_in_advances_and_adds_people_who_owe_one`; 51 Construction tests pass. No migration. Not tried in a browser.
 
 ### 2026-12-22 (staff advances in project spending; advances and due on the salary sheet)
 - **Project spending** now counts staff as paid: `ProjectCostDto.SalariesPaid` (net of posted sheets, by the month they are
