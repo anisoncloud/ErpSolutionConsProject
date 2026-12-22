@@ -67,6 +67,13 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 
 ## Change log (newest first)
 
+### 2026-12-23 (materials paid in full, delivered to the site as needed; in Purchase & Inventory)
+- A purchase order can now be paid in full before delivery and its goods received in installments into the project's site
+  store (`SITE-<code>`), billed per delivery or once for the whole order. Each receipt into the site store counts for the project
+  as before (material reports, project spending when received). Details in `Erp.Modules.PurchaseInventory-Progress.md`.
+- No Construction code changed except `FakeAccounting` (the gateway's new methods). Migration `AddOrderPayments` (P&I).
+  Money paid in advance for goods not yet delivered is not project spending until they are received (orders have no project).
+
 ### 2026-12-22 (new salary sheet fills in advances)
 - `SalaryService.NewSheetAsync`: each person's advance cut starts at the advance they still owe (any project), up to their
   salary; people who owe an advance taken on this project and are not on the previous sheet are added (no salary yet,

@@ -93,6 +93,83 @@ namespace Erp.Modules.Accounting.Services
             catch (DbUpdateException) { throw new AccountingRejectedException("Accounting could not save the voucher. Please try again."); }
         }
 
+        public async Task<SystemVoucherResult> CreateDraftSupplierPaymentAsync(SupplierPaymentVoucherRequest request)
+        {
+            try
+            {
+                _user.Require(AccountingPermissions.VoucherCreate);
+                var existing = await _integration.FindAsync(request.SourceModule, request.SourceKey);
+                if (existing != null) return existing;
+                var cash = (await _uow.Accounts.ListAsync(_user.CompanyId))
+                    .FirstOrDefault(a => string.Equals(a.Code, request.CashAccountCode, StringComparison.OrdinalIgnoreCase))
+                    ?? throw new AccountingDomainException($"No account with code '{request.CashAccountCode}'.");
+                var dto = new VoucherSaveDto
+                {
+                    VoucherType = VoucherType.Payment, VoucherDate = request.Date, CashAccountId = cash.Id, PartyId = request.SupplierId,
+                    PartyAmount = request.Amount, Reference = request.Reference, Narration = request.Narration, LockToSource = true
+                };
+                var id = await _uow.ExecuteInTransactionAsync(async () =>
+                {
+                    var voucherId = await _vouchers.SaveDraftAsync(dto);
+                    var voucher = await _uow.Vouchers.GetWithLinesAsync(voucherId, _user.CompanyId)
+                                  ?? throw new AccountingDomainException("The voucher was not created.");
+                    voucher.SetSource(request.SourceModule, request.SourceKey);
+                    return voucherId;
+                });
+                return new SystemVoucherResult(id, false, VoucherStatus.Draft.ToString(), null);
+            }
+            catch (AccountingDomainException ex) { throw new AccountingRejectedException(ex.Message); }
+            catch (DbUpdateException) { throw new AccountingRejectedException("Accounting could not save the voucher. Please try again."); }
+        }
+
+        /// <summary>The open items of the posted vouchers among these keys, in the order of the keys.</summary>
+        private async Task<List<(string Key, OpenItem Item)>> PostedItemsAsync(string module, IReadOnlyCollection<string> keys)
+        {
+            var found = await FindAsync(module, keys);
+            var items = new List<(string, OpenItem)>();
+            foreach (var key in keys.Distinct())
+                if (found.TryGetValue(key, out var v) && v.Status == VoucherStatus.Posted.ToString()
+                    && await _uow.OpenItems.GetByVoucherAsync(v.VoucherId) is { } item)
+                    items.Add((key, item));
+            return items;
+        }
+
+        public async Task<decimal> SettleAsync(SupplierSettleRequest request)
+        {
+            try
+            {
+                _user.Require(AccountingPermissions.VoucherPost);
+                var module = request.SourceModule.Trim();
+                var payments = (await PostedItemsAsync(module, request.PaymentKeys)).Where(p => !p.Item.IsCharge && p.Item.PartyId == request.SupplierId).ToList();
+                var bills = (await PostedItemsAsync(module, request.BillKeys)).Where(b => b.Item.IsCharge && b.Item.PartyId == request.SupplierId).ToList();
+                if (payments.Count == 0 || bills.Count == 0) return 0;
+                var company = _user.CompanyId;
+                return await _uow.ExecuteInTransactionAsync(async () =>
+                {
+                    var matched = 0m;
+                    foreach (var (payKey, pay) in payments)
+                        foreach (var (billKey, bill) in bills)
+                        {
+                            var amount = Math.Min(pay.OutstandingAmount, bill.OutstandingAmount);
+                            if (amount <= 0) continue;
+                            var prefix = $"SET:{payKey}>{billKey}";
+                            var n = await _uow.Allocations.Query().CountAsync(a => a.CompanyId == company && a.SourceModule == module && a.SourceKey!.StartsWith(prefix));
+                            var allocation = Allocation.Manual(company, pay, bill, amount, request.Date, _user.UserName);
+                            allocation.SetSource(module, $"{prefix}:{n + 1}");
+                            await _uow.Allocations.AddAsync(allocation);
+                            matched += amount;
+                        }
+                    await _uow.SaveChangesAsync();
+                    return matched;
+                });
+            }
+            catch (AccountingDomainException ex) { throw new AccountingRejectedException(ex.Message); }
+            catch (DbUpdateException) { throw new AccountingRejectedException("Accounting could not save the match. Please try again."); }
+        }
+
+        public async Task<IReadOnlyDictionary<string, OpenAmountDto>> OpenAmountsAsync(string sourceModule, IReadOnlyCollection<string> sourceKeys) =>
+            (await PostedItemsAsync(sourceModule, sourceKeys)).ToDictionary(x => x.Key, x => new OpenAmountDto(x.Item.OriginalAmount, x.Item.OutstandingAmount));
+
         public async Task<IReadOnlyDictionary<string, SystemVoucherResult>> FindAsync(string sourceModule, IReadOnlyCollection<string> sourceKeys)
         {
             if (sourceKeys.Count == 0) return new Dictionary<string, SystemVoucherResult>();

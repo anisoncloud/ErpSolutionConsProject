@@ -477,6 +477,9 @@ namespace Erp.Modules.PurchaseInventory.Services
             {
                 var po = await LoadOrderAsync(id);
                 await RequireNoPendingReceiptAsync(id);
+                if (po.IsBilledUpfront) throw new PiDomainException("This order is billed in full. Take the bill back first.");
+                if (await _uow.SupplierPayments.ExistsAsync(p => p.OrderId == id && !p.IsDeleted && p.Status == SupplierPaymentStatus.Recorded))
+                    throw new PiDomainException("Money was paid on this order. Cancel the payments first.");
                 po.Cancel(reason, _user.UserName);
                 // Give the quantities back to the requisition so it can be ordered again.
                 var linked = po.Lines.Where(l => l.RequisitionLineId != null).ToDictionary(l => l.RequisitionLineId!.Value, l => l.Quantity);

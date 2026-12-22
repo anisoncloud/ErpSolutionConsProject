@@ -211,10 +211,50 @@ namespace Erp.Modules.PurchaseInventory.Entities
         public DateTime? SentAt { get; private set; }
         public string? CancelReason { get; private set; }
         public string? CloseReason { get; private set; }
+        /// <summary>
+        /// The supplier's bill for the whole order, entered before the goods come (paid in full, delivered in installments). Then the
+        /// order is billed once: receipts clear "goods paid for, not received" and no invoice is entered per receipt.
+        /// </summary>
+        public string? UpfrontBillNo { get; private set; }
+        public DateTime? UpfrontBillDate { get; private set; }
+        public int? UpfrontVatCodeId { get; private set; }
+        public string? UpfrontBilledBy { get; private set; }
         public byte[] RowVersion { get; private set; } = Array.Empty<byte>();
         public IReadOnlyCollection<PurchaseOrderLine> Lines => _lines;
 
         public decimal Total => _lines.Sum(l => l.Total);
+        public bool IsBilledUpfront => UpfrontBillNo != null;
+
+        /// <summary>
+        /// Bills the whole order now. Only an approved or sent order with nothing received yet; the caller checks that no invoice exists.
+        /// </summary>
+        public void BillUpfront(string billNo, DateTime billDate, int? vatCodeId, DateTime today, string? by)
+        {
+            if (Status is not (PurchaseOrderStatus.Approved or PurchaseOrderStatus.Sent))
+                throw new PiDomainException("Only an approved order with nothing received yet can be billed in full.");
+            if (IsBilledUpfront) throw new PiDomainException("This order is already billed in full.");
+            if (_lines.Any(l => l.ReceivedQuantity > 0)) throw new PiDomainException("Goods were already received on this order: bill each receipt instead.");
+            var no = (billNo ?? "").Trim();
+            if (no.Length is 0 or > 50) throw new PiDomainException("Enter the supplier's bill number (up to 50 characters).");
+            if (billDate.Date > today.Date) throw new PiDomainException("The bill date cannot be in the future.");
+            UpfrontBillNo = no;
+            UpfrontBillDate = billDate.Date;
+            UpfrontVatCodeId = vatCodeId is > 0 ? vatCodeId : null;
+            UpfrontBilledBy = by;
+            Touch(by);
+        }
+
+        /// <summary>Takes the upfront bill back, while nothing was received. The caller checks Accounting holds no live voucher for it.</summary>
+        public void CancelUpfrontBill(string? by)
+        {
+            if (!IsBilledUpfront) throw new PiDomainException("This order has no bill for the whole order.");
+            if (_lines.Any(l => l.ReceivedQuantity > 0)) throw new PiDomainException("Goods were already received against the bill; it can no longer be taken back.");
+            UpfrontBillNo = null;
+            UpfrontBillDate = null;
+            UpfrontVatCodeId = null;
+            UpfrontBilledBy = null;
+            Touch(by);
+        }
 
         public static PurchaseOrder Create(string number, int supplierId, DateTime expectedDate, int paymentTermsDays, string? deliveryAddress, string? notes,
             DateTime today, string? by, int? requisitionId = null, int? rfqId = null, int? quotationId = null)
@@ -379,5 +419,6 @@ namespace Erp.Modules.PurchaseInventory.Entities
         public decimal ReceivedQuantity { get; internal set; }
         public decimal OpenQuantity => Quantity - ReceivedQuantity;
         public decimal Total => Math.Round(Quantity * UnitPrice, 2, MidpointRounding.AwayFromZero);
+        public decimal ReceivedValue => Math.Round(ReceivedQuantity * UnitPrice, 2, MidpointRounding.AwayFromZero);
     }
 }

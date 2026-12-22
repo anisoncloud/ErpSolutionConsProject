@@ -32,6 +32,10 @@ namespace Erp.Modules.Construction.Tests
         }
 
         public Task<SystemVoucherResult> CreateDraftPurchaseAsync(PurchaseVoucherRequest request) => throw new NotSupportedException();
+        public Task<SystemVoucherResult> CreateDraftSupplierPaymentAsync(SupplierPaymentVoucherRequest request) => throw new NotSupportedException();
+        public Task<decimal> SettleAsync(SupplierSettleRequest request) => throw new NotSupportedException();
+        public Task<IReadOnlyDictionary<string, OpenAmountDto>> OpenAmountsAsync(string sourceModule, IReadOnlyCollection<string> sourceKeys) =>
+            Task.FromResult<IReadOnlyDictionary<string, OpenAmountDto>>(new Dictionary<string, OpenAmountDto>());
 
         public Task<IReadOnlyDictionary<string, SystemVoucherResult>> FindAsync(string sourceModule, IReadOnlyCollection<string> sourceKeys) =>
             Task.FromResult<IReadOnlyDictionary<string, SystemVoucherResult>>(sourceKeys.Where(_status.ContainsKey)

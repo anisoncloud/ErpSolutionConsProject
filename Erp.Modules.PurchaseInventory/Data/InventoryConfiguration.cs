@@ -16,6 +16,7 @@ namespace Erp.Modules.PurchaseInventory.Data
         IEntityTypeConfiguration<StockAdjustmentLine>,
         IEntityTypeConfiguration<SupplierInvoice>,
         IEntityTypeConfiguration<SupplierInvoiceLine>,
+        IEntityTypeConfiguration<SupplierPayment>,
         IEntityTypeConfiguration<PostingSettings>
     {
         private const string Schema = PurchaseInventoryConfiguration.Schema;
@@ -193,6 +194,24 @@ namespace Erp.Modules.PurchaseInventory.Data
             b.Property(x => x.AdjustmentAccount).HasMaxLength(30).IsRequired();
             b.Property(x => x.PriceVarianceAccount).HasMaxLength(30).IsRequired();
             b.Property(x => x.PriceTolerancePercent).HasPrecision(5, 2);
+            b.Property(x => x.PrepaidGoodsAccount).HasMaxLength(30);
+        }
+
+        public void Configure(EntityTypeBuilder<SupplierPayment> b)
+        {
+            b.ToTable("SupplierPayment", Schema);
+            b.Property(x => x.Number).HasMaxLength(30).IsRequired();
+            b.Property(x => x.Amount).HasPrecision(18, 2);
+            b.Property(x => x.CashAccountCode).HasMaxLength(30).IsRequired();
+            b.Property(x => x.Reference).HasMaxLength(50);
+            b.Property(x => x.Notes).HasMaxLength(300);
+            b.Property(x => x.CancelReason).HasMaxLength(300);
+            b.Property(x => x.Status).HasConversion<int>();
+            b.Property(x => x.RowVersion).IsRowVersion();
+            b.HasIndex(x => x.Number).IsUnique();
+            b.HasIndex(x => x.OrderId);
+            b.HasOne<PurchaseOrder>().WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Supplier>().WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
         }
     }
 }

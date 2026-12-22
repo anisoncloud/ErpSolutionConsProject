@@ -11,6 +11,8 @@ namespace Erp.Modules.PurchaseInventory.DTOs
         public string AdjustmentAccount { get; set; } = string.Empty;
         public string PriceVarianceAccount { get; set; } = string.Empty;
         public decimal PriceTolerancePercent { get; set; }
+        /// <summary>Optional: needed only for orders billed in full before delivery.</summary>
+        public string? PrepaidGoodsAccount { get; set; }
     }
 
     public class InvoiceListItemDto

@@ -20,8 +20,16 @@ Same working rules as Accounting: update this file after every step (what was do
 | 6 | Accounting integration: supplier invoice from receipt, 3-way match, stock entries | Done (migration applied, confirmed 2026-12-06) |
 | 7 | Tests, README | Done |
 | 8 | Supplier directory: prospects with contacts, supplier on first approved PO | Done (migration applied, confirmed 2026-12-06; directory data not checked; screens not tried in a browser) |
+| 9 | Orders paid in full, delivered as needed: payments on orders, upfront bill or bill per delivery, matching the advance | Done (migration `AddOrderPayments` applied 2026-12-23; screens not tried in a browser) |
 
 ## Known gaps
+- Orders paid in advance: matching is by a button on the order (Accounting must have posted both the payment and the bill);
+  the payment is not split between orders (one order per payment). No refund of an unused advance or of the prepaid balance
+  of an order closed short: a debit note / refund is entered in Accounting. The upfront bill is the order total before tax with
+  one VAT code, at the order prices; a price change on delivery is not handled (receipts are at the order price). No delivery
+  schedule (installments are called off as needed). A payment above the order total is allowed (tax). Payments and upfront
+  bills use `PI.Invoice.Manage` (no separate permission). An upfront bill reversed in Accounting can be taken back and entered
+  again only under a new bill number (the key holds it).
 - Direct purchases: a supplier paid at the moment of a credit purchase is paid with a payment voucher in Accounting (no payment
   on the purchase). A posted purchase is reversed here only while Accounting holds no live voucher for it (none, deleted, or
   reversed there). No price history or supplier last-price update from direct purchases.
@@ -49,6 +57,40 @@ Same working rules as Accounting: update this file after every step (what was do
 - Self-approval: the person who prepared a requisition or order cannot approve it unless their role holds `PI.Approval.Self`, which no role gets by default (so a single Admin cannot approve their own documents; add a second user, or grant it on purpose).
 
 ## Change log (newest first)
+
+### 2026-12-23 (orders paid in full, goods delivered as needed)
+- Why: some orders are paid in full before delivery, and the goods come on requirement, in installments (e.g. cement paid to
+  a dealer and called to a site store as needed). Receiving in installments already worked (several receipts per order,
+  "Partially received"); what was missing was the payment and the billing.
+- **Payments on an order** (`pi.SupplierPayment`, `SP-2026-0001`; `Entities/Invoicing.cs`): date, amount, cash or bank account,
+  reference, notes; Recorded or Cancelled (only while Accounting holds no live voucher). Sent to Accounting as a draft payment
+  voucher (key `SP:{id}`), unmatched, so it is the supplier's advance. Allowed on approved, sent, partly or fully received orders.
+  An order with a recorded payment cannot be cancelled.
+- **Two ways to bill, per order:**
+  - per delivery (as before): a supplier invoice per receipt; "Match the advance to the bills" matches the posted payments to
+    the posted bills in Accounting, oldest first;
+  - **upfront**: "The supplier billed the whole order now" (only while nothing is received and no invoice exists): bill no.,
+    date, VAT code on `PurchaseOrder` (`UpfrontBillNo`, `UpfrontBillDate`, `UpfrontVatCodeId`, `UpfrontBilledBy`). Sent as a
+    purchase voucher (key `POB:{order id}:{bill no}`): Dr **goods paid for, not received** (new optional posting account
+    `PostingSettings.PrepaidGoodsAccount`, e.g. "Advances and Prepayments") for the order total, Cr the supplier. That order's
+    receipts (and reversals) then credit goods paid for, not received instead of received-not-invoiced, and no invoice is
+    accepted per receipt. The bill can be taken back while no receipt was posted and Accounting holds no live voucher.
+- New `Services/OrderPaymentService.cs` (`IOrderPaymentService`): money summary of an order (total, received, still to receive,
+  billed, paid, advance left, each payment and bill with its voucher and what is unmatched / still owed in Accounting),
+  record / send / cancel payment, bill upfront / send / take back, settle. Recording needs `PI.Invoice.Manage`; sending and
+  matching `PI.Posting.Manage` (plus Accounting's permissions). Registered in Program.cs.
+- `PostingBuilder.Receipt/ReceiptReversal` take the account to clear; `PostingBuilder.UpfrontBill`; `PostingSettings.ReceiptCreditAccount`.
+  `AccountingPostingService` uses the prepaid account for receipts of orders billed upfront ("Goods received (paid in advance)").
+  `SupplierInvoiceService` refuses invoices for such orders. `PurchasingService.CancelOrderAsync` refuses orders with payments or an upfront bill.
+- Screens: order page gets a **Payments and bills** section (summary, payments, bills, "Pay the supplier" with the unpaid amount
+  filled in, "The supplier billed the whole order now", "Match the advance to the bills"); recording sends at once for users
+  who may send. "Enter supplier invoice" is hidden for orders billed upfront. Posting accounts screen: the new optional account.
+- Accounting gateway additions: see `Erp.Modules.Accounting-Progress.md`.
+- Migration `AddOrderPayments` (columns on `pi.PurchaseOrder` and `pi.PostingSettings`, table `pi.SupplierPayment`), applied
+  to the local database 2026-12-23.
+- Tests: 3 new in `AccountingIntegrationTests` on the real Accounting services (paid in full and billed per delivery with
+  matching; billed upfront, deliveries clear the prepaid account to zero; cancelling and refusals). 142 PI tests; all suites
+  pass. Screens not tried in a browser.
 
 ### 2026-12-20 (fix: "The value '' is invalid" on line forms)
 - New shared `Erp.Web/Models/LineFormModelState.cs`: `ModelState.IgnoreEmptyLineBoxes()` clears binding errors for

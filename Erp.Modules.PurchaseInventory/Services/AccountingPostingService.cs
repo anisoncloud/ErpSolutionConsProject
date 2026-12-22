@@ -60,7 +60,7 @@ namespace Erp.Modules.PurchaseInventory.Services
             {
                 InventoryAccount = s.InventoryAccount, GrniAccount = s.GrniAccount, NonStockAccount = s.NonStockAccount,
                 ConsumptionAccount = s.ConsumptionAccount, AdjustmentAccount = s.AdjustmentAccount,
-                PriceVarianceAccount = s.PriceVarianceAccount, PriceTolerancePercent = s.PriceTolerancePercent
+                PriceVarianceAccount = s.PriceVarianceAccount, PriceTolerancePercent = s.PriceTolerancePercent, PrepaidGoodsAccount = s.PrepaidGoodsAccount
             };
         }
 
@@ -83,12 +83,14 @@ namespace Erp.Modules.PurchaseInventory.Services
             settings.AdjustmentAccount = (dto.AdjustmentAccount ?? "").Trim();
             settings.PriceVarianceAccount = (dto.PriceVarianceAccount ?? "").Trim();
             settings.PriceTolerancePercent = dto.PriceTolerancePercent;
+            settings.PrepaidGoodsAccount = string.IsNullOrWhiteSpace(dto.PrepaidGoodsAccount) ? null : dto.PrepaidGoodsAccount.Trim();
             settings.UpdatedBy = _user.UserName;
             settings.UpdatedAt = DateTime.UtcNow;
             settings.Validate();
 
             var known = (await Gateway.ListPostingAccountsAsync()).Select(a => a.Code).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var missing = new[] { settings.InventoryAccount, settings.GrniAccount, settings.NonStockAccount, settings.ConsumptionAccount, settings.AdjustmentAccount, settings.PriceVarianceAccount }
+            var missing = new[] { settings.InventoryAccount, settings.GrniAccount, settings.NonStockAccount, settings.ConsumptionAccount, settings.AdjustmentAccount, settings.PriceVarianceAccount,
+                    settings.PrepaidGoodsAccount ?? settings.InventoryAccount }
                 .FirstOrDefault(c => !known.Contains(c));
             if (missing is not null) throw new PiDomainException($"The account '{missing}' cannot be posted to.");
             await _uow.SaveChangesAsync();
@@ -127,22 +129,27 @@ namespace Erp.Modules.PurchaseInventory.Services
             var moves = await _uow.StockMovements.Query().AsNoTracking()
                 .Where(m => receiptIds.Contains(m.ReferenceId) && (m.Type == StockMovementType.Receipt || m.Type == StockMovementType.ReceiptReversal))
                 .ToListAsync();
+            // Receipts of an order billed in full before delivery clear "goods paid for, not received" instead of received-not-invoiced.
+            var receiptOrderIds = receipts.Select(r => r.OrderId).Distinct().ToList();
+            var billedUpfront = (await _uow.PurchaseOrders.Query().AsNoTracking()
+                .Where(o => receiptOrderIds.Contains(o.Id) && o.UpfrontBillNo != null).Select(o => o.Id).ToListAsync()).ToHashSet();
             foreach (var r in receipts)
             {
+                var upfront = billedUpfront.Contains(r.OrderId);
                 var received = moves.Where(m => m.ReferenceId == r.Id && m.Type == StockMovementType.Receipt).ToList();
                 var stock = received.Sum(m => m.Value);
                 var stocked = received.Select(m => m.ProductId).ToHashSet();
                 var other = r.Lines.Where(l => l.AcceptedQuantity > 0 && !stocked.Contains(l.ProductId))
                     .Sum(l => Math.Round(l.AcceptedQuantity * l.UnitCost, 2, MidpointRounding.AwayFromZero));
                 var receiptCc = CostCenter(null, r.WarehouseId);
-                Add($"GRN:{r.Id}", "Goods received", r.Number, "Receipt", r.Id, r.ReceiptDate, stock + other,
-                    s => PostingBuilder.Receipt(s, stock, other, receiptCc));
+                Add($"GRN:{r.Id}", upfront ? "Goods received (paid in advance)" : "Goods received", r.Number, "Receipt", r.Id, r.ReceiptDate, stock + other,
+                    s => PostingBuilder.Receipt(s, stock, other, receiptCc, s.ReceiptCreditAccount(upfront)));
                 if (r.Status != GoodsReceiptStatus.Reversed) continue;
                 var reversal = moves.Where(m => m.ReferenceId == r.Id && m.Type == StockMovementType.ReceiptReversal).ToList();
                 var removed = -reversal.Sum(m => m.Value);
                 var date = reversal.Count > 0 ? reversal[0].Date : r.UpdatedAt.ToLocalTime().Date;
                 Add($"GRN-REV:{r.Id}", "Goods receipt reversed", r.Number, "Receipt", r.Id, date, stock + other,
-                    s => PostingBuilder.ReceiptReversal(s, stock, removed, other, receiptCc));
+                    s => PostingBuilder.ReceiptReversal(s, stock, removed, other, receiptCc, s.ReceiptCreditAccount(upfront)));
             }
 
             // ---- issues

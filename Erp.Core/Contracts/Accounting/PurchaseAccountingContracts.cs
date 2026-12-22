@@ -16,6 +16,22 @@ namespace Erp.Core.Contracts.Accounting
     public record PurchaseVoucherRequest(string SourceModule, string SourceKey, int SupplierId, DateTime Date, DateTime? DueDate,
         string? Reference, string? Narration, IReadOnlyList<PurchaseVoucherLine> Lines, int? VatCodeId, int? WithholdingCodeId);
 
+    /// <summary>
+    /// Money paid to a supplier, proposed as a draft <b>payment</b>: Dr the supplier's payable, Cr the cash or bank account. It is sent
+    /// unmatched, so until it is matched to bills it is the supplier's advance.
+    /// </summary>
+    public record SupplierPaymentVoucherRequest(string SourceModule, string SourceKey, int SupplierId, DateTime Date, string CashAccountCode,
+        decimal Amount, string? Reference, string? Narration);
+
+    /// <summary>
+    /// Matches posted payments to posted bills of one supplier, oldest first, as far as both have money left. Both lists are source
+    /// keys, in the order to use them. Safe to repeat: what is already matched is not matched again.
+    /// </summary>
+    public record SupplierSettleRequest(string SourceModule, int SupplierId, IReadOnlyList<string> PaymentKeys, IReadOnlyList<string> BillKeys, DateTime Date);
+
+    /// <summary>A posted payment's or bill's amount in Accounting and what is not matched yet.</summary>
+    public record OpenAmountDto(decimal Amount, decimal Outstanding);
+
     /// <summary>Accounting refused the entry. The message is safe to show to the user.</summary>
     public class AccountingRejectedException : Exception
     {
@@ -37,5 +53,11 @@ namespace Erp.Core.Contracts.Accounting
         Task<SystemVoucherResult> CreateDraftPurchaseAsync(PurchaseVoucherRequest request);
         /// <summary>The vouchers that exist (not deleted) for these source keys, by key.</summary>
         Task<IReadOnlyDictionary<string, SystemVoucherResult>> FindAsync(string sourceModule, IReadOnlyCollection<string> sourceKeys);
+        /// <summary>A supplier payment as a draft payment voucher, unmatched (an advance until matched).</summary>
+        Task<SystemVoucherResult> CreateDraftSupplierPaymentAsync(SupplierPaymentVoucherRequest request);
+        /// <summary>Matches posted payments to posted bills; returns the amount matched now. Needs Accounting's posting permission.</summary>
+        Task<decimal> SettleAsync(SupplierSettleRequest request);
+        /// <summary>The amount and what is not matched yet, for the posted payments and bills among these source keys.</summary>
+        Task<IReadOnlyDictionary<string, OpenAmountDto>> OpenAmountsAsync(string sourceModule, IReadOnlyCollection<string> sourceKeys);
     }
 }

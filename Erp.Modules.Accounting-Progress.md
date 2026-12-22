@@ -43,6 +43,16 @@ The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The so
 
 ## Change log (newest first)
 
+### 2026-12-23 (for Purchase & Inventory: supplier payments against orders, matching)
+- `IPurchaseAccountingGateway` (Erp.Core) gets `CreateDraftSupplierPaymentAsync` (a draft **payment** voucher: Dr the supplier's
+  payable, Cr cash or bank, unmatched, locked to its source like Sales' receipts), `SettleAsync` (matches posted payments to
+  posted bills of one supplier, oldest first, as far as each has money left; allocations keyed `SET:{payment key}>{bill key}:{n}`,
+  needs `Voucher.Post`) and `OpenAmountsAsync` (amount and unmatched part of posted payments and bills by source key).
+  Implemented in `Services/PurchaseAccountingGateway.cs`. Records: new `SupplierPaymentVoucherRequest`, `SupplierSettleRequest`,
+  `OpenAmountDto`. No Accounting migration.
+- Tested through Purchase & Inventory's `AccountingIntegrationTests` (3 new, on the real voucher, posting and allocation
+  services); all suites pass (Accounting 242).
+
 ### 2026-12-19 (for Construction slice 5: contractors)
 - No Accounting code changed. `ConstructionSeeder` adds an ordinary (not control) "Contractor Payable" liability account
   under Current Liabilities; contractor bills and payments arrive as draft journals (source `Construction`, key `CTR:{id}`)

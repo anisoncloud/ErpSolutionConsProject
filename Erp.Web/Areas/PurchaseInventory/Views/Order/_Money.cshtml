@@ -1,0 +1,165 @@
+@model Erp.Modules.PurchaseInventory.DTOs.OrderMoneyDto
+@using Erp.Modules.PurchaseInventory.Enums
+@using Erp.Modules.PurchaseInventory.Security
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    var canManage = (await Auth.AuthorizeAsync(User, PurchaseInventoryPermissions.InvoiceManage)).Succeeded;
+    var canSend = (await Auth.AuthorizeAsync(User, PurchaseInventoryPermissions.PostingManage)).Succeeded && Model.AccountingAvailable;
+    var canSeeInvoices = (await Auth.AuthorizeAsync(User, PurchaseInventoryPermissions.InvoiceView)).Succeeded;
+    var suggested = Math.Max(Model.OrderTotal - Model.Paid, 0);
+}
+<div class="section-title mt-4"><i class="bi bi-cash-coin"></i> Payments and bills</div>
+<div class="row g-4" style="max-width:80rem">
+    <div class="col-lg-4">
+        <table class="table table-sm align-middle mb-2">
+            <tbody>
+                <tr><td>Order total (before tax)</td><td class="text-end">@Model.OrderTotal.ToString("N2")</td></tr>
+                <tr><td>Received so far</td><td class="text-end">@Model.ReceivedValue.ToString("N2")</td></tr>
+                <tr class="fw-semibold"><td>Still to receive</td><td class="text-end">@Model.StillToReceive.ToString("N2")</td></tr>
+                <tr><td>Billed@(Model.IsBilledUpfront ? " (whole order)" : "")</td><td class="text-end">@Model.Billed.ToString("N2")</td></tr>
+                <tr><td>Paid</td><td class="text-end">@Model.Paid.ToString("N2")</td></tr>
+                <tr class="fw-semibold @(Model.AdvanceLeft > 0 ? "text-success" : "")">
+                    <td>@(Model.AdvanceLeft >= 0 ? "Advance left (paid, not billed yet)" : "Billed, not paid yet")</td>
+                    <td class="text-end">@Math.Abs(Model.AdvanceLeft).ToString("N2")</td>
+                </tr>
+            </tbody>
+        </table>
+        <div class="form-text">
+            @if (Model.IsBilledUpfront)
+            {
+                <span>Billed in full before delivery@(Model.UpfrontVatCode is null ? "" : ", VAT " + Model.UpfrontVatCode): each delivery clears <em>goods paid for, not received</em>; no invoice is entered per delivery.</span>
+            }
+            else
+            {
+                <span>Billed per delivery: enter the supplier's invoice for each receipt; the advance is then matched to those bills.</span>
+            }
+            Amounts before tax; Accounting's figures (with tax) are on each payment and bill.
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <table class="table table-sm align-middle">
+            <thead><tr><th>Payment</th><th>Date</th><th>From</th><th class="text-end">Amount</th><th>Accounting</th><th class="text-end">Not matched yet</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var p in Model.Payments)
+            {
+                <tr class="@(p.Status == SupplierPaymentStatus.Cancelled ? "text-muted text-decoration-line-through" : "")">
+                    <td>@p.Number @if (p.Reference != null) { <span class="small text-muted">@p.Reference</span> }</td>
+                    <td class="text-nowrap">@p.PaymentDate.ToString("dd MMM yyyy")</td>
+                    <td>@p.CashAccountCode</td>
+                    <td class="text-end">@p.Amount.ToString("N2")</td>
+                    <td>
+                        @if (p.Status == SupplierPaymentStatus.Cancelled) { <span class="small">cancelled: @p.CancelReason</span> }
+                        else if (p.VoucherId is int vid) { <a asp-area="Accounting" asp-controller="Voucher" asp-action="Details" asp-route-id="@vid">@(p.VoucherNo ?? "Draft voucher")</a> <span class="badge text-bg-light border">@p.VoucherStatus</span> }
+                        else if (canSend)
+                        {
+                            <form asp-action="SendPayment" method="post" class="d-inline"><input type="hidden" name="id" value="@Model.OrderId" /><input type="hidden" name="paymentId" value="@p.Id" /><button class="btn btn-link btn-sm p-0">Send to Accounting</button></form>
+                        }
+                        else { <span class="text-muted small">not sent</span> }
+                    </td>
+                    <td class="text-end">@(p.Unmatched is decimal u ? u.ToString("N2") : "")</td>
+                    <td class="text-end">
+                        @if (canManage && p.Status == SupplierPaymentStatus.Recorded && (p.VoucherId is null || p.VoucherStatus == "Reversed"))
+                        {
+                            <form asp-action="CancelPayment" method="post" class="d-inline-flex gap-1" onsubmit="return confirm('Cancel this payment?')">
+                                <input type="hidden" name="id" value="@Model.OrderId" /><input type="hidden" name="paymentId" value="@p.Id" />
+                                <input name="reason" class="form-control form-control-sm" style="width:9rem" placeholder="Reason" />
+                                <button class="btn btn-outline-danger btn-sm">Cancel</button>
+                            </form>
+                        }
+                    </td>
+                </tr>
+            }
+            @if (Model.Payments.Count == 0) { <tr class="text-muted"><td colspan="7">No payment yet.</td></tr> }
+            </tbody>
+        </table>
+
+        <table class="table table-sm align-middle">
+            <thead><tr><th>Bill</th><th>Supplier's no.</th><th>Date</th><th class="text-end">Amount</th><th>Accounting</th><th class="text-end">Still owed</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var b in Model.Bills)
+            {
+                <tr>
+                    <td>
+                        @if (b.IsUpfront) { <span>Whole order</span> }
+                        else if (canSeeInvoices) { <a asp-controller="Invoice" asp-action="Details" asp-route-id="@b.InvoiceId">@b.Number</a> }
+                        else { @b.Number }
+                        @if (!b.IsUpfront) { <span class="badge text-bg-light border">@b.Status</span> }
+                    </td>
+                    <td>@b.SupplierBillNo</td>
+                    <td class="text-nowrap">@b.Date.ToString("dd MMM yyyy")</td>
+                    <td class="text-end">@b.Amount.ToString("N2")</td>
+                    <td>
+                        @if (b.VoucherId is int vid) { <a asp-area="Accounting" asp-controller="Voucher" asp-action="Details" asp-route-id="@vid">@(b.VoucherNo ?? "Draft voucher")</a> <span class="badge text-bg-light border">@b.VoucherStatus</span> }
+                        else if (b.IsUpfront && canSend)
+                        {
+                            <form asp-action="SendUpfrontBill" method="post" class="d-inline"><input type="hidden" name="id" value="@Model.OrderId" /><button class="btn btn-link btn-sm p-0">Send to Accounting</button></form>
+                        }
+                        else { <span class="text-muted small">not sent</span> }
+                    </td>
+                    <td class="text-end">@(b.Outstanding is decimal o ? o.ToString("N2") : "")</td>
+                    <td class="text-end">
+                        @if (b.IsUpfront && canManage && Model.ReceivedValue == 0 && (b.VoucherId is null || b.VoucherStatus == "Reversed"))
+                        {
+                            <form asp-action="CancelUpfrontBill" method="post" class="d-inline" onsubmit="return confirm('Take back the bill for the whole order?')"><input type="hidden" name="id" value="@Model.OrderId" /><button class="btn btn-outline-danger btn-sm">Take back</button></form>
+                        }
+                    </td>
+                </tr>
+            }
+            @if (Model.Bills.Count == 0) { <tr class="text-muted"><td colspan="7">No bill yet.</td></tr> }
+            </tbody>
+        </table>
+
+        @if (canSend && Model.CanSettle)
+        {
+            <form asp-action="Settle" method="post" class="mb-3"><input type="hidden" name="id" value="@Model.OrderId" />
+                <button class="btn btn-outline-success btn-sm"><i class="bi bi-link-45deg"></i> Match the advance to the bills</button>
+                <span class="form-text ms-2">Uses the posted payments, oldest first, against the posted bills still owed.</span>
+            </form>
+        }
+
+        @if (canManage && Model.CanPay)
+        {
+            <details class="mb-3" @(Model.Payments.Count == 0 ? "open" : "")>
+                <summary class="fw-semibold">Pay the supplier</summary>
+                <form asp-action="Pay" method="post" class="row g-2 mt-1">
+                    <input type="hidden" name="OrderId" value="@Model.OrderId" />
+                    <div class="col-md-3"><label class="form-label small">Date</label><input name="PaymentDate" type="date" value="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
+                    <div class="col-md-3"><label class="form-label small">Amount</label><input name="Amount" value="@(suggested == 0 ? "" : suggested.ToString("0.##"))" class="form-control form-control-sm text-end" /></div>
+                    <div class="col-md-6">
+                        <label class="form-label small">Paid from</label>
+                        @if (Model.CashAccounts.Count > 0)
+                        {
+                            <select name="CashAccountCode" class="form-select form-select-sm"><option value="">-- choose --</option>
+                                @foreach (var a in Model.CashAccounts) { <option value="@a.Code" selected="@(Model.CashAccounts.Count == 1)">@a.Code - @a.Name</option> }</select>
+                        }
+                        else { <input name="CashAccountCode" class="form-control form-control-sm" placeholder="Cash or bank account code" /> }
+                    </div>
+                    <div class="col-md-4"><label class="form-label small">Cheque / reference</label><input name="Reference" maxlength="50" class="form-control form-control-sm" /></div>
+                    <div class="col-md-8"><label class="form-label small">Notes</label><input name="Notes" maxlength="300" class="form-control form-control-sm" placeholder="e.g. full payment, goods to be delivered as needed" /></div>
+                    <div class="col-12"><button class="btn btn-primary btn-sm"><i class="bi bi-cash"></i> Record payment</button>
+                        <span class="form-text ms-2">The amount starts at what is not paid yet. It goes to Accounting as a payment to the supplier (an advance until matched to bills).</span></div>
+                </form>
+            </details>
+        }
+
+        @if (canManage && Model.CanBillUpfront)
+        {
+            <details class="mb-3">
+                <summary class="fw-semibold">The supplier billed the whole order now</summary>
+                <form asp-action="BillUpfront" method="post" class="row g-2 mt-1">
+                    <input type="hidden" name="OrderId" value="@Model.OrderId" />
+                    <div class="col-md-4"><label class="form-label small">Supplier's bill no.</label><input name="BillNo" maxlength="50" class="form-control form-control-sm" /></div>
+                    <div class="col-md-3"><label class="form-label small">Bill date</label><input name="BillDate" type="date" value="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
+                    <div class="col-md-5">
+                        <label class="form-label small">VAT</label>
+                        <select name="VatCodeId" class="form-select form-select-sm"><option value="">-- none --</option>
+                            @foreach (var c in Model.TaxCodes.Where(c => !c.IsWithholding)) { <option value="@c.Id">@c.Code - @c.Name (@c.RatePercent.ToString("0.##")%)</option> }</select>
+                    </div>
+                    <div class="col-12"><button class="btn btn-outline-primary btn-sm"><i class="bi bi-receipt"></i> Bill the whole order (@Model.OrderTotal.ToString("N2"))</button>
+                        <span class="form-text ms-2">Only before anything is received. Then deliveries need no invoice of their own. Needs the "goods paid for, not received" posting account.</span></div>
+                </form>
+            </details>
+        }
+    </div>
+</div>

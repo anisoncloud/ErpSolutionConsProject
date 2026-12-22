@@ -17,12 +17,19 @@ namespace Erp.Web.Areas.PurchaseInventory.Controllers
         private const int BlankRows = 3;
         private readonly IPurchasingService _purchasing;
         private readonly IProductCatalogService _catalog;
+        private readonly IOrderPaymentService _payments;
+        private readonly Microsoft.AspNetCore.Authorization.IAuthorizationService _auth;
 
-        public OrderController(IPurchasingService purchasing, IProductCatalogService catalog)
+        public OrderController(IPurchasingService purchasing, IProductCatalogService catalog, IOrderPaymentService payments,
+            Microsoft.AspNetCore.Authorization.IAuthorizationService auth)
         {
             _purchasing = purchasing;
             _catalog = catalog;
+            _payments = payments;
+            _auth = auth;
         }
+
+        private async Task<bool> MayAsync(string permission) => (await _auth.AuthorizeAsync(User, permission)).Succeeded;
 
         [HttpGet]
         public async Task<IActionResult> Index(PurchaseOrderStatus? status, string? term, OrderFilter filter = OrderFilter.All)
@@ -37,7 +44,75 @@ namespace Erp.Web.Areas.PurchaseInventory.Controllers
         public async Task<IActionResult> Details(int id)
         {
             var dto = await _purchasing.GetOrderAsync(id);
-            return dto is null ? NotFound() : View(dto);
+            if (dto is null) return NotFound();
+            if (await MayAsync(PurchaseInventoryPermissions.InvoiceView)) ViewBag.Money = await _payments.GetAsync(id);
+            return View(dto);
+        }
+
+        // ------------------------------------------------ payments and the bill for the whole order
+
+        /// <summary>Records a payment and, for someone who may send to Accounting, sends it at once.</summary>
+        [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = PurchaseInventoryPermissions.InvoiceManage)]
+        public async Task<IActionResult> Pay(OrderPaymentEditDto dto)
+        {
+            ModelState.Clear();
+            try
+            {
+                var paymentId = await _payments.RecordPaymentAsync(dto);
+                TempData["Success"] = "Payment recorded.";
+                if (await MayAsync(PurchaseInventoryPermissions.PostingManage))
+                {
+                    try { await _payments.SendPaymentAsync(paymentId); TempData["Success"] = "Payment recorded and sent to Accounting (a draft payment voucher)."; }
+                    catch (PiDomainException ex) { TempData["Error"] = "Payment recorded, but not sent to Accounting: " + ex.Message; }
+                }
+            }
+            catch (PiDomainException ex) { TempData["Error"] = ex.Message; }
+            return RedirectToAction(nameof(Details), new { id = dto.OrderId });
+        }
+
+        [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = PurchaseInventoryPermissions.PostingManage)]
+        public Task<IActionResult> SendPayment(int id, int paymentId) =>
+            Act(id, () => _payments.SendPaymentAsync(paymentId), "Payment sent to Accounting.");
+
+        [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = PurchaseInventoryPermissions.InvoiceManage)]
+        public Task<IActionResult> CancelPayment(int id, int paymentId, string reason) =>
+            Act(id, () => _payments.CancelPaymentAsync(paymentId, reason), "Payment cancelled.");
+
+        [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = PurchaseInventoryPermissions.InvoiceManage)]
+        public async Task<IActionResult> BillUpfront(UpfrontBillEditDto dto)
+        {
+            ModelState.Clear();
+            try
+            {
+                await _payments.BillUpfrontAsync(dto);
+                TempData["Success"] = "The whole order is billed. Deliveries now clear goods paid for, not received; no invoice is entered per delivery.";
+                if (await MayAsync(PurchaseInventoryPermissions.PostingManage))
+                {
+                    try { await _payments.SendUpfrontBillAsync(dto.OrderId); TempData["Success"] += " The bill was sent to Accounting."; }
+                    catch (PiDomainException ex) { TempData["Error"] = "Billed, but not sent to Accounting: " + ex.Message; }
+                }
+            }
+            catch (PiDomainException ex) { TempData["Error"] = ex.Message; }
+            return RedirectToAction(nameof(Details), new { id = dto.OrderId });
+        }
+
+        [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = PurchaseInventoryPermissions.PostingManage)]
+        public Task<IActionResult> SendUpfrontBill(int id) => Act(id, () => _payments.SendUpfrontBillAsync(id), "Bill sent to Accounting.");
+
+        [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = PurchaseInventoryPermissions.InvoiceManage)]
+        public Task<IActionResult> CancelUpfrontBill(int id) => Act(id, () => _payments.CancelUpfrontBillAsync(id), "The bill for the whole order was taken back.");
+
+        [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = PurchaseInventoryPermissions.PostingManage)]
+        public async Task<IActionResult> Settle(int id)
+        {
+            try
+            {
+                var matched = await _payments.SettleAsync(id);
+                TempData[matched > 0 ? "Success" : "Error"] = matched > 0 ? $"{matched:N2} of the advance matched to the bills."
+                    : "Nothing to match: a payment and a bill must both be posted in Accounting, with money left on each.";
+            }
+            catch (PiDomainException ex) { TempData["Error"] = ex.Message; }
+            return RedirectToAction(nameof(Details), new { id });
         }
 
         [HttpGet]

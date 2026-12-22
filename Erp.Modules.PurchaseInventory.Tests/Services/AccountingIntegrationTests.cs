@@ -12,7 +12,7 @@ namespace Erp.Modules.PurchaseInventory.Tests.Services
     public class AccountingIntegrationTests : ServiceTestBase
     {
         private const string Grni = "GRNI", Variance = "PPV";
-        private readonly string _inventory, _expense, _consumption, _adjustment;
+        private readonly string _inventory, _expense, _consumption, _adjustment, _prepaid;
         private readonly int _vatId;
 
         public AccountingIntegrationTests()
@@ -42,6 +42,7 @@ namespace Erp.Modules.PurchaseInventory.Tests.Services
             _expense = Named("Miscellaneous Expenses").Code;
             _consumption = Named("Cost of Goods Sold").Code;
             _adjustment = Named("Office Supplies").Code;
+            _prepaid = Named("Advances and Prepayments").Code;
         }
 
         private IPurchaseAccountingGateway Gateway()
@@ -476,6 +477,158 @@ namespace Erp.Modules.PurchaseInventory.Tests.Services
             Assert.Contains(lines, l => l.Code == _expense && l.CostCenter == "P1" && l.Debit == 30m);       // not stocked: a project cost at once
             Assert.All(lines.Where(l => l.Code == _inventory), l => Assert.Null(l.CostCenter));
             Assert.All(lines.Where(l => l.Code == CashCode()), l => Assert.Null(l.CostCenter));
+        }
+
+        // ================================================================ paid in full, delivered in installments
+
+        private OrderPaymentService Payments(string who = "clerk", params string[] denied)
+        {
+            var uow = Uow();
+            var accountant = new Accountant();
+            return new(uow, As(who, denied), Gateway(), new A.Services.SupplierPartyService(uow, accountant, new A.Services.AuditService(uow, accountant)));
+        }
+
+        /// <summary>A fiscal year around today, so Accounting can post.</summary>
+        private void OpenFiscalYear()
+        {
+            using var db = Db();
+            db.Add(A.Entities.FiscalYear.Create(null, "FY", new DateTime(Today.Year, Today.Month, 1).AddMonths(-3)));
+            db.SaveChanges();
+        }
+
+        /// <summary>Submits, approves and posts every draft voucher in Accounting.</summary>
+        private async Task PostDraftsInAccountingAsync()
+        {
+            var uow = Uow();
+            var user = new Accountant();
+            var vouchers = new A.Services.VoucherService(uow, user, new A.Services.AuditService(uow, user), new A.Services.BangladeshTaxPolicy(), new NoEvents());
+            foreach (var id in Vouchers().Where(v => v.Status == A.Enums.VoucherStatus.Draft).Select(v => v.Id).OrderBy(id => id).ToList())
+            {
+                await vouchers.SubmitAsync(id);
+                await vouchers.ApproveAsync(id, null);
+                await vouchers.PostAsync(id);
+            }
+        }
+
+        private async Task<int> PaidAsync(int order, decimal amount)
+        {
+            var id = await Payments().RecordPaymentAsync(new OrderPaymentEditDto { OrderId = order, PaymentDate = Today, Amount = amount, CashAccountCode = CashCode(), Reference = "CHQ-1" });
+            await Payments().SendPaymentAsync(id);
+            return id;
+        }
+
+        private async Task<int> BilledAsync(int order, string number)
+        {
+            var form = await Invoices().NewForOrderAsync(order);
+            form.SupplierInvoiceNo = number;
+            var id = await Invoices().SaveAsync(form);
+            await Invoices("boss").ApproveAsync(id, null);
+            await Invoices().SendAsync(id);
+            return id;
+        }
+
+        [Fact]
+        public async Task Paid_in_full_and_billed_per_delivery_the_advance_is_matched_to_each_bill()
+        {
+            OpenFiscalYear();
+            await Posting().SaveSettingsAsync(Settings());
+            var order = await ApprovedOrderAsync();   // 10 x 5 + 1 service x 100 = 150
+            var payment = await PaidAsync(order, 150);
+            await Refused(() => Purchasing().CancelOrderAsync(order, "changed our mind"), "Money was paid");
+
+            var money = (await Payments().GetAsync(order))!;
+            Assert.Equal((150m, 0m, 150m, 150m), (money.Paid, money.Billed, money.AdvanceLeft, money.StillToReceive));
+            Assert.Equal("Draft", Assert.Single(money.Payments).VoucherStatus);
+            Assert.Equal(A.Enums.VoucherType.Payment, Vouchers().Single(v => v.Id == money.Payments[0].VoucherId).VoucherType);
+
+            // First delivery: 4 of the goods, billed at once.
+            await PostedReceiptAsync(order, 4);
+            await BilledAsync(order, "B-1");
+            await Refused(() => Payments().BillUpfrontAsync(new UpfrontBillEditDto { OrderId = order, BillNo = "ALL-1" }), "bill each receipt");
+            Assert.Equal(0m, await Payments().SettleAsync(order));   // nothing posted in Accounting yet
+            await PostDraftsInAccountingAsync();
+            Assert.Equal(20m, await Payments().SettleAsync(order));
+            Assert.Equal(0m, await Payments().SettleAsync(order));   // already matched
+
+            money = (await Payments().GetAsync(order))!;
+            Assert.Equal((130m, 0m), (money.Payments[0].Unmatched, money.Bills[0].Outstanding));
+            Assert.Equal((20m, 130m, 130m), (money.ReceivedValue, money.StillToReceive, money.AdvanceLeft));
+            Assert.False(money.CanSettle);
+
+            // The rest comes later, as needed.
+            await PostedReceiptAsync(order, 6, withService: true);
+            await BilledAsync(order, "B-2");
+            await PostDraftsInAccountingAsync();
+            Assert.True((await Payments().GetAsync(order))!.CanSettle);
+            Assert.Equal(130m, await Payments().SettleAsync(order));
+
+            money = (await Payments().GetAsync(order))!;
+            Assert.Equal((0m, 0m, 0m), (money.Payments[0].Unmatched, money.StillToReceive, money.AdvanceLeft));
+            Assert.All(money.Bills, b => Assert.Equal(0m, b.Outstanding));
+            await Refused(() => Payments().CancelPaymentAsync(payment, "wrong"), "Accounting holds a voucher");
+        }
+
+        [Fact]
+        public async Task Billed_upfront_deliveries_clear_goods_paid_for_and_need_no_invoice()
+        {
+            OpenFiscalYear();
+            await Posting().SaveSettingsAsync(Settings());
+            var order = await ApprovedOrderAsync();
+            await Payments().BillUpfrontAsync(new UpfrontBillEditDto { OrderId = order, BillNo = "ALL-1", BillDate = Today });
+            await Refused(() => Payments().SendUpfrontBillAsync(order), "goods-paid-for-not-received");
+            var settings = Settings();
+            settings.PrepaidGoodsAccount = _prepaid;
+            await Posting().SaveSettingsAsync(settings);
+            await Payments().SendUpfrontBillAsync(order);
+            await Payments().SendUpfrontBillAsync(order);   // once only
+            await PaidAsync(order, 150);
+            await PostDraftsInAccountingAsync();
+            Assert.Equal(150m, Net(_prepaid));
+            Assert.Equal(150m, await Payments().SettleAsync(order));
+
+            var money = (await Payments().GetAsync(order))!;
+            Assert.True(money.IsBilledUpfront);
+            Assert.Equal((150m, 150m, 0m, 0m), (money.Billed, money.Paid, money.AdvanceLeft, money.Payments[0].Unmatched));
+            Assert.Equal(0m, Assert.Single(money.Bills).Outstanding);
+
+            // Deliveries in installments: no invoice per delivery, each clears goods paid for, not received.
+            await PostedReceiptAsync(order, 4);
+            await Refused(() => Invoices().NewForOrderAsync(order), "billed in full");
+            await Refused(() => Payments().CancelUpfrontBillAsync(order), "already received");
+            await PostedReceiptAsync(order, 6, withService: true);
+            Assert.Equal(2, await Posting().SendAllAsync());
+            Assert.Contains((await Posting().ListAsync(false)), r => r.Description == "Goods received (paid in advance)");
+            await PostDraftsInAccountingAsync();
+
+            Assert.Equal(0m, Net(_prepaid));      // 150 billed, 20 + 130 received
+            Assert.Equal(0m, Net(Grni));
+            Assert.Equal(50m, Net(_inventory));
+            Assert.Equal(PurchaseOrderStatus.Received, (await Purchasing().GetOrderAsync(order))!.Status);
+        }
+
+        [Fact]
+        public async Task Payments_and_upfront_bills_can_be_taken_back_until_Accounting_has_them()
+        {
+            await Posting().SaveSettingsAsync(Settings());
+            var order = await ApprovedOrderAsync();
+            var payment = await Payments().RecordPaymentAsync(new OrderPaymentEditDto { OrderId = order, PaymentDate = Today, Amount = 50, CashAccountCode = CashCode() });
+            await Refused(() => Payments().RecordPaymentAsync(new OrderPaymentEditDto { OrderId = order, PaymentDate = Today, Amount = 50, CashAccountCode = _inventory }),
+                "not an active cash or bank account");
+            await Refused(() => Payments("clerk2", Security.PurchaseInventoryPermissions.InvoiceManage).CancelPaymentAsync(payment, "typo"), "permission");
+            await Payments().CancelPaymentAsync(payment, "typo in the amount");
+            Assert.Equal(0m, (await Payments().GetAsync(order))!.Paid);
+            await Purchasing().CancelOrderAsync(order, "not needed");   // nothing paid any more
+
+            var next = await ApprovedOrderAsync();
+            await Payments().BillUpfrontAsync(new UpfrontBillEditDto { OrderId = next, BillNo = "ALL-2", BillDate = Today });
+            await Refused(() => Payments().BillUpfrontAsync(new UpfrontBillEditDto { OrderId = next, BillNo = "ALL-3", BillDate = Today }), "already billed");
+            await Refused(() => Purchasing().CancelOrderAsync(next, "not needed"), "billed in full");
+            await Payments().CancelUpfrontBillAsync(next);
+            Assert.True((await Payments().GetAsync(next))!.CanBillUpfront);
+
+            await PostedReceiptAsync(next, 2);
+            Assert.False((await Payments().GetAsync(next))!.CanBillUpfront);
+            await Refused(() => Payments().BillUpfrontAsync(new UpfrontBillEditDto { OrderId = next, BillNo = "ALL-4", BillDate = Today }), "already received");
         }
 
         private class Accountant : A.Services.IAccountingUserContext

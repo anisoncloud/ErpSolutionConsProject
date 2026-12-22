@@ -11,7 +11,8 @@
         ("NonStockAccount", Model.NonStockAccount, "Services and non-stock items", "Expense for received items that are not kept in stock."),
         ("ConsumptionAccount", Model.ConsumptionAccount, "Stock consumption", "Expense for goods issued from stock."),
         ("AdjustmentAccount", Model.AdjustmentAccount, "Stock adjustments", "Gains and losses found when counting."),
-        ("PriceVarianceAccount", Model.PriceVarianceAccount, "Purchase price differences", "Difference between the billed and the order price.")
+        ("PriceVarianceAccount", Model.PriceVarianceAccount, "Purchase price differences", "Difference between the billed and the order price."),
+        ("PrepaidGoodsAccount", Model.PrepaidGoodsAccount ?? "", "Goods paid for, not received (optional)", "An asset such as \"Advances and Prepayments\": a supplier's bill for a whole order entered before delivery goes here, and each delivery of that order clears it. Needed only for orders billed in full in advance.")
     };
 }
 <div class="page-header"><span class="page-icon"><i class="bi bi-gear"></i></span><div><h1 class="page-title">Posting accounts</h1></div></div>

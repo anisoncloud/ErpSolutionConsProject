@@ -34,6 +34,9 @@ namespace Erp.Modules.PurchaseInventory.Enums
     /// <summary>Approved invoices can be sent to Accounting.</summary>
     public enum SupplierInvoiceStatus { Draft = 1, Approved = 2, Cancelled = 3 }
 
+    /// <summary>A payment to a supplier against an order: recorded (and sent to Accounting), or cancelled.</summary>
+    public enum SupplierPaymentStatus { Recorded = 1, Cancelled = 2 }
+
     /// <summary>Approving a submitted adjustment posts it.</summary>
     public enum StockAdjustmentStatus { Draft = 1, Submitted = 2, Posted = 3, Cancelled = 4 }
 

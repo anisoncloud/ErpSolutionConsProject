@@ -24,17 +24,23 @@ namespace Erp.Modules.PurchaseInventory.Services
                 .Select(e => new SystemVoucherLine(e.Account, Math.Max(e.Amount, 0), Math.Max(-e.Amount, 0), null, string.IsNullOrWhiteSpace(e.CostCenter) ? null : e.CostCenter))
                 .ToList();
 
-        public static List<SystemVoucherLine> Receipt(PostingSettings s, decimal stockValue, decimal nonStockValue, string? costCenter = null) =>
-            CostLines((s.InventoryAccount, stockValue, null), (s.NonStockAccount, nonStockValue, costCenter), (s.GrniAccount, -(stockValue + nonStockValue), null));
+        /// <param name="creditAccount">What the receipt clears: received-not-invoiced (the default), or goods paid for, not received
+        /// for an order billed in full before delivery.</param>
+        public static List<SystemVoucherLine> Receipt(PostingSettings s, decimal stockValue, decimal nonStockValue, string? costCenter = null, string? creditAccount = null) =>
+            CostLines((s.InventoryAccount, stockValue, null), (s.NonStockAccount, nonStockValue, costCenter), (creditAccount ?? s.GrniAccount, -(stockValue + nonStockValue), null));
 
         /// <summary>
         /// Undoes a receipt. Stock may leave at another value than it came in at (see StockBalance.TakeBack); that difference
-        /// goes to the variance account so that received-not-invoiced is cleared exactly.
+        /// goes to the variance account so that received-not-invoiced (or goods paid for, not received) is cleared exactly.
         /// </summary>
         public static List<SystemVoucherLine> ReceiptReversal(PostingSettings s, decimal receivedStockValue, decimal removedStockValue, decimal nonStockValue,
-            string? costCenter = null) =>
-            CostLines((s.GrniAccount, receivedStockValue + nonStockValue, null), (s.InventoryAccount, -removedStockValue, null),
+            string? costCenter = null, string? creditAccount = null) =>
+            CostLines((creditAccount ?? s.GrniAccount, receivedStockValue + nonStockValue, null), (s.InventoryAccount, -removedStockValue, null),
                 (s.NonStockAccount, -nonStockValue, costCenter), (s.PriceVarianceAccount, removedStockValue - receivedStockValue, null));
+
+        /// <summary>A bill for a whole order before delivery: Dr goods paid for, not received; Accounting credits the supplier.</summary>
+        public static List<PurchaseVoucherLine> UpfrontBill(PostingSettings s, decimal orderTotal) =>
+            new() { new PurchaseVoucherLine(s.ReceiptCreditAccount(billedUpfront: true), orderTotal, "Goods paid for, to be delivered") };
 
         /// <param name="value">Positive for an issue, negative for its reversal.</param>
         public static List<SystemVoucherLine> Issue(PostingSettings s, decimal value, string? costCenter = null) =>

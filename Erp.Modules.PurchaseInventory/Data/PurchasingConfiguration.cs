@@ -50,10 +50,13 @@ namespace Erp.Modules.PurchaseInventory.Data
             b.Property(x => x.RejectionReason).HasMaxLength(300);
             b.Property(x => x.CancelReason).HasMaxLength(300);
             b.Property(x => x.CloseReason).HasMaxLength(300);
+            b.Property(x => x.UpfrontBillNo).HasMaxLength(50);
+            b.Property(x => x.UpfrontBilledBy).HasMaxLength(256);
             b.Property(x => x.Status).HasConversion<int>();
             b.Property(x => x.RowVersion).IsRowVersion();
             b.Ignore(x => x.Total);
             b.Ignore(x => x.IsOpenForReceiving);
+            b.Ignore(x => x.IsBilledUpfront);
             b.HasIndex(x => x.Number).IsUnique();
             b.HasIndex(x => x.Status);
             b.HasIndex(x => x.SupplierId);

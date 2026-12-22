@@ -16,6 +16,11 @@ namespace Erp.Modules.PurchaseInventory.Entities
         public string PriceVarianceAccount { get; set; } = string.Empty;
         /// <summary>How far an invoice price may differ from the order price, in percent, and still match.</summary>
         public decimal PriceTolerancePercent { get; set; }
+        /// <summary>
+        /// Goods paid for, not received (an asset such as "Advances and Prepayments"): debited by a bill for a whole order entered
+        /// before delivery, credited by that order's receipts. Needed only for orders billed in full in advance.
+        /// </summary>
+        public string? PrepaidGoodsAccount { get; set; }
 
         public void Validate()
         {
@@ -27,6 +32,66 @@ namespace Erp.Modules.PurchaseInventory.Entities
             if (new[] { NonStockAccount, ConsumptionAccount, AdjustmentAccount, PriceVarianceAccount }.Contains(InventoryAccount, StringComparer.OrdinalIgnoreCase))
                 throw new PiDomainException("The inventory account cannot also be used for expenses or differences.");
             if (PriceTolerancePercent is < 0 or > 100) throw new PiDomainException("The price tolerance must be between 0 and 100 percent.");
+            if (!string.IsNullOrWhiteSpace(PrepaidGoodsAccount) && all.Contains(PrepaidGoodsAccount.Trim(), StringComparer.OrdinalIgnoreCase))
+                throw new PiDomainException("The goods-paid-for-not-received account must be an account of its own.");
+        }
+
+        /// <summary>The account a receipt of this order credits: prepaid goods for an order billed in full, else received-not-invoiced.</summary>
+        public string ReceiptCreditAccount(bool billedUpfront) =>
+            !billedUpfront ? GrniAccount
+            : string.IsNullOrWhiteSpace(PrepaidGoodsAccount) ? throw new PiDomainException("Choose the goods-paid-for-not-received account in the posting accounts first.")
+            : PrepaidGoodsAccount.Trim();
+    }
+
+    /// <summary>
+    /// Money paid to a supplier against a purchase order, usually in advance (paid in full, goods delivered as needed). Sent to
+    /// Accounting as a payment: the supplier's advance until it is matched to the order's bills. Recorded, or cancelled while
+    /// Accounting holds no live voucher for it.
+    /// </summary>
+    public class SupplierPayment : BaseEntity
+    {
+        private SupplierPayment() { }
+
+        public string Number { get; private set; } = string.Empty;
+        public int OrderId { get; private set; }
+        public int SupplierId { get; private set; }
+        public DateTime PaymentDate { get; private set; }
+        public decimal Amount { get; private set; }
+        public string CashAccountCode { get; private set; } = string.Empty;
+        public string? Reference { get; private set; }
+        public string? Notes { get; private set; }
+        public SupplierPaymentStatus Status { get; private set; } = SupplierPaymentStatus.Recorded;
+        public string? CancelReason { get; private set; }
+        public byte[] RowVersion { get; private set; } = Array.Empty<byte>();
+
+        public static SupplierPayment Create(string number, int orderId, int supplierId, DateTime date, decimal amount, string cashAccountCode,
+            string? reference, string? notes, DateTime today, string? by)
+        {
+            if (string.IsNullOrWhiteSpace(number)) throw new PiDomainException("The payment number is required.");
+            if (orderId <= 0 || supplierId <= 0) throw new PiDomainException("A payment needs a purchase order.");
+            if (date.Date > today.Date) throw new PiDomainException("The payment date cannot be in the future.");
+            if (amount <= 0) throw new PiDomainException("The amount must be greater than zero.");
+            var cash = (cashAccountCode ?? "").Trim();
+            if (cash.Length is 0 or > 30) throw new PiDomainException("Choose the cash or bank account paid from.");
+            if (reference?.Trim().Length > 50) throw new PiDomainException("The reference can be up to 50 characters.");
+            if (notes?.Trim().Length > 300) throw new PiDomainException("The notes can be up to 300 characters.");
+            return new SupplierPayment
+            {
+                Number = number, OrderId = orderId, SupplierId = supplierId, PaymentDate = date.Date,
+                Amount = Math.Round(amount, 2, MidpointRounding.AwayFromZero), CashAccountCode = cash,
+                Reference = string.IsNullOrWhiteSpace(reference) ? null : reference.Trim(), Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim(),
+                CreatedBy = by
+            };
+        }
+
+        /// <summary>The caller must first make sure Accounting holds no live voucher for it.</summary>
+        public void Cancel(string reason, string? by)
+        {
+            if (Status == SupplierPaymentStatus.Cancelled) throw new PiDomainException("The payment is already cancelled.");
+            CancelReason = Rules.Reason(reason, "cancel the payment");
+            Status = SupplierPaymentStatus.Cancelled;
+            UpdatedBy = by;
+            UpdatedAt = DateTime.UtcNow;
         }
     }
 

@@ -44,7 +44,7 @@ namespace Erp.Modules.PurchaseInventory.Services
             _supplierParties = supplierParties;
         }
 
-        private static string Key(int id) => $"SI:{id}";
+        internal static string Key(int id) => $"SI:{id}";
         private static string DifferenceKey(int id) => $"SI-DIFF:{id}";
 
         private void Require(string permission)
@@ -79,6 +79,15 @@ namespace Erp.Modules.PurchaseInventory.Services
                 .SelectMany(i => i.Lines).Where(l => ids.Contains(l.ReceiptLineId))
                 .Select(l => new { l.ReceiptLineId, l.Quantity }).ToListAsync();
             return rows.GroupBy(r => r.ReceiptLineId).ToDictionary(g => g.Key, g => g.Sum(r => r.Quantity));
+        }
+
+        private static PiDomainException BilledUpfront(string order) =>
+            new($"{order} was billed in full before delivery; its receipts need no invoice.");
+
+        private async Task RequireNotBilledUpfrontAsync(int orderId)
+        {
+            var order = await _uow.PurchaseOrders.Query().AsNoTracking().Where(o => o.Id == orderId).Select(o => new { o.Number, o.UpfrontBillNo }).FirstOrDefaultAsync();
+            if (order?.UpfrontBillNo != null) throw BilledUpfront(order.Number);
         }
 
         private async Task<List<GoodsReceipt>> PostedReceiptsAsync(int orderId) =>
@@ -158,6 +167,7 @@ namespace Erp.Modules.PurchaseInventory.Services
         public async Task<InvoiceEditDto> NewForOrderAsync(int orderId)
         {
             var dto = new InvoiceEditDto { OrderId = orderId };
+            await RequireNotBilledUpfrontAsync(orderId);
             var receipts = await PostedReceiptsAsync(orderId);
             var all = receipts.SelectMany(r => r.Lines).Where(l => l.AcceptedQuantity > 0).ToList();
             var invoiced = await InvoicedAsync(all.Select(l => l.Id).ToList(), 0);
@@ -253,6 +263,7 @@ namespace Erp.Modules.PurchaseInventory.Services
                 var orderId = invoice?.OrderId ?? dto.OrderId;
                 var order = await _uow.PurchaseOrders.Query().AsNoTracking().FirstOrDefaultAsync(o => o.Id == orderId && !o.IsDeleted)
                             ?? throw new PiDomainException("The purchase order was not found.");
+                if (order.IsBilledUpfront) throw BilledUpfront(order.Number);
                 if (invoice is null)
                 {
                     var number = await DocumentNumbers.NextAsync(_uow, "SI", "SI", today, by);

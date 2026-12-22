@@ -113,6 +113,7 @@ builder.Services.AddScoped<Erp.Modules.PurchaseInventory.Services.IStockDocument
 builder.Services.AddScoped<Erp.Modules.PurchaseInventory.Services.IStockReportService, Erp.Modules.PurchaseInventory.Services.StockReportService>();
 builder.Services.AddScoped<Erp.Core.Contracts.Accounting.IPurchaseAccountingGateway, Erp.Modules.Accounting.Services.PurchaseAccountingGateway>();
 builder.Services.AddScoped<Erp.Modules.PurchaseInventory.Services.ISupplierInvoiceService, Erp.Modules.PurchaseInventory.Services.SupplierInvoiceService>();
+builder.Services.AddScoped<Erp.Modules.PurchaseInventory.Services.IOrderPaymentService, Erp.Modules.PurchaseInventory.Services.OrderPaymentService>();
 builder.Services.AddScoped<Erp.Modules.PurchaseInventory.Services.IAccountingPostingService, Erp.Modules.PurchaseInventory.Services.AccountingPostingService>();
 // Direct purchases (site buying, cash purchases); projects come from Construction through IProjectLookup.
 builder.Services.AddScoped<Erp.Modules.PurchaseInventory.Services.IDirectPurchaseService, Erp.Modules.PurchaseInventory.Services.DirectPurchaseService>();

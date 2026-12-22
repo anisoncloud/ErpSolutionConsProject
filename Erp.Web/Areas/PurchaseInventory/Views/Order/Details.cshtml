@@ -11,6 +11,7 @@
     var canSeeReceipts = (await Auth.AuthorizeAsync(User, PurchaseInventoryPermissions.ReceiptView)).Succeeded;
     var canInvoice = (await Auth.AuthorizeAsync(User, PurchaseInventoryPermissions.InvoiceManage)).Succeeded;
     var s = Model.Status;
+    var money = ViewBag.Money as Erp.Modules.PurchaseInventory.DTOs.OrderMoneyDto;
 }
 <div class="d-flex align-items-center mb-2 doc-head">
     <h5 class="mb-0">@Model.Number <span class="badge text-bg-secondary">@s</span> @if (Model.IsOverdue) { <span class="badge text-bg-danger">overdue</span> }</h5>
@@ -33,7 +34,7 @@
         {
             <a class="btn btn-success btn-sm" asp-controller="Receipt" asp-action="Create" asp-route-orderId="@Model.Id"><i class="bi bi-box-arrow-in-down"></i> Receive goods</a>
         }
-        @if (canInvoice && Model.Receipts.Any(r => r.Status == GoodsReceiptStatus.Posted))
+        @if (canInvoice && Model.Receipts.Any(r => r.Status == GoodsReceiptStatus.Posted) && money?.IsBilledUpfront != true)
         {
             <a class="btn btn-outline-success btn-sm" asp-controller="Invoice" asp-action="Create" asp-route-orderId="@Model.Id"><i class="bi bi-receipt"></i> Enter supplier invoice</a>
         }
@@ -94,6 +95,11 @@
             </li>
         }
     </ul>
+}
+
+@if (money is not null && s is not (PurchaseOrderStatus.Draft or PurchaseOrderStatus.Submitted))
+{
+    <partial name="_Money" model="money" />
 }
 
 @if (canApprove && s == PurchaseOrderStatus.Submitted)
