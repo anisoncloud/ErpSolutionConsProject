@@ -85,6 +85,7 @@
                     <tr class="fw-semibold"><td>Total spent <span class="small text-muted fw-normal">(materials when bought)</span></td>
                         <td class="text-end"><a asp-controller="Report" asp-action="Spending" asp-route-projectId="@Model.Id">@cost.TotalSpent.ToString("N2")</a></td></tr>
                     <tr><td>Stocked materials bought</td><td class="text-end">@cost.MaterialsBought.ToString("N2")</td></tr>
+                    @if (cost.PaidAheadNow != 0) { <tr><td>Goods paid for, still to come</td><td class="text-end">@cost.PaidAheadNow.ToString("N2")</td></tr> }
                     <tr><td>Materials in the site store now</td><td class="text-end">@cost.MaterialsInStore.ToString("N2")</td></tr>
                     <tr><td>@(cost.OwedToContractors < 0 ? "Advance with contractors" : "Owed to contractors")</td><td class="text-end">@Math.Abs(cost.OwedToContractors).ToString("N2")</td></tr>
                 </tbody>

@@ -20,6 +20,24 @@ namespace Erp.Core.Contracts.Inventory
     public record MaterialBalanceRow(int ProductId, string ProductCode, string ProductName, string? Unit, decimal Opening, decimal Received,
         decimal Issued, decimal Other, decimal Closing, decimal ClosingValue);
 
+    /// <summary>A payment to the supplier on a purchase order.</summary>
+    public record OrderPaymentLine(DateTime Date, int PaymentId, string Number, decimal Amount, string? Reference);
+
+    /// <summary>
+    /// A purchase order for a project with money paid on it. <see cref="Paid"/> and <see cref="Received"/> (value of the posted
+    /// goods receipts, any store) are as of the filter's end. Paid ahead = paid − received when more was paid; what is received
+    /// is counted as material bought, so only the part paid ahead is added to the project's spending, and as goods arrive it moves
+    /// to materials bought. <see cref="AheadAtStart"/>: paid ahead the day before the filter's start (0 without a start).
+    /// </summary>
+    public record OrderPaidAheadRow(int OrderId, string Number, int ProjectId, string Supplier, DateTime OrderDate, string Status,
+        decimal OrderTotal, decimal Paid, decimal Received, decimal AheadAtStart, IReadOnlyList<OrderPaymentLine> Payments)
+    {
+        public decimal AheadAtEnd => Math.Max(0, Paid - Received);
+        /// <summary>What the period adds to spending for this order beyond the goods received in it.</summary>
+        public decimal AheadChange => AheadAtEnd - AheadAtStart;
+        public decimal StillToReceive => Math.Max(0, OrderTotal - Received);
+    }
+
     /// <summary>Purchase &amp; Inventory's figures for construction projects (implemented in Purchase &amp; Inventory).</summary>
     public interface IProjectMaterialReport
     {
@@ -29,5 +47,7 @@ namespace Erp.Core.Contracts.Inventory
         Task<IReadOnlyList<MaterialIssueLine>> IssueLinesAsync(ProjectMaterialFilter filter);
         /// <summary>Opening, received, issued, other and closing per product of one store, from its movement ledger.</summary>
         Task<IReadOnlyList<MaterialBalanceRow>> BalanceAsync(int warehouseId, DateTime from, DateTime to);
+        /// <summary>Purchase orders of the projects with a payment recorded up to the filter's end (cancelled payments left out).</summary>
+        Task<IReadOnlyList<OrderPaidAheadRow>> OrdersPaidAheadAsync(ProjectMaterialFilter filter);
     }
 }

@@ -219,6 +219,11 @@ namespace Erp.Modules.PurchaseInventory.Entities
         public DateTime? UpfrontBillDate { get; private set; }
         public int? UpfrontVatCodeId { get; private set; }
         public string? UpfrontBilledBy { get; private set; }
+        /// <summary>
+        /// The construction project the goods are for (soft link), so that money paid in advance counts as the project's spending
+        /// before the goods arrive. Receipts default to the project's site store.
+        /// </summary>
+        public int? ProjectId { get; private set; }
         public byte[] RowVersion { get; private set; } = Array.Empty<byte>();
         public IReadOnlyCollection<PurchaseOrderLine> Lines => _lines;
 
@@ -241,6 +246,16 @@ namespace Erp.Modules.PurchaseInventory.Entities
             UpfrontBillDate = billDate.Date;
             UpfrontVatCodeId = vatCodeId is > 0 ? vatCodeId : null;
             UpfrontBilledBy = by;
+            Touch(by);
+        }
+
+        /// <summary>Links the order to a construction project (or none). Not on a closed or cancelled order. The caller checks the project.</summary>
+        public void SetProject(int? projectId, string? by)
+        {
+            if (Status is PurchaseOrderStatus.Closed or PurchaseOrderStatus.Cancelled) throw new PiDomainException("A closed or cancelled order cannot change its project.");
+            var value = projectId is > 0 ? projectId : null;
+            if (value == ProjectId) return;
+            ProjectId = value;
             Touch(by);
         }
 

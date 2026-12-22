@@ -60,6 +60,7 @@ namespace Erp.Modules.PurchaseInventory.Data
             b.HasIndex(x => x.Number).IsUnique();
             b.HasIndex(x => x.Status);
             b.HasIndex(x => x.SupplierId);
+            b.HasIndex(x => x.ProjectId);
             b.HasOne<Supplier>().WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
             b.HasIndex(x => x.QuotationId);
             b.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.OrderId).OnDelete(DeleteBehavior.Cascade);

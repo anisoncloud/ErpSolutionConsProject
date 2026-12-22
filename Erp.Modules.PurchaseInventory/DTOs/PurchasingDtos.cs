@@ -96,6 +96,8 @@ namespace Erp.Modules.PurchaseInventory.DTOs
         public string? Notes { get; set; }
         public string? RejectionReason { get; set; }
         public int? RequisitionId { get; set; }
+        /// <summary>Optional construction project the goods are for.</summary>
+        public int? ProjectId { get; set; }
         public List<OrderLineEditDto> Lines { get; set; } = new();
     }
 
@@ -121,6 +123,8 @@ namespace Erp.Modules.PurchaseInventory.DTOs
         public int PaymentTermsDays { get; set; }
         public string? DeliveryAddress { get; set; }
         public string? Notes { get; set; }
+        public int? ProjectId { get; set; }
+        public string? ProjectLabel { get; set; }
         public decimal Total { get; set; }
         public bool IsOverdue { get; set; }
         public string? CreatedBy { get; set; }

@@ -132,6 +132,24 @@ namespace Erp.Modules.Construction.Tests
         }
 
         [Fact]
+        public async Task Spending_counts_an_order_paid_ahead_and_the_goods_still_to_come()
+        {
+            var before = (await Reports().SpendingAsync(_p1, null, null))!.Cost;
+            // Cement paid in full: 500,000 paid, 25,500 of it delivered so far (that receipt is already among the purchases).
+            _materials.PaidOrders.Add(new OrderPaidAheadRow(1, "PO-1", _p1, "Seven Traders", LastMonth, "PartiallyReceived", 500_000, 500_000, 25_500, 0,
+                new[] { new OrderPaymentLine(LastMonth, 1, "SP-1", 500_000, "CHQ-9") }));
+            _materials.PaidOrders.Add(new OrderPaidAheadRow(2, "PO-2", _p2, "Eight Supplies", Today, "Approved", 1_000, 1_000, 0, 0, Array.Empty<OrderPaymentLine>()));
+
+            var report = (await Reports().SpendingAsync(_p1, null, null))!;
+            var c = report.Cost;
+            Assert.Equal((474_500m, 474_500m), (c.MaterialsPaidAhead, c.PaidAheadNow));
+            Assert.Equal(before.TotalSpent + 474_500m, c.TotalSpent);   // paid in full: 25,500 bought + 474,500 still to come
+            var order = Assert.Single(report.PaidOrders);
+            Assert.Equal(("PO-1", 474_500m, 474_500m), (order.Number, order.StillToReceive, order.AheadAtEnd));
+            Assert.Equal(1_000m, (await Reports().ProjectCostAsync(_p2))!.MaterialsPaidAhead);
+        }
+
+        [Fact]
         public async Task Spending_counts_staff_advances_once_and_lists_every_payment()
         {
             var salary = new SalaryService(new UnitOfWork(Db()), As("site"));
@@ -244,6 +262,10 @@ namespace Erp.Modules.Construction.Tests
                 LastBalanceStore = warehouseId;
                 return Task.FromResult<IReadOnlyList<MaterialBalanceRow>>(new[] { new MaterialBalanceRow(1, "CEM", "Cement", "BAG", 0, 150, 40, 0, 110, InStore) });
             }
+
+            public readonly List<OrderPaidAheadRow> PaidOrders = new();
+            public Task<IReadOnlyList<OrderPaidAheadRow>> OrdersPaidAheadAsync(ProjectMaterialFilter f) => Task.FromResult<IReadOnlyList<OrderPaidAheadRow>>(
+                PaidOrders.Where(o => f.ProjectIds.Contains(o.ProjectId)).ToList());
         }
     }
 }

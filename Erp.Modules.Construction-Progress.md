@@ -67,6 +67,21 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 
 ## Change log (newest first)
 
+### 2026-12-23 (project spending counts purchase orders paid ahead)
+- Why: an order paid in full whose goods come in installments must show as spent when the money is paid, not only as the
+  goods arrive.
+- A purchase order can now be **for a project** (P&I, see its log). `IProjectMaterialReport.OrdersPaidAheadAsync` (Erp.Core
+  contract `OrderPaidAheadRow`, `OrderPaymentLine`) gives each project order with a payment: total, paid, received, paid ahead
+  (paid − received) at the period's end and start, and the payments in the period.
+- `ProjectCostDto.MaterialsPaidAhead` (paid ahead at the end − at the start, so the received part is not counted twice: it is
+  in materials bought) is part of `TotalSpent`; `PaidAheadNow` is what is paid for and still to come.
+  `ProjectSpendingReport.PaidOrders`. `ProjectReportService.CostsAsync/SpendingAsync`.
+- Screens: Project spending gets "Paid to suppliers, goods still to come" (per order) in the total, "Goods paid for, still to
+  come" in the side table, and a "Purchase orders paid for the project" table with every payment, linked to the order.
+  Project details shows "Goods paid for, still to come". Project cost (materials when used) and cost by month unchanged.
+- Tests: `Spending_counts_an_order_paid_ahead_and_the_goods_still_to_come` (52 Construction tests); P&I tests for the report
+  side. All suites pass. Migration `AddOrderProject` (P&I), applied to the local database. Screens not tried in a browser.
+
 ### 2026-12-23 (materials paid in full, delivered to the site as needed; in Purchase & Inventory)
 - A purchase order can now be paid in full before delivery and its goods received in installments into the project's site
   store (`SITE-<code>`), billed per delivery or once for the whole order. Each receipt into the site store counts for the project

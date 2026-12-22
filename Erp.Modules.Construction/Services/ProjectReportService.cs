@@ -111,12 +111,14 @@ namespace Erp.Modules.Construction.Services
 
             List<MaterialPurchaseLine> purchases = new();
             List<MaterialIssueLine> issues = new();
+            List<OrderPaidAheadRow> paidOrders = new();
             var inStore = new Dictionary<int, decimal>();
             if (_materials is not null)
             {
                 var filter = Filter(projects, from, to);
                 purchases = (await _materials.PurchaseLinesAsync(filter)).ToList();
                 issues = (await _materials.IssueLinesAsync(filter)).ToList();
+                paidOrders = (await _materials.OrdersPaidAheadAsync(filter)).ToList();
                 var asOf = to?.Date ?? DateTime.Today;   // the closing value counts every movement up to that day
                 foreach (var p in projects.Where(p => p.WarehouseId != null))
                     inStore[p.Id] = (await _materials.BalanceAsync(p.WarehouseId!.Value, asOf, asOf)).Sum(r => r.ClosingValue);
@@ -150,6 +152,8 @@ namespace Erp.Modules.Construction.Services
                     MaterialConsumed = issues.Where(i => i.ProjectId == p.Id).Sum(i => i.Value),
                     NotStocked = mine.Where(l => !l.IsStocked).Sum(l => l.Amount),
                     MaterialsBought = mine.Where(l => l.IsStocked).Sum(l => l.Amount),
+                    MaterialsPaidAhead = paidOrders.Where(o => o.ProjectId == p.Id).Sum(o => o.AheadChange),
+                    PaidAheadNow = paidOrders.Where(o => o.ProjectId == p.Id).Sum(o => o.AheadAtEnd),
                     MaterialsInStore = inStore.GetValueOrDefault(p.Id),
                     SiteExpenses = myExpenses.Sum(l => l.Amount),
                     ExpensesByHead = myExpenses.GroupBy(l => l.ExpenseHeadId)
@@ -214,6 +218,8 @@ namespace Erp.Modules.Construction.Services
             {
                 Cost = cost,
                 Materials = (await MaterialPurchasesAsync(projectId, from, to)).Summary,
+                PaidOrders = _materials is null ? new()
+                    : (await _materials.OrdersPaidAheadAsync(Filter(await ProjectsAsync(projectId), from, to))).ToList(),
                 ContractorBills = bills.GroupBy(b => workOrders[b.WorkOrderId])
                     .Select(g => new CostLine { Name = contractors.GetValueOrDefault(g.Key) ?? "?", Amount = g.Sum(b => b.Amount) })
                     .OrderByDescending(c => c.Amount).ToList(),

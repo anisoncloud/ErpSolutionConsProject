@@ -79,6 +79,44 @@ namespace Erp.Modules.PurchaseInventory.Services
             })).OrderBy(l => l.Date).ThenBy(l => l.Number).ToList();
         }
 
+        public async Task<IReadOnlyList<OrderPaidAheadRow>> OrdersPaidAheadAsync(ProjectMaterialFilter f)
+        {
+            var projects = f.ProjectIds.ToList();
+            var to = f.To?.Date ?? DateTime.MaxValue.Date;
+            var before = f.From?.Date.AddDays(-1);   // paid ahead at the start = as of the day before
+            var orders = await _uow.PurchaseOrders.Query().AsNoTracking().Include(o => o.Lines)
+                .Where(o => !o.IsDeleted && o.ProjectId != null && projects.Contains(o.ProjectId.Value)).ToListAsync();
+            var ids = orders.Select(o => o.Id).ToList();
+            var payments = await _uow.SupplierPayments.Query().AsNoTracking()
+                .Where(p => !p.IsDeleted && p.Status == SupplierPaymentStatus.Recorded && ids.Contains(p.OrderId) && p.PaymentDate <= to)
+                .OrderBy(p => p.PaymentDate).ThenBy(p => p.Id).ToListAsync();
+            if (payments.Count == 0) return Array.Empty<OrderPaidAheadRow>();
+            var paidIds = payments.Select(p => p.OrderId).Distinct().ToList();
+            var receipts = await _uow.GoodsReceipts.Query().AsNoTracking().Include(r => r.Lines)
+                .Where(r => !r.IsDeleted && r.Status == GoodsReceiptStatus.Posted && paidIds.Contains(r.OrderId) && r.ReceiptDate <= to)
+                .ToListAsync();
+            var received = receipts.SelectMany(r => r.Lines.Select(l => new
+            {
+                r.OrderId, r.ReceiptDate, Value = Math.Round(l.AcceptedQuantity * l.UnitCost, 2, MidpointRounding.AwayFromZero)
+            })).ToList();
+            var supplierIds = orders.Where(o => paidIds.Contains(o.Id)).Select(o => o.SupplierId).Distinct().ToList();
+            var suppliers = await _uow.Suppliers.Query().AsNoTracking().Where(s => supplierIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.Name);
+
+            static decimal Ahead(decimal paid, decimal got) => Math.Max(0, paid - got);
+            return orders.Where(o => paidIds.Contains(o.Id)).OrderBy(o => o.OrderDate).ThenBy(o => o.Number).Select(o =>
+            {
+                var mine = payments.Where(p => p.OrderId == o.Id).ToList();
+                var got = received.Where(r => r.OrderId == o.Id).ToList();
+                var atStart = before is DateTime b
+                    ? Ahead(mine.Where(p => p.PaymentDate <= b).Sum(p => p.Amount), got.Where(r => r.ReceiptDate <= b).Sum(r => r.Value))
+                    : 0m;
+                var inPeriod = mine.Where(p => f.From is null || p.PaymentDate >= f.From.Value.Date)
+                    .Select(p => new OrderPaymentLine(p.PaymentDate, p.Id, p.Number, p.Amount, p.Reference)).ToList();
+                return new OrderPaidAheadRow(o.Id, o.Number, o.ProjectId!.Value, suppliers.GetValueOrDefault(o.SupplierId) ?? $"Supplier #{o.SupplierId}",
+                    o.OrderDate, o.Status.ToString(), o.Total, mine.Sum(p => p.Amount), got.Sum(r => r.Value), atStart, inPeriod);
+            }).ToList();
+        }
+
         public async Task<IReadOnlyList<MaterialBalanceRow>> BalanceAsync(int warehouseId, DateTime from, DateTime to)
         {
             var start = from.Date;

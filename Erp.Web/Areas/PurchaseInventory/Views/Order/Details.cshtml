@@ -51,6 +51,28 @@
     <dt class="col-sm-3">Order date</dt><dd class="col-sm-9">@Model.OrderDate.ToString("dd MMM yyyy")</dd>
     <dt class="col-sm-3">Expected delivery</dt><dd class="col-sm-9">@Model.ExpectedDate.ToString("dd MMM yyyy")</dd>
     <dt class="col-sm-3">Payment terms</dt><dd class="col-sm-9">@Model.PaymentTermsDays days</dd>
+    @{
+        var projects = ViewBag.Projects as IReadOnlyList<Erp.Core.Contracts.Construction.ProjectLookupDto> ?? Array.Empty<Erp.Core.Contracts.Construction.ProjectLookupDto>();
+        var mayChangeProject = canManage && projects.Count > 0 && s is not (PurchaseOrderStatus.Closed or PurchaseOrderStatus.Cancelled);
+    }
+    @if (Model.ProjectId != null || mayChangeProject)
+    {
+        <dt class="col-sm-3">For project</dt>
+        <dd class="col-sm-9">
+            @(Model.ProjectLabel ?? "none")
+            @if (mayChangeProject)
+            {
+                <form method="post" asp-action="SetProject" asp-route-id="@Model.Id" class="d-inline-flex gap-1 ms-2 d-print-none align-middle">
+                    <select name="projectId" class="form-select form-select-sm" style="width:auto">
+                        <option value="">-- none --</option>
+                        @foreach (var p in projects) { <option value="@p.Id" selected="@(Model.ProjectId == p.Id)">@p.Code - @p.Name</option> }
+                    </select>
+                    <button class="btn btn-sm btn-outline-secondary">Change</button>
+                </form>
+            }
+            <div class="form-text">Money paid on the order counts in the project's spending; goods are received into its site store.</div>
+        </dd>
+    }
     @if (!string.IsNullOrEmpty(Model.DeliveryAddress)) { <dt class="col-sm-3">Deliver to</dt><dd class="col-sm-9">@Model.DeliveryAddress</dd> }
     @if (!string.IsNullOrEmpty(Model.Notes)) { <dt class="col-sm-3">Notes</dt><dd class="col-sm-9">@Model.Notes</dd> }
     <dt class="col-sm-3">Prepared by</dt><dd class="col-sm-9">@Model.CreatedBy</dd>

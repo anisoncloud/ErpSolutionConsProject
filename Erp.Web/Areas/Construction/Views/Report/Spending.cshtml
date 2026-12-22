@@ -48,6 +48,18 @@ else
                 </tbody>
 
                 <tbody>
+                    <tr class="table-light fw-semibold"><td colspan="2">Paid to suppliers, goods still to come
+                        <a class="small fw-normal ms-2 d-print-none" href="#paid-orders">every order</a></td>
+                        <td class="text-end">@c.MaterialsPaidAhead.ToString("N2")</td></tr>
+                    @foreach (var o in Model.PaidOrders.Where(o => o.AheadChange != 0))
+                    {
+                        <tr><td class="ps-4" colspan="2">@o.Number - @o.Supplier <span class="text-muted small">(paid @o.Paid.ToString("N2"), received @o.Received.ToString("N2"))</span></td>
+                            <td class="text-end">@o.AheadChange.ToString("N2")</td></tr>
+                    }
+                    @if (!Model.PaidOrders.Any(o => o.AheadChange != 0)) { <tr class="text-muted"><td class="ps-4" colspan="3">None.</td></tr> }
+                </tbody>
+
+                <tbody>
                     <tr class="table-light fw-semibold"><td colspan="2">Site expenses
                         <a class="small fw-normal ms-2 d-print-none" asp-controller="SiteExpense" asp-action="Index" asp-route-projectId="@c.ProjectId" asp-route-status="Posted" asp-route-from="@from?.ToString("yyyy-MM-dd")" asp-route-to="@to?.ToString("yyyy-MM-dd")">every expense</a></td>
                         <td class="text-end">@c.SiteExpenses.ToString("N2")</td></tr>
@@ -90,6 +102,7 @@ else
                         <tr><td colspan="2"><div class="progress" style="height:.5rem"><div class="progress-bar @(used > 100 ? "bg-danger" : "")" style="width:@(Math.Min(used, 100).ToString(System.Globalization.CultureInfo.InvariantCulture))%"></div></div></td></tr>
                     }
                     <tr><td>Materials still in the site store</td><td class="text-end">@c.MaterialsInStore.ToString("N2")</td></tr>
+                    @if (c.PaidAheadNow != 0) { <tr><td>Goods paid for, still to come</td><td class="text-end">@c.PaidAheadNow.ToString("N2")</td></tr> }
                     <tr><td>@(c.OwedToContractors < 0 ? "Advance with contractors" : "Owed to contractors")</td><td class="text-end">@Math.Abs(c.OwedToContractors).ToString("N2")</td></tr>
                     <tr class="text-muted"><td>Cost (materials counted when used)</td><td class="text-end">@c.Total.ToString("N2")</td></tr>
                     <tr class="text-muted"><td>Salary cost (salary − other cuts)</td><td class="text-end">@c.Salaries.ToString("N2")</td></tr>
@@ -97,11 +110,51 @@ else
             </table>
             <p class="small text-muted">
                 Spent counts materials when they are bought; <a asp-action="Index">project cost</a> counts them when they are used.
+                A purchase order for the project paid ahead counts when it is paid: the part not received yet is under
+                "Paid to suppliers, goods still to come", and moves to materials bought as the goods arrive, so it is counted once.
                 Staff count as paid: an advance when it is given, and a salary net of its advance cut, so an advance is not counted twice.
                 A bill entered directly in Accounting is not included: enter site costs under Construction &gt; Site expenses.
             </p>
         </div>
     </div>
+
+    <h3 class="h6 mt-4" id="paid-orders">Purchase orders paid for the project</h3>
+    @if (Model.PaidOrders.Count == 0) { <p class="text-muted">No purchase order for this project has a payment.</p> }
+    else
+    {
+        <table class="table table-sm align-middle" style="max-width:80rem">
+            <thead><tr><th>Order</th><th>Supplier</th><th>Status</th><th class="text-end">Order total</th><th class="text-end">Paid</th><th class="text-end">Received</th><th class="text-end">Still to receive</th><th class="text-end">Paid, still to come</th></tr></thead>
+            <tbody>
+            @foreach (var o in Model.PaidOrders)
+            {
+                <tr class="table-light">
+                    <td class="text-nowrap"><a asp-area="PurchaseInventory" asp-controller="Order" asp-action="Details" asp-route-id="@o.OrderId">@o.Number</a> <span class="text-muted small">@o.OrderDate.ToString("dd MMM yyyy")</span></td>
+                    <td>@o.Supplier</td>
+                    <td>@o.Status</td>
+                    <td class="text-end">@o.OrderTotal.ToString("N2")</td>
+                    <td class="text-end">@o.Paid.ToString("N2")</td>
+                    <td class="text-end">@o.Received.ToString("N2")</td>
+                    <td class="text-end">@o.StillToReceive.ToString("N2")</td>
+                    <td class="text-end fw-semibold">@o.AheadAtEnd.ToString("N2")</td>
+                </tr>
+                @foreach (var p in o.Payments)
+                {
+                    <tr class="small"><td class="ps-4 text-nowrap">@p.Date.ToString("dd MMM yyyy")</td><td colspan="3">Payment @p.Number @(p.Reference is null ? "" : "(" + p.Reference + ")")</td>
+                        <td class="text-end">@p.Amount.ToString("N2")</td><td colspan="3"></td></tr>
+                }
+            }
+            </tbody>
+            <tfoot><tr class="fw-semibold">
+                <td colspan="3">Total</td>
+                <td class="text-end">@Model.PaidOrders.Sum(o => o.OrderTotal).ToString("N2")</td>
+                <td class="text-end">@Model.PaidOrders.Sum(o => o.Paid).ToString("N2")</td>
+                <td class="text-end">@Model.PaidOrders.Sum(o => o.Received).ToString("N2")</td>
+                <td class="text-end">@Model.PaidOrders.Sum(o => o.StillToReceive).ToString("N2")</td>
+                <td class="text-end">@Model.PaidOrders.Sum(o => o.AheadAtEnd).ToString("N2")</td>
+            </tr></tfoot>
+        </table>
+        <p class="small text-muted">Paid and received are up to the end of the period; the payment lines are those made in the period. Received goods are in "Materials bought".</p>
+    }
 
     <h3 class="h6 mt-4" id="staff">Staff: total per person</h3>
     @if (Model.Staff.Count == 0) { <p class="text-muted">No salary or advance paid in this period.</p> }

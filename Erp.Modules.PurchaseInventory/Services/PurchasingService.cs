@@ -36,6 +36,10 @@ namespace Erp.Modules.PurchaseInventory.Services
         Task MarkOrderSentAsync(int id);
         Task CancelOrderAsync(int id, string reason);
         Task CloseOrderAsync(int id, string reason);
+        /// <summary>Links an order (draft to received) to a construction project, or to none.</summary>
+        Task SetOrderProjectAsync(int id, int? projectId);
+        /// <summary>Open projects for the order's project box (empty without Construction).</summary>
+        Task<IReadOnlyList<Erp.Core.Contracts.Construction.ProjectLookupDto>> ListProjectsAsync();
     }
 
     public class PurchasingService : IPurchasingService
@@ -45,11 +49,15 @@ namespace Erp.Modules.PurchaseInventory.Services
         private readonly SupplierLookup _suppliers;
 
         private readonly ISupplierPartyService? _supplierParties;
+        private readonly Erp.Core.Contracts.Construction.IProjectLookup? _projects;
 
         /// <param name="supplierParties">Accounting's side: approving an order makes its supplier an Accounting supplier. Optional.</param>
-        public PurchasingService(IPurchaseInventoryUnitOfWork uow, IPurchaseInventoryUserContext user, ISupplierPartyService? supplierParties = null)
+        /// <param name="projects">Construction's projects, for the order's project. Without it orders have no project.</param>
+        public PurchasingService(IPurchaseInventoryUnitOfWork uow, IPurchaseInventoryUserContext user, ISupplierPartyService? supplierParties = null,
+            Erp.Core.Contracts.Construction.IProjectLookup? projects = null)
         {
             _supplierParties = supplierParties;
+            _projects = projects;
             _uow = uow;
             _user = user;
             _suppliers = new SupplierLookup(uow);
@@ -265,9 +273,11 @@ namespace Erp.Modules.PurchaseInventory.Services
             string? rfqNumber = o.RfqId is int rfqId ? await _uow.Rfqs.Query().AsNoTracking().Where(r => r.Id == rfqId).Select(r => r.Number).FirstOrDefaultAsync() : null;
             var sup = names.GetValueOrDefault(o.SupplierId);
             var receipts = await _uow.GoodsReceipts.Query().AsNoTracking().Where(r => r.OrderId == id && !r.IsDeleted).OrderBy(r => r.Id).ToListAsync();
+            var project = o.ProjectId is int pid && _projects is not null ? await _projects.GetAsync(pid) : null;
             return new OrderDetailsDto
             {
                 Id = o.Id, Number = o.Number, SupplierId = o.SupplierId, SupplierName = SupplierLabel(names, o.SupplierId),
+                ProjectId = o.ProjectId, ProjectLabel = o.ProjectId is null ? null : project is null ? $"Project #{o.ProjectId}" : $"{project.Code} - {project.Name}",
                 SupplierPhone = sup?.Phone, SupplierEmail = sup?.Email, Status = o.Status, OrderDate = o.OrderDate, ExpectedDate = o.ExpectedDate,
                 PaymentTermsDays = o.PaymentTermsDays, DeliveryAddress = o.DeliveryAddress, Notes = o.Notes, Total = o.Total, IsOverdue = o.IsOverdue(DateTime.Today),
                 CreatedBy = o.CreatedBy, ApprovedBy = o.ApprovedBy, ApprovedAt = o.ApprovedAt, SentAt = o.SentAt,
@@ -292,6 +302,7 @@ namespace Erp.Modules.PurchaseInventory.Services
             {
                 Id = o.Id, Number = o.Number, SupplierId = o.SupplierId, ExpectedDate = o.ExpectedDate, PaymentTermsDays = o.PaymentTermsDays,
                 DeliveryAddress = o.DeliveryAddress, Notes = o.Notes, RejectionReason = o.RejectionReason, RequisitionId = o.RequisitionId,
+                ProjectId = o.ProjectId,
                 Lines = o.Lines.OrderBy(l => l.Id).Select(l => new OrderLineEditDto
                     { ProductId = l.ProductId, Quantity = l.Quantity, UnitPrice = l.UnitPrice, RequisitionLineId = l.RequisitionLineId }).ToList()
             };
@@ -306,6 +317,9 @@ namespace Erp.Modules.PurchaseInventory.Services
             await CheckProductsAsync(lines.Select(l => l.ProductId));
             var supplier = await RequireSuppliers().GetByIdAsync(dto.SupplierId);
             if (supplier is null || !supplier.IsActive) throw new PiDomainException("Choose an active supplier.");
+            int? keptProject = dto.Id == 0 ? null
+                : await _uow.PurchaseOrders.Query().AsNoTracking().Where(o => o.Id == dto.Id).Select(o => o.ProjectId).FirstOrDefaultAsync();
+            var projectId = await CheckProjectAsync(dto.ProjectId, keptProject);
 
             try
             {
@@ -331,6 +345,7 @@ namespace Erp.Modules.PurchaseInventory.Services
                         if (after.Keys.Any(k => !before.ContainsKey(k))) throw new PiDomainException("A line cannot be linked to a requisition after the order was created.");
                         await ApplyRequisitionDeltasAsync(po, before, after);
                     }
+                    po.SetProject(projectId, by);
                     await _uow.SaveChangesAsync();   // the new id exists only after the insert
                     return po.Id;
                 });
@@ -340,6 +355,28 @@ namespace Erp.Modules.PurchaseInventory.Services
                 throw new PiDomainException("Someone else saved at the same moment. Please try again.");
             }
         }
+
+        /// <summary>The project, checked: it exists and is open, unless the order already had it.</summary>
+        private async Task<int?> CheckProjectAsync(int? projectId, int? kept)
+        {
+            if (projectId is not > 0) return null;
+            if (projectId == kept) return projectId;
+            if (_projects is null) throw new PiDomainException("Projects are not available.");
+            var p = await _projects.GetAsync(projectId.Value) ?? throw new PiDomainException("The project was not found.");
+            if (!p.IsActive || p.Status == "Completed") throw new PiDomainException($"Project {p.Code} is closed for new orders.");
+            return p.Id;
+        }
+
+        public async Task SetOrderProjectAsync(int id, int? projectId)
+        {
+            Require(PurchaseInventoryPermissions.PoManage);
+            var po = await LoadOrderAsync(id);
+            po.SetProject(await CheckProjectAsync(projectId, po.ProjectId), _user.UserName);
+            await _uow.SaveChangesAsync();
+        }
+
+        public async Task<IReadOnlyList<Erp.Core.Contracts.Construction.ProjectLookupDto>> ListProjectsAsync() =>
+            _projects is null ? Array.Empty<Erp.Core.Contracts.Construction.ProjectLookupDto>() : await _projects.ListAsync(openOnly: true);
 
         /// <summary>Keeps the requisition's "ordered" quantities equal to what its orders say, whenever order lines change.</summary>
         private async Task ApplyRequisitionDeltasAsync(PurchaseOrder po, Dictionary<int, decimal> before, Dictionary<int, decimal> after)

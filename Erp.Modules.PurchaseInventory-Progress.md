@@ -30,6 +30,9 @@ Same working rules as Accounting: update this file after every step (what was do
   schedule (installments are called off as needed). A payment above the order total is allowed (tax). Payments and upfront
   bills use `PI.Invoice.Manage` (no separate permission). An upfront bill reversed in Accounting can be taken back and entered
   again only under a new bill number (the key holds it).
+- Orders for a project: goods of such an order received into a general store reduce what is paid ahead but are not the
+  project's materials (the project's spending then misses them); receive into the site store. Payments above the order total
+  (e.g. VAT) stay as paid ahead after full delivery.
 - Direct purchases: a supplier paid at the moment of a credit purchase is paid with a payment voucher in Accounting (no payment
   on the purchase). A posted purchase is reversed here only while Accounting holds no live voucher for it (none, deleted, or
   reversed there). No price history or supplier last-price update from direct purchases.
@@ -57,6 +60,18 @@ Same working rules as Accounting: update this file after every step (what was do
 - Self-approval: the person who prepared a requisition or order cannot approve it unless their role holds `PI.Approval.Self`, which no role gets by default (so a single Admin cannot approve their own documents; add a second user, or grant it on purpose).
 
 ## Change log (newest first)
+
+### 2026-12-23 (purchase orders for a construction project)
+- `PurchaseOrder.ProjectId` (soft link, optional; `SetProject`), on the order form ("For project") and changeable on the order
+  page until it is closed or cancelled (`PurchasingService.SetOrderProjectAsync`, `ListProjectsAsync`; `OrderController.SetProject`).
+  A new project must be open. `PurchasingService` and `ReceivingService` take an optional `IProjectLookup`.
+- Receiving: the form defaults to the project's site store; another project's site store is refused (a general store is allowed).
+- `ProjectMaterialReport.OrdersPaidAheadAsync` (new on `IProjectMaterialReport`): the project's orders with recorded payments,
+  paid and received (posted receipts, any store) as of the period's end, paid ahead at its start, payments in it. Construction
+  counts the part paid ahead in project spending (see its log).
+- Migration `AddOrderProject` (column and index on `pi.PurchaseOrder`), applied to the local database 2026-12-23.
+- Tests: 2 new in `ProjectMaterialReportTests` (paid ahead over time and periods, cancelled payment left out, default site
+  store; refusals). 144 PI tests; all suites pass. Screens not tried in a browser.
 
 ### 2026-12-23 (orders paid in full, goods delivered as needed)
 - Why: some orders are paid in full before delivery, and the goods come on requirement, in installments (e.g. cement paid to

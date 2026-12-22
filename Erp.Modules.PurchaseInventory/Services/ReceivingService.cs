@@ -30,9 +30,12 @@ namespace Erp.Modules.PurchaseInventory.Services
         private readonly IPurchaseInventoryUnitOfWork _uow;
         private readonly IPurchaseInventoryUserContext _user;
         private readonly SupplierLookup _suppliers;
+        private readonly Erp.Core.Contracts.Construction.IProjectLookup? _projects;
 
-        public ReceivingService(IPurchaseInventoryUnitOfWork uow, IPurchaseInventoryUserContext user)
+        /// <param name="projects">Construction's projects: an order for a project is received into its site store. Optional.</param>
+        public ReceivingService(IPurchaseInventoryUnitOfWork uow, IPurchaseInventoryUserContext user, Erp.Core.Contracts.Construction.IProjectLookup? projects = null)
         {
+            _projects = projects;
             _uow = uow;
             _user = user;
             _suppliers = new SupplierLookup(uow);
@@ -128,6 +131,8 @@ namespace Erp.Modules.PurchaseInventory.Services
             var dto = new ReceiptEditDto
             {
                 OrderId = order.Id,
+                // An order for a project is delivered to its site store unless another store is chosen.
+                WarehouseId = order.ProjectId is int pid && _projects is not null ? (await _projects.GetAsync(pid))?.WarehouseId ?? 0 : 0,
                 Lines = order.Lines.Where(l => l.OpenQuantity > 0).OrderBy(l => l.Id)
                     .Select(l => new ReceiptLineEditDto { OrderLineId = l.Id, DeliveredQuantity = l.OpenQuantity }).ToList()
             };
@@ -188,6 +193,9 @@ namespace Erp.Modules.PurchaseInventory.Services
 
                 var warehouse = await _uow.Warehouses.GetByIdAsync(dto.WarehouseId);
                 if (warehouse is null || warehouse.IsDeleted || !warehouse.IsActive) throw new PiDomainException("Choose an active warehouse.");
+                // An order for a project is received into that project's site store or a general store, not another project's.
+                if (order.ProjectId is int pid && _projects is not null && await _projects.FindByWarehouseAsync(warehouse.Id) is { } owner && owner.Id != pid)
+                    throw new PiDomainException($"{warehouse.Name} is the store of project {owner.Code}; this order is for another project.");
 
                 // Product and cost come from the order, never from the form.
                 var inputs = dto.Lines.Where(l => l.DeliveredQuantity != 0).Select(l =>

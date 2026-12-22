@@ -4261,6 +4261,9 @@ namespace Erp.Infrastructure.Migrations
                     b.Property<int>("PaymentTermsDays")
                         .HasColumnType("int");
 
+                    b.Property<int?>("ProjectId")
+                        .HasColumnType("int");
+
                     b.Property<int?>("QuotationId")
                         .HasColumnType("int");
 
@@ -4316,6 +4319,8 @@ namespace Erp.Infrastructure.Migrations
 
                     b.HasIndex("Number")
                         .IsUnique();
+
+                    b.HasIndex("ProjectId");
 
                     b.HasIndex("QuotationId");
 

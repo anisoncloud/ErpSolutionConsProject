@@ -46,8 +46,13 @@ namespace Erp.Web.Areas.PurchaseInventory.Controllers
             var dto = await _purchasing.GetOrderAsync(id);
             if (dto is null) return NotFound();
             if (await MayAsync(PurchaseInventoryPermissions.InvoiceView)) ViewBag.Money = await _payments.GetAsync(id);
+            ViewBag.Projects = await _purchasing.ListProjectsAsync();
             return View(dto);
         }
+
+        [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = PurchaseInventoryPermissions.PoManage)]
+        public Task<IActionResult> SetProject(int id, int? projectId) =>
+            Act(id, () => _purchasing.SetOrderProjectAsync(id, projectId), projectId is > 0 ? "Project set: payments on this order count in its spending." : "Project removed.");
 
         // ------------------------------------------------ payments and the bill for the whole order
 
@@ -166,6 +171,7 @@ namespace Erp.Web.Areas.PurchaseInventory.Controllers
         {
             ViewBag.Products = await _catalog.ListProductsAsync(null, null, activeOnly: true);
             ViewBag.Suppliers = await _purchasing.ListSuppliersAsync();
+            ViewBag.Projects = await _purchasing.ListProjectsAsync();
             dto.Lines = dto.Lines.Where(l => l.ProductId != 0).ToList();
             for (var i = 0; i < BlankRows; i++) dto.Lines.Add(new OrderLineEditDto());
         }

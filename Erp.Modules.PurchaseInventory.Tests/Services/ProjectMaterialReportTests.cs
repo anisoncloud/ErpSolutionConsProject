@@ -43,6 +43,82 @@ namespace Erp.Modules.PurchaseInventory.Tests.Services
             return id;
         }
 
+        private PurchasingService Orders() => new(Uow(), As("buyer"), null, _projects);
+        private ReceivingService Receive() => new(Uow(), As("store"), _projects);
+        private OrderPaymentService Payments() => new(Uow(), As("clerk"), null, null);
+
+        private async Task PayAsync(int order, decimal amount, DateTime date) =>
+            await Payments().RecordPaymentAsync(new OrderPaymentEditDto { OrderId = order, PaymentDate = date, Amount = amount, CashAccountCode = "CASH" });
+
+        /// <summary>Receives (and posts) the given quantity of the goods through the default store of the form.</summary>
+        private async Task<int> ReceivedAsync(int order, decimal quantity)
+        {
+            var form = await Receive().NewForOrderAsync(order);
+            var products = (await Purchasing().GetOrderAsync(order))!.Lines.ToDictionary(l => l.Id, l => l.ProductId);
+            foreach (var l in form.Lines) l.DeliveredQuantity = products[l.OrderLineId] == ProductId ? quantity : 0;
+            var id = await Receive().SaveAsync(form);
+            var saved = (await Receive().GetAsync(id))!;
+            await Receive().InspectAsync(new InspectionDto { Id = id, Lines = saved.Lines.Select(l => new InspectionLineDto { LineId = l.Id, AcceptedQuantity = l.DeliveredQuantity }).ToList() });
+            await Receive().PostAsync(id);
+            return id;
+        }
+
+        [Fact]
+        public async Task An_order_for_a_project_paid_ahead_counts_the_part_not_received_yet()
+        {
+            var order = await ApprovedOrderAsync();   // 10 x 5 + 1 service x 100 = 150
+            await Orders().SetOrderProjectAsync(order, 5);
+            Assert.Equal("P1 - Mirpur", (await Orders().GetOrderAsync(order))!.ProjectLabel);
+            Assert.Empty(await Report().OrdersPaidAheadAsync(P1()));   // nothing paid yet
+
+            await PayAsync(order, 100, Today.AddDays(-10));
+            await PayAsync(order, 50, Today.AddDays(-2));
+            var cancelled = await Payments().RecordPaymentAsync(new OrderPaymentEditDto { OrderId = order, PaymentDate = Today, Amount = 999, CashAccountCode = "CASH" });
+            await Payments().CancelPaymentAsync(cancelled, "typo");
+
+            var row = Assert.Single(await Report().OrdersPaidAheadAsync(P1()));
+            Assert.Equal((150m, 150m, 0m, 150m, 150m, 0m), (row.OrderTotal, row.Paid, row.Received, row.AheadAtEnd, row.AheadChange, row.AheadAtStart));
+            Assert.Equal(2, row.Payments.Count);
+            Assert.Empty(await Report().OrdersPaidAheadAsync(new ProjectMaterialFilter(new[] { 6 }, Array.Empty<int>())));
+
+            // The first delivery goes to the project's site store by default and is counted as bought there.
+            Assert.Equal(_store, (await Receive().NewForOrderAsync(order)).WarehouseId);
+            await ReceivedAsync(order, 4);
+            row = Assert.Single(await Report().OrdersPaidAheadAsync(P1()));
+            Assert.Equal((20m, 130m, 130m), (row.Received, row.AheadAtEnd, row.StillToReceive));
+            Assert.Equal(20m, (await Report().PurchaseLinesAsync(P1())).Sum(l => l.Amount));
+
+            // A period from five days ago: 100 was paid ahead before it, 50 paid in it, 20 received in it -> ahead rose by 30.
+            row = Assert.Single(await Report().OrdersPaidAheadAsync(P1(Today.AddDays(-5))));
+            Assert.Equal((100m, 130m, 30m), (row.AheadAtStart, row.AheadAtEnd, row.AheadChange));
+            Assert.Equal(50m, Assert.Single(row.Payments).Amount);
+            // Up to before the first payment: nothing.
+            Assert.Empty(await Report().OrdersPaidAheadAsync(P1(null, Today.AddDays(-11))));
+        }
+
+        [Fact]
+        public async Task An_order_for_a_project_is_not_received_into_another_projects_store_nor_set_to_a_closed_project()
+        {
+            using (var db = Db())
+            {
+                var w = new Warehouse { Code = "SITE-P3", Name = "Site store - P3" };
+                db.Add(w);
+                db.SaveChanges();
+                _projects.Add(new ProjectLookupDto(7, "P3", "Gulshan", w.Id, "Running", true));
+                _projects.Add(new ProjectLookupDto(8, "P4", "Done", null, "Completed", true));
+            }
+            var order = await ApprovedOrderAsync();
+            await Orders().SetOrderProjectAsync(order, 5);
+            await Refused(() => Orders().SetOrderProjectAsync(order, 8), "closed");
+            var form = await Receive().NewForOrderAsync(order);
+            form.WarehouseId = _projects.GetAsync(7).Result!.WarehouseId!.Value;
+            await Refused(() => Receive().SaveAsync(form), "store of project P3");
+            form.WarehouseId = WarehouseId;   // a general store is fine
+            await Receive().SaveAsync(form);
+            await Orders().SetOrderProjectAsync(order, null);
+            Assert.Null((await Orders().GetOrderAsync(order))!.ProjectId);
+        }
+
         [Fact]
         public async Task Purchase_lines_cover_the_projects_purchases_and_receipts_into_their_stores()
         {
